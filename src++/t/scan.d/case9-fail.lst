@@ -1,0 +1,4 @@
+10 case a of
+20 otherwise
+25 null
+30 endcase

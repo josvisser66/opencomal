@@ -1,0 +1,8 @@
+10 repeat
+20 loop
+30 if false then
+40 while true
+50 if false then exit
+60 endwhile
+70 endloop
+80 until false

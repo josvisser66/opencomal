@@ -1,0 +1,1165 @@
+# DO NOT DELETE
+
+lex.yy.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+lex.yy.o: /usr/include/features.h /usr/include/stdc-predef.h
+lex.yy.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+lex.yy.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+lex.yy.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+lex.yy.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+lex.yy.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+lex.yy.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+lex.yy.o: /usr/include/bits/sys_errlist.h /usr/include/string.h
+lex.yy.o: /usr/include/bits/types/locale_t.h
+lex.yy.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+lex.yy.o: /usr/include/errno.h /usr/include/bits/errno.h
+lex.yy.o: /usr/include/linux/errno.h /usr/include/asm/errno.h
+lex.yy.o: /usr/include/asm-generic/errno.h
+lex.yy.o: /usr/include/asm-generic/errno-base.h /usr/include/stdlib.h
+lex.yy.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+lex.yy.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+lex.yy.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+lex.yy.o: /usr/include/bits/types/clockid_t.h
+lex.yy.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+lex.yy.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+lex.yy.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+lex.yy.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+lex.yy.o: /usr/include/sys/select.h /usr/include/bits/select.h
+lex.yy.o: /usr/include/bits/types/sigset_t.h
+lex.yy.o: /usr/include/bits/types/__sigset_t.h
+lex.yy.o: /usr/include/bits/types/struct_timeval.h
+lex.yy.o: /usr/include/bits/types/struct_timespec.h
+lex.yy.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+lex.yy.o: /usr/include/bits/pthreadtypes.h
+lex.yy.o: /usr/include/bits/thread-shared-types.h
+lex.yy.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+lex.yy.o: /usr/include/bits/stdlib-float.h pdcglob.h pdcconst.h pdcsys.h
+lex.yy.o: pdcdsys.h pdcdef.h pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h
+lex.yy.o: pdcpars.tab.h /usr/include/setjmp.h /usr/include/bits/setjmp.h
+lex.yy.o: pdclexs.h pdcparss.h pdcmisc.h /usr/include/unistd.h
+lex.yy.o: /usr/include/bits/posix_opt.h /usr/include/bits/environments.h
+lex.yy.o: /usr/include/bits/confname.h /usr/include/bits/getopt_posix.h
+lex.yy.o: /usr/include/bits/getopt_core.h
+pdccexp.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdccexp.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdccexp.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdccexp.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdccexp.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdccexp.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdccexp.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdccexp.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdccexp.o: /usr/include/bits/types/__mbstate_t.h
+pdccexp.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdccexp.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdccexp.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdccexp.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdccexp.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdccexp.o: /usr/include/bits/types/clock_t.h
+pdccexp.o: /usr/include/bits/types/clockid_t.h
+pdccexp.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdccexp.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdccexp.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdccexp.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdccexp.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdccexp.o: /usr/include/bits/types/sigset_t.h
+pdccexp.o: /usr/include/bits/types/__sigset_t.h
+pdccexp.o: /usr/include/bits/types/struct_timeval.h
+pdccexp.o: /usr/include/bits/types/struct_timespec.h
+pdccexp.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdccexp.o: /usr/include/bits/pthreadtypes.h
+pdccexp.o: /usr/include/bits/thread-shared-types.h
+pdccexp.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdccexp.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdccexp.o: /usr/include/bits/setjmp.h pdcmisc.h pdccomp.h pdccexp.h
+pdccloop.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdccloop.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdccloop.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdccloop.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdccloop.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdccloop.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdccloop.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdccloop.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdccloop.o: /usr/include/bits/types/__mbstate_t.h
+pdccloop.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdccloop.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdccloop.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdccloop.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdccloop.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdccloop.o: /usr/include/bits/types/clock_t.h
+pdccloop.o: /usr/include/bits/types/clockid_t.h
+pdccloop.o: /usr/include/bits/types/time_t.h
+pdccloop.o: /usr/include/bits/types/timer_t.h /usr/include/bits/stdint-intn.h
+pdccloop.o: /usr/include/endian.h /usr/include/bits/endian.h
+pdccloop.o: /usr/include/bits/byteswap.h /usr/include/bits/byteswap-16.h
+pdccloop.o: /usr/include/bits/uintn-identity.h /usr/include/sys/select.h
+pdccloop.o: /usr/include/bits/select.h /usr/include/bits/types/sigset_t.h
+pdccloop.o: /usr/include/bits/types/__sigset_t.h
+pdccloop.o: /usr/include/bits/types/struct_timeval.h
+pdccloop.o: /usr/include/bits/types/struct_timespec.h
+pdccloop.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdccloop.o: /usr/include/bits/pthreadtypes.h
+pdccloop.o: /usr/include/bits/thread-shared-types.h
+pdccloop.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdccloop.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdccloop.o: /usr/include/bits/setjmp.h pdcsym.h pdcmisc.h pdcparss.h
+pdccloop.o: pdcprog.h pdccmd.h pdcexec.h pdclexs.h pdcenv.h
+pdccmd.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdccmd.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdccmd.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdccmd.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdccmd.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdccmd.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdccmd.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdccmd.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdccmd.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdccmd.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h
+pdccmd.o: pdcfunc.h pdcpars.tab.h /usr/include/stdlib.h
+pdccmd.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+pdccmd.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+pdccmd.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+pdccmd.o: /usr/include/bits/types/clockid_t.h
+pdccmd.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdccmd.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdccmd.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdccmd.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdccmd.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdccmd.o: /usr/include/bits/types/sigset_t.h
+pdccmd.o: /usr/include/bits/types/__sigset_t.h
+pdccmd.o: /usr/include/bits/types/struct_timeval.h
+pdccmd.o: /usr/include/bits/types/struct_timespec.h
+pdccmd.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdccmd.o: /usr/include/bits/pthreadtypes.h
+pdccmd.o: /usr/include/bits/thread-shared-types.h
+pdccmd.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdccmd.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdccmd.o: /usr/include/bits/setjmp.h pdcsym.h pdcmisc.h pdccloop.h pdcstr.h
+pdccmd.o: pdcprog.h pdcexec.h pdcscan.h pdclist.h pdcsqash.h pdcenv.h
+pdccmd.o: pdccomp.h /usr/include/string.h /usr/include/bits/types/locale_t.h
+pdccmd.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdccomp.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdccomp.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdccomp.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdccomp.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdccomp.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdccomp.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdccomp.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdccomp.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdccomp.o: /usr/include/bits/types/__mbstate_t.h
+pdccomp.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdccomp.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdccomp.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdccomp.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdccomp.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdccomp.o: /usr/include/bits/types/clock_t.h
+pdccomp.o: /usr/include/bits/types/clockid_t.h
+pdccomp.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdccomp.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdccomp.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdccomp.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdccomp.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdccomp.o: /usr/include/bits/types/sigset_t.h
+pdccomp.o: /usr/include/bits/types/__sigset_t.h
+pdccomp.o: /usr/include/bits/types/struct_timeval.h
+pdccomp.o: /usr/include/bits/types/struct_timespec.h
+pdccomp.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdccomp.o: /usr/include/bits/pthreadtypes.h
+pdccomp.o: /usr/include/bits/thread-shared-types.h
+pdccomp.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdccomp.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdccomp.o: /usr/include/bits/setjmp.h pdcmisc.h pdcprog.h pdclist.h pdccexp.h
+pdccomp.o: pdcexec.h pdccomp.h
+pdcenv.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcenv.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcenv.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcenv.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcenv.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcenv.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcenv.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcenv.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcenv.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdcenv.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h
+pdcenv.o: pdcfunc.h pdcpars.tab.h /usr/include/stdlib.h
+pdcenv.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+pdcenv.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+pdcenv.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+pdcenv.o: /usr/include/bits/types/clockid_t.h
+pdcenv.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcenv.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcenv.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcenv.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcenv.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcenv.o: /usr/include/bits/types/sigset_t.h
+pdcenv.o: /usr/include/bits/types/__sigset_t.h
+pdcenv.o: /usr/include/bits/types/struct_timeval.h
+pdcenv.o: /usr/include/bits/types/struct_timespec.h
+pdcenv.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcenv.o: /usr/include/bits/pthreadtypes.h
+pdcenv.o: /usr/include/bits/thread-shared-types.h
+pdcenv.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcenv.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcenv.o: /usr/include/bits/setjmp.h pdcmisc.h pdcstr.h pdcseg.h pdcid.h
+pdcenv.o: pdcmod.h pdcsym.h /usr/include/string.h
+pdcenv.o: /usr/include/bits/types/locale_t.h
+pdcenv.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdcexec.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcexec.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcexec.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcexec.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcexec.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcexec.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcexec.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcexec.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcexec.o: /usr/include/bits/types/__mbstate_t.h
+pdcexec.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdcexec.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdcexec.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcexec.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcexec.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcexec.o: /usr/include/bits/types/clock_t.h
+pdcexec.o: /usr/include/bits/types/clockid_t.h
+pdcexec.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcexec.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcexec.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcexec.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcexec.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcexec.o: /usr/include/bits/types/sigset_t.h
+pdcexec.o: /usr/include/bits/types/__sigset_t.h
+pdcexec.o: /usr/include/bits/types/struct_timeval.h
+pdcexec.o: /usr/include/bits/types/struct_timespec.h
+pdcexec.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcexec.o: /usr/include/bits/pthreadtypes.h
+pdcexec.o: /usr/include/bits/thread-shared-types.h
+pdcexec.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcexec.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcexec.o: /usr/include/bits/setjmp.h pdclexs.h pdcexp.h pdcmisc.h pdcsym.h
+pdcexec.o: pdcid.h pdcstr.h pdcsqash.h pdcseg.h pdccloop.h pdcval.h pdcprog.h
+pdcexec.o: pdcexec.h pdcmod.h /usr/include/fcntl.h /usr/include/bits/fcntl.h
+pdcexec.o: /usr/include/bits/fcntl-linux.h /usr/include/bits/stat.h
+pdcexec.o: /usr/include/string.h /usr/include/bits/types/locale_t.h
+pdcexec.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdcexec.o: /usr/include/sys/stat.h
+pdcexp.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcexp.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcexp.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcexp.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcexp.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcexp.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcexp.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcexp.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcexp.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdcexp.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h
+pdcexp.o: pdcfunc.h pdcpars.tab.h /usr/include/stdlib.h
+pdcexp.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+pdcexp.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+pdcexp.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+pdcexp.o: /usr/include/bits/types/clockid_t.h
+pdcexp.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcexp.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcexp.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcexp.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcexp.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcexp.o: /usr/include/bits/types/sigset_t.h
+pdcexp.o: /usr/include/bits/types/__sigset_t.h
+pdcexp.o: /usr/include/bits/types/struct_timeval.h
+pdcexp.o: /usr/include/bits/types/struct_timespec.h
+pdcexp.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcexp.o: /usr/include/bits/pthreadtypes.h
+pdcexp.o: /usr/include/bits/thread-shared-types.h
+pdcexp.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcexp.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcexp.o: /usr/include/bits/setjmp.h pdcmisc.h pdcid.h pdcexp.h pdcexec.h
+pdcexp.o: pdcsym.h pdcstr.h pdcval.h /usr/include/math.h
+pdcexp.o: /usr/include/bits/math-vector.h
+pdcexp.o: /usr/include/bits/libm-simd-decl-stubs.h
+pdcexp.o: /usr/include/bits/flt-eval-method.h /usr/include/bits/fp-logb.h
+pdcexp.o: /usr/include/bits/fp-fast.h
+pdcexp.o: /usr/include/bits/mathcalls-helper-functions.h
+pdcexp.o: /usr/include/bits/mathcalls.h /usr/include/bits/iscanonical.h
+pdcexp.o: /usr/include/string.h /usr/include/bits/types/locale_t.h
+pdcexp.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdcext.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcext.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcext.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcext.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcext.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcext.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcext.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcext.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcext.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdcext.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h
+pdcext.o: pdcfunc.h pdcpars.tab.h /usr/include/stdlib.h
+pdcext.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+pdcext.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+pdcext.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+pdcext.o: /usr/include/bits/types/clockid_t.h
+pdcext.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcext.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcext.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcext.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcext.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcext.o: /usr/include/bits/types/sigset_t.h
+pdcext.o: /usr/include/bits/types/__sigset_t.h
+pdcext.o: /usr/include/bits/types/struct_timeval.h
+pdcext.o: /usr/include/bits/types/struct_timespec.h
+pdcext.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcext.o: /usr/include/bits/pthreadtypes.h
+pdcext.o: /usr/include/bits/thread-shared-types.h
+pdcext.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcext.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcext.o: /usr/include/bits/setjmp.h pdcstr.h pdcmisc.h pdcexec.h pdcexp.h
+pdcext.o: pdcval.h pdcsym.h pdcprog.h version.h /usr/include/string.h
+pdcext.o: /usr/include/bits/types/locale_t.h
+pdcext.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdcfree.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcfree.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcfree.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcfree.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcfree.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcfree.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcfree.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcfree.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcfree.o: /usr/include/bits/types/__mbstate_t.h
+pdcfree.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdcfree.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdcfree.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcfree.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcfree.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcfree.o: /usr/include/bits/types/clock_t.h
+pdcfree.o: /usr/include/bits/types/clockid_t.h
+pdcfree.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcfree.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcfree.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcfree.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcfree.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcfree.o: /usr/include/bits/types/sigset_t.h
+pdcfree.o: /usr/include/bits/types/__sigset_t.h
+pdcfree.o: /usr/include/bits/types/struct_timeval.h
+pdcfree.o: /usr/include/bits/types/struct_timespec.h
+pdcfree.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcfree.o: /usr/include/bits/pthreadtypes.h
+pdcfree.o: /usr/include/bits/thread-shared-types.h
+pdcfree.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcfree.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcfree.o: /usr/include/bits/setjmp.h pdclexs.h pdcparss.h pdcmisc.h pdcseg.h
+pdcfree.o: pdcsym.h
+pdcid.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcid.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcid.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcid.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcid.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcid.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcid.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcid.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcid.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdcid.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h
+pdcid.o: pdcpars.tab.h /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcid.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcid.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcid.o: /usr/include/bits/types/clock_t.h
+pdcid.o: /usr/include/bits/types/clockid_t.h /usr/include/bits/types/time_t.h
+pdcid.o: /usr/include/bits/types/timer_t.h /usr/include/bits/stdint-intn.h
+pdcid.o: /usr/include/endian.h /usr/include/bits/endian.h
+pdcid.o: /usr/include/bits/byteswap.h /usr/include/bits/byteswap-16.h
+pdcid.o: /usr/include/bits/uintn-identity.h /usr/include/sys/select.h
+pdcid.o: /usr/include/bits/select.h /usr/include/bits/types/sigset_t.h
+pdcid.o: /usr/include/bits/types/__sigset_t.h
+pdcid.o: /usr/include/bits/types/struct_timeval.h
+pdcid.o: /usr/include/bits/types/struct_timespec.h
+pdcid.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcid.o: /usr/include/bits/pthreadtypes.h
+pdcid.o: /usr/include/bits/thread-shared-types.h
+pdcid.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcid.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcid.o: /usr/include/bits/setjmp.h pdcmisc.h pdcstr.h /usr/include/string.h
+pdcid.o: /usr/include/bits/types/locale_t.h
+pdcid.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdclexs.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdclexs.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdclexs.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdclexs.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdclexs.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdclexs.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdclexs.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdclexs.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdclexs.o: /usr/include/bits/types/__mbstate_t.h
+pdclexs.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdclexs.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdclexs.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdclexs.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdclexs.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdclexs.o: /usr/include/bits/types/clock_t.h
+pdclexs.o: /usr/include/bits/types/clockid_t.h
+pdclexs.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdclexs.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdclexs.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdclexs.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdclexs.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdclexs.o: /usr/include/bits/types/sigset_t.h
+pdclexs.o: /usr/include/bits/types/__sigset_t.h
+pdclexs.o: /usr/include/bits/types/struct_timeval.h
+pdclexs.o: /usr/include/bits/types/struct_timespec.h
+pdclexs.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdclexs.o: /usr/include/bits/pthreadtypes.h
+pdclexs.o: /usr/include/bits/thread-shared-types.h
+pdclexs.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdclexs.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdclexs.o: /usr/include/bits/setjmp.h pdclexs.h pdcid.h pdcmisc.h pdcstr.h
+pdclexs.o: pdcparss.h /usr/include/string.h
+pdclexs.o: /usr/include/bits/types/locale_t.h
+pdclexs.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdclinux.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdclinux.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdclinux.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdclinux.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdclinux.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdclinux.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdclinux.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdclinux.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdclinux.o: /usr/include/bits/types/__mbstate_t.h
+pdclinux.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdclinux.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdclinux.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdclinux.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdclinux.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdclinux.o: /usr/include/bits/types/clock_t.h
+pdclinux.o: /usr/include/bits/types/clockid_t.h
+pdclinux.o: /usr/include/bits/types/time_t.h
+pdclinux.o: /usr/include/bits/types/timer_t.h /usr/include/bits/stdint-intn.h
+pdclinux.o: /usr/include/endian.h /usr/include/bits/endian.h
+pdclinux.o: /usr/include/bits/byteswap.h /usr/include/bits/byteswap-16.h
+pdclinux.o: /usr/include/bits/uintn-identity.h /usr/include/sys/select.h
+pdclinux.o: /usr/include/bits/select.h /usr/include/bits/types/sigset_t.h
+pdclinux.o: /usr/include/bits/types/__sigset_t.h
+pdclinux.o: /usr/include/bits/types/struct_timeval.h
+pdclinux.o: /usr/include/bits/types/struct_timespec.h
+pdclinux.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdclinux.o: /usr/include/bits/pthreadtypes.h
+pdclinux.o: /usr/include/bits/thread-shared-types.h
+pdclinux.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdclinux.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdclinux.o: /usr/include/bits/setjmp.h pdcmisc.h pdcext.h pdcexec.h pdccmd.h
+pdclinux.o: /usr/include/signal.h /usr/include/bits/signum.h
+pdclinux.o: /usr/include/bits/signum-generic.h
+pdclinux.o: /usr/include/bits/types/sig_atomic_t.h
+pdclinux.o: /usr/include/bits/types/siginfo_t.h
+pdclinux.o: /usr/include/bits/types/__sigval_t.h
+pdclinux.o: /usr/include/bits/siginfo-arch.h
+pdclinux.o: /usr/include/bits/siginfo-consts.h
+pdclinux.o: /usr/include/bits/types/sigval_t.h
+pdclinux.o: /usr/include/bits/types/sigevent_t.h
+pdclinux.o: /usr/include/bits/sigevent-consts.h /usr/include/bits/sigaction.h
+pdclinux.o: /usr/include/bits/sigcontext.h /usr/include/bits/types/stack_t.h
+pdclinux.o: /usr/include/sys/ucontext.h /usr/include/bits/sigstack.h
+pdclinux.o: /usr/include/bits/ss_flags.h
+pdclinux.o: /usr/include/bits/types/struct_sigstack.h
+pdclinux.o: /usr/include/bits/sigthread.h /usr/include/string.h
+pdclinux.o: /usr/include/bits/types/locale_t.h
+pdclinux.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdclinux.o: /usr/include/curses.h /usr/include/ncurses_dll.h
+pdclinux.o: /usr/include/stdint.h /usr/include/bits/wchar.h
+pdclinux.o: /usr/include/bits/stdint-uintn.h /usr/include/unctrl.h
+pdclinux.o: /usr/include/time.h /usr/include/bits/time.h
+pdclinux.o: /usr/include/bits/types/struct_tm.h
+pdclinux.o: /usr/include/bits/types/struct_itimerspec.h
+pdclinux.o: /usr/include/sys/stat.h /usr/include/bits/stat.h
+pdclinux.o: /usr/include/readline/readline.h /usr/include/readline/rlstdc.h
+pdclinux.o: /usr/include/readline/rltypedefs.h
+pdclinux.o: /usr/include/readline/keymaps.h /usr/include/readline/chardefs.h
+pdclinux.o: /usr/include/ctype.h /usr/include/readline/tilde.h
+pdclinux.o: /usr/include/readline/history.h
+pdclist.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdclist.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdclist.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdclist.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdclist.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdclist.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdclist.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdclist.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdclist.o: /usr/include/bits/types/__mbstate_t.h
+pdclist.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdclist.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdclist.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdclist.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdclist.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdclist.o: /usr/include/bits/types/clock_t.h
+pdclist.o: /usr/include/bits/types/clockid_t.h
+pdclist.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdclist.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdclist.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdclist.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdclist.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdclist.o: /usr/include/bits/types/sigset_t.h
+pdclist.o: /usr/include/bits/types/__sigset_t.h
+pdclist.o: /usr/include/bits/types/struct_timeval.h
+pdclist.o: /usr/include/bits/types/struct_timespec.h
+pdclist.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdclist.o: /usr/include/bits/pthreadtypes.h
+pdclist.o: /usr/include/bits/thread-shared-types.h
+pdclist.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdclist.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdclist.o: /usr/include/bits/setjmp.h pdclexs.h pdcparss.h pdcmisc.h
+pdclist.o: /usr/include/string.h /usr/include/bits/types/locale_t.h
+pdclist.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdcmac.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcmac.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcmac.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcmac.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcmac.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcmac.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcmac.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcmac.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcmac.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdcmac.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h
+pdcmac.o: pdcfunc.h pdcpars.tab.h /usr/include/stdlib.h
+pdcmac.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+pdcmac.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+pdcmac.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+pdcmac.o: /usr/include/bits/types/clockid_t.h
+pdcmac.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcmac.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcmac.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcmac.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcmac.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcmac.o: /usr/include/bits/types/sigset_t.h
+pdcmac.o: /usr/include/bits/types/__sigset_t.h
+pdcmac.o: /usr/include/bits/types/struct_timeval.h
+pdcmac.o: /usr/include/bits/types/struct_timespec.h
+pdcmac.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcmac.o: /usr/include/bits/pthreadtypes.h
+pdcmac.o: /usr/include/bits/thread-shared-types.h
+pdcmac.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcmac.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcmac.o: /usr/include/bits/setjmp.h pdcmisc.h pdcext.h pdcexec.h
+pdcmac.o: /usr/include/signal.h /usr/include/bits/signum.h
+pdcmac.o: /usr/include/bits/signum-generic.h
+pdcmac.o: /usr/include/bits/types/sig_atomic_t.h
+pdcmac.o: /usr/include/bits/types/siginfo_t.h
+pdcmac.o: /usr/include/bits/types/__sigval_t.h
+pdcmac.o: /usr/include/bits/siginfo-arch.h /usr/include/bits/siginfo-consts.h
+pdcmac.o: /usr/include/bits/types/sigval_t.h
+pdcmac.o: /usr/include/bits/types/sigevent_t.h
+pdcmac.o: /usr/include/bits/sigevent-consts.h /usr/include/bits/sigaction.h
+pdcmac.o: /usr/include/bits/sigcontext.h /usr/include/bits/types/stack_t.h
+pdcmac.o: /usr/include/sys/ucontext.h /usr/include/bits/sigstack.h
+pdcmac.o: /usr/include/bits/ss_flags.h
+pdcmac.o: /usr/include/bits/types/struct_sigstack.h
+pdcmac.o: /usr/include/bits/sigthread.h /usr/include/string.h
+pdcmac.o: /usr/include/bits/types/locale_t.h
+pdcmac.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdcmac.o: /usr/include/curses.h /usr/include/ncurses_dll.h
+pdcmac.o: /usr/include/stdint.h /usr/include/bits/wchar.h
+pdcmac.o: /usr/include/bits/stdint-uintn.h /usr/include/unctrl.h
+pdcmac.o: /usr/include/time.h /usr/include/bits/time.h
+pdcmac.o: /usr/include/bits/types/struct_tm.h
+pdcmac.o: /usr/include/bits/types/struct_itimerspec.h /usr/include/sys/stat.h
+pdcmac.o: /usr/include/bits/stat.h /usr/include/termios.h
+pdcmac.o: /usr/include/bits/termios.h /usr/include/sys/ttydefaults.h
+pdcmac.o: /usr/include/readline/readline.h /usr/include/readline/rlstdc.h
+pdcmac.o: /usr/include/readline/rltypedefs.h /usr/include/readline/keymaps.h
+pdcmac.o: /usr/include/readline/chardefs.h /usr/include/ctype.h
+pdcmac.o: /usr/include/readline/tilde.h /usr/include/readline/history.h
+pdcmain.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcmain.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcmain.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcmain.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcmain.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcmain.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcmain.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcmain.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcmain.o: /usr/include/bits/types/__mbstate_t.h
+pdcmain.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdcmain.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdcmain.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcmain.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcmain.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcmain.o: /usr/include/bits/types/clock_t.h
+pdcmain.o: /usr/include/bits/types/clockid_t.h
+pdcmain.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcmain.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcmain.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcmain.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcmain.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcmain.o: /usr/include/bits/types/sigset_t.h
+pdcmain.o: /usr/include/bits/types/__sigset_t.h
+pdcmain.o: /usr/include/bits/types/struct_timeval.h
+pdcmain.o: /usr/include/bits/types/struct_timespec.h
+pdcmain.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcmain.o: /usr/include/bits/pthreadtypes.h
+pdcmain.o: /usr/include/bits/thread-shared-types.h
+pdcmain.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcmain.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcmain.o: /usr/include/bits/setjmp.h pdcenv.h pdccloop.h pdcexp.h pdcmisc.h
+pdcmain.o: version.h /usr/include/string.h /usr/include/bits/types/locale_t.h
+pdcmain.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdcmem.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcmem.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcmem.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcmem.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcmem.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcmem.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcmem.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcmem.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcmem.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdcmem.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h
+pdcmem.o: pdcfunc.h pdcpars.tab.h /usr/include/stdlib.h
+pdcmem.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+pdcmem.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+pdcmem.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+pdcmem.o: /usr/include/bits/types/clockid_t.h
+pdcmem.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcmem.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcmem.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcmem.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcmem.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcmem.o: /usr/include/bits/types/sigset_t.h
+pdcmem.o: /usr/include/bits/types/__sigset_t.h
+pdcmem.o: /usr/include/bits/types/struct_timeval.h
+pdcmem.o: /usr/include/bits/types/struct_timespec.h
+pdcmem.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcmem.o: /usr/include/bits/pthreadtypes.h
+pdcmem.o: /usr/include/bits/thread-shared-types.h
+pdcmem.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcmem.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcmem.o: /usr/include/bits/setjmp.h pdcexec.h pdcmisc.h
+pdcmisc.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcmisc.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcmisc.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcmisc.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcmisc.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcmisc.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcmisc.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcmisc.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcmisc.o: /usr/include/bits/types/__mbstate_t.h
+pdcmisc.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdcmisc.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdcmisc.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcmisc.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcmisc.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcmisc.o: /usr/include/bits/types/clock_t.h
+pdcmisc.o: /usr/include/bits/types/clockid_t.h
+pdcmisc.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcmisc.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcmisc.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcmisc.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcmisc.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcmisc.o: /usr/include/bits/types/sigset_t.h
+pdcmisc.o: /usr/include/bits/types/__sigset_t.h
+pdcmisc.o: /usr/include/bits/types/struct_timeval.h
+pdcmisc.o: /usr/include/bits/types/struct_timespec.h
+pdcmisc.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcmisc.o: /usr/include/bits/pthreadtypes.h
+pdcmisc.o: /usr/include/bits/thread-shared-types.h
+pdcmisc.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcmisc.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcmisc.o: /usr/include/bits/setjmp.h pdcid.h pdcstr.h pdcsym.h pdcexec.h
+pdcmisc.o: pdclist.h /usr/include/math.h /usr/include/bits/math-vector.h
+pdcmisc.o: /usr/include/bits/libm-simd-decl-stubs.h
+pdcmisc.o: /usr/include/bits/flt-eval-method.h /usr/include/bits/fp-logb.h
+pdcmisc.o: /usr/include/bits/fp-fast.h
+pdcmisc.o: /usr/include/bits/mathcalls-helper-functions.h
+pdcmisc.o: /usr/include/bits/mathcalls.h /usr/include/bits/iscanonical.h
+pdcmisc.o: /usr/include/fcntl.h /usr/include/bits/fcntl.h
+pdcmisc.o: /usr/include/bits/fcntl-linux.h /usr/include/bits/stat.h
+pdcmisc.o: /usr/include/string.h /usr/include/bits/types/locale_t.h
+pdcmisc.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdcmod.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcmod.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcmod.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcmod.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcmod.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcmod.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcmod.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcmod.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcmod.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdcmod.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h
+pdcmod.o: pdcfunc.h pdcpars.tab.h /usr/include/stdlib.h
+pdcmod.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+pdcmod.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+pdcmod.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+pdcmod.o: /usr/include/bits/types/clockid_t.h
+pdcmod.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcmod.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcmod.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcmod.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcmod.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcmod.o: /usr/include/bits/types/sigset_t.h
+pdcmod.o: /usr/include/bits/types/__sigset_t.h
+pdcmod.o: /usr/include/bits/types/struct_timeval.h
+pdcmod.o: /usr/include/bits/types/struct_timespec.h
+pdcmod.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcmod.o: /usr/include/bits/pthreadtypes.h
+pdcmod.o: /usr/include/bits/thread-shared-types.h
+pdcmod.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcmod.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcmod.o: /usr/include/bits/setjmp.h pdcmisc.h pdclexs.h pdcid.h pdcseg.h
+pdcmod.o: pdcexec.h
+pdcmsdos.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcmsdos.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcmsdos.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcmsdos.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcmsdos.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcmsdos.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcmsdos.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcmsdos.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcmsdos.o: /usr/include/bits/types/__mbstate_t.h
+pdcmsdos.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdcmsdos.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdcmsdos.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcmsdos.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcmsdos.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcmsdos.o: /usr/include/bits/types/clock_t.h
+pdcmsdos.o: /usr/include/bits/types/clockid_t.h
+pdcmsdos.o: /usr/include/bits/types/time_t.h
+pdcmsdos.o: /usr/include/bits/types/timer_t.h /usr/include/bits/stdint-intn.h
+pdcmsdos.o: /usr/include/endian.h /usr/include/bits/endian.h
+pdcmsdos.o: /usr/include/bits/byteswap.h /usr/include/bits/byteswap-16.h
+pdcmsdos.o: /usr/include/bits/uintn-identity.h /usr/include/sys/select.h
+pdcmsdos.o: /usr/include/bits/select.h /usr/include/bits/types/sigset_t.h
+pdcmsdos.o: /usr/include/bits/types/__sigset_t.h
+pdcmsdos.o: /usr/include/bits/types/struct_timeval.h
+pdcmsdos.o: /usr/include/bits/types/struct_timespec.h
+pdcmsdos.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcmsdos.o: /usr/include/bits/pthreadtypes.h
+pdcmsdos.o: /usr/include/bits/thread-shared-types.h
+pdcmsdos.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcmsdos.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcmsdos.o: /usr/include/bits/setjmp.h pdcmisc.h /usr/include/ctype.h
+pdcmsdos.o: /usr/include/bits/types/locale_t.h
+pdcmsdos.o: /usr/include/bits/types/__locale_t.h /usr/include/time.h
+pdcmsdos.o: /usr/include/bits/time.h /usr/include/bits/types/struct_tm.h
+pdcmsdos.o: /usr/include/bits/types/struct_itimerspec.h /usr/include/math.h
+pdcmsdos.o: /usr/include/bits/math-vector.h
+pdcmsdos.o: /usr/include/bits/libm-simd-decl-stubs.h
+pdcmsdos.o: /usr/include/bits/flt-eval-method.h /usr/include/bits/fp-logb.h
+pdcmsdos.o: /usr/include/bits/fp-fast.h
+pdcmsdos.o: /usr/include/bits/mathcalls-helper-functions.h
+pdcmsdos.o: /usr/include/bits/mathcalls.h /usr/include/bits/iscanonical.h
+pdcparss.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcparss.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcparss.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcparss.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcparss.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcparss.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcparss.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcparss.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcparss.o: /usr/include/bits/types/__mbstate_t.h
+pdcparss.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdcparss.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdcparss.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcparss.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcparss.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcparss.o: /usr/include/bits/types/clock_t.h
+pdcparss.o: /usr/include/bits/types/clockid_t.h
+pdcparss.o: /usr/include/bits/types/time_t.h
+pdcparss.o: /usr/include/bits/types/timer_t.h /usr/include/bits/stdint-intn.h
+pdcparss.o: /usr/include/endian.h /usr/include/bits/endian.h
+pdcparss.o: /usr/include/bits/byteswap.h /usr/include/bits/byteswap-16.h
+pdcparss.o: /usr/include/bits/uintn-identity.h /usr/include/sys/select.h
+pdcparss.o: /usr/include/bits/select.h /usr/include/bits/types/sigset_t.h
+pdcparss.o: /usr/include/bits/types/__sigset_t.h
+pdcparss.o: /usr/include/bits/types/struct_timeval.h
+pdcparss.o: /usr/include/bits/types/struct_timespec.h
+pdcparss.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcparss.o: /usr/include/bits/pthreadtypes.h
+pdcparss.o: /usr/include/bits/thread-shared-types.h
+pdcparss.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcparss.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcparss.o: /usr/include/bits/setjmp.h pdcmisc.h pdclexs.h pdcstr.h
+pdcparss.o: pdcparss.h
+pdcpars.tab.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcpars.tab.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcpars.tab.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcpars.tab.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcpars.tab.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcpars.tab.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcpars.tab.o: /usr/include/bits/types/__FILE.h
+pdcpars.tab.o: /usr/include/bits/types/FILE.h /usr/include/bits/libio.h
+pdcpars.tab.o: /usr/include/bits/_G_config.h
+pdcpars.tab.o: /usr/include/bits/types/__mbstate_t.h
+pdcpars.tab.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdcpars.tab.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdcpars.tab.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcpars.tab.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcpars.tab.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcpars.tab.o: /usr/include/bits/types/clock_t.h
+pdcpars.tab.o: /usr/include/bits/types/clockid_t.h
+pdcpars.tab.o: /usr/include/bits/types/time_t.h
+pdcpars.tab.o: /usr/include/bits/types/timer_t.h
+pdcpars.tab.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcpars.tab.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcpars.tab.o: /usr/include/bits/byteswap-16.h
+pdcpars.tab.o: /usr/include/bits/uintn-identity.h /usr/include/sys/select.h
+pdcpars.tab.o: /usr/include/bits/select.h /usr/include/bits/types/sigset_t.h
+pdcpars.tab.o: /usr/include/bits/types/__sigset_t.h
+pdcpars.tab.o: /usr/include/bits/types/struct_timeval.h
+pdcpars.tab.o: /usr/include/bits/types/struct_timespec.h
+pdcpars.tab.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcpars.tab.o: /usr/include/bits/pthreadtypes.h
+pdcpars.tab.o: /usr/include/bits/thread-shared-types.h
+pdcpars.tab.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcpars.tab.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcpars.tab.o: /usr/include/bits/setjmp.h pdcparss.h pdcmisc.h pdcid.h
+pdcpars.tab.o: pdcprog.h /usr/include/string.h
+pdcpars.tab.o: /usr/include/bits/types/locale_t.h
+pdcpars.tab.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdcprog.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcprog.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcprog.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcprog.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcprog.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcprog.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcprog.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcprog.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcprog.o: /usr/include/bits/types/__mbstate_t.h
+pdcprog.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdcprog.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdcprog.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcprog.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcprog.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcprog.o: /usr/include/bits/types/clock_t.h
+pdcprog.o: /usr/include/bits/types/clockid_t.h
+pdcprog.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcprog.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcprog.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcprog.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcprog.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcprog.o: /usr/include/bits/types/sigset_t.h
+pdcprog.o: /usr/include/bits/types/__sigset_t.h
+pdcprog.o: /usr/include/bits/types/struct_timeval.h
+pdcprog.o: /usr/include/bits/types/struct_timespec.h
+pdcprog.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcprog.o: /usr/include/bits/pthreadtypes.h
+pdcprog.o: /usr/include/bits/thread-shared-types.h
+pdcprog.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcprog.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcprog.o: /usr/include/bits/setjmp.h pdcsqash.h pdcsym.h pdcprog.h pdcscan.h
+pdcprog.o: pdcfree.h pdcmisc.h pdcenv.h pdcexec.h pdcmod.h pdccmd.h
+pdcrun.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcrun.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcrun.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcrun.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcrun.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcrun.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcrun.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcrun.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcrun.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdcrun.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h
+pdcrun.o: pdcfunc.h pdcpars.tab.h /usr/include/stdlib.h
+pdcrun.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+pdcrun.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+pdcrun.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+pdcrun.o: /usr/include/bits/types/clockid_t.h
+pdcrun.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcrun.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcrun.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcrun.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcrun.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcrun.o: /usr/include/bits/types/sigset_t.h
+pdcrun.o: /usr/include/bits/types/__sigset_t.h
+pdcrun.o: /usr/include/bits/types/struct_timeval.h
+pdcrun.o: /usr/include/bits/types/struct_timespec.h
+pdcrun.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcrun.o: /usr/include/bits/pthreadtypes.h
+pdcrun.o: /usr/include/bits/thread-shared-types.h
+pdcrun.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcrun.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcrun.o: /usr/include/bits/setjmp.h pdcstr.h pdcprog.h pdcmisc.h
+pdcscan.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcscan.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcscan.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcscan.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcscan.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcscan.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcscan.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcscan.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcscan.o: /usr/include/bits/types/__mbstate_t.h
+pdcscan.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdcscan.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdcscan.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcscan.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcscan.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcscan.o: /usr/include/bits/types/clock_t.h
+pdcscan.o: /usr/include/bits/types/clockid_t.h
+pdcscan.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcscan.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcscan.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcscan.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcscan.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcscan.o: /usr/include/bits/types/sigset_t.h
+pdcscan.o: /usr/include/bits/types/__sigset_t.h
+pdcscan.o: /usr/include/bits/types/struct_timeval.h
+pdcscan.o: /usr/include/bits/types/struct_timespec.h
+pdcscan.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcscan.o: /usr/include/bits/pthreadtypes.h
+pdcscan.o: /usr/include/bits/thread-shared-types.h
+pdcscan.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcscan.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcscan.o: /usr/include/bits/setjmp.h pdclexs.h pdcmisc.h pdcid.h pdcsym.h
+pdcscan.o: pdcmod.h pdcseg.h /usr/include/string.h
+pdcscan.o: /usr/include/bits/types/locale_t.h
+pdcscan.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdcseg.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcseg.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcseg.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcseg.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcseg.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcseg.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcseg.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcseg.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcseg.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdcseg.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h
+pdcseg.o: pdcfunc.h pdcpars.tab.h /usr/include/stdlib.h
+pdcseg.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+pdcseg.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+pdcseg.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+pdcseg.o: /usr/include/bits/types/clockid_t.h
+pdcseg.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcseg.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcseg.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcseg.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcseg.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcseg.o: /usr/include/bits/types/sigset_t.h
+pdcseg.o: /usr/include/bits/types/__sigset_t.h
+pdcseg.o: /usr/include/bits/types/struct_timeval.h
+pdcseg.o: /usr/include/bits/types/struct_timespec.h
+pdcseg.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcseg.o: /usr/include/bits/pthreadtypes.h
+pdcseg.o: /usr/include/bits/thread-shared-types.h
+pdcseg.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcseg.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcseg.o: /usr/include/bits/setjmp.h pdcsqash.h pdcmisc.h pdcscan.h pdcexec.h
+pdcseg.o: pdcexp.h pdcprog.h
+pdcsqash.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcsqash.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcsqash.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcsqash.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcsqash.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcsqash.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcsqash.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcsqash.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcsqash.o: /usr/include/bits/types/__mbstate_t.h
+pdcsqash.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdcsqash.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdcsqash.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcsqash.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcsqash.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcsqash.o: /usr/include/bits/types/clock_t.h
+pdcsqash.o: /usr/include/bits/types/clockid_t.h
+pdcsqash.o: /usr/include/bits/types/time_t.h
+pdcsqash.o: /usr/include/bits/types/timer_t.h /usr/include/bits/stdint-intn.h
+pdcsqash.o: /usr/include/endian.h /usr/include/bits/endian.h
+pdcsqash.o: /usr/include/bits/byteswap.h /usr/include/bits/byteswap-16.h
+pdcsqash.o: /usr/include/bits/uintn-identity.h /usr/include/sys/select.h
+pdcsqash.o: /usr/include/bits/select.h /usr/include/bits/types/sigset_t.h
+pdcsqash.o: /usr/include/bits/types/__sigset_t.h
+pdcsqash.o: /usr/include/bits/types/struct_timeval.h
+pdcsqash.o: /usr/include/bits/types/struct_timespec.h
+pdcsqash.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcsqash.o: /usr/include/bits/pthreadtypes.h
+pdcsqash.o: /usr/include/bits/thread-shared-types.h
+pdcsqash.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcsqash.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcsqash.o: /usr/include/bits/setjmp.h pdcid.h pdcmisc.h pdcsqash.h pdcexec.h
+pdcsqash.o: /usr/include/fcntl.h /usr/include/bits/fcntl.h
+pdcsqash.o: /usr/include/bits/fcntl-linux.h /usr/include/bits/stat.h
+pdcsqash.o: /usr/include/string.h /usr/include/bits/types/locale_t.h
+pdcsqash.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdcsqash.o: /usr/include/sys/stat.h
+pdcstr.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcstr.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcstr.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcstr.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcstr.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcstr.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcstr.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcstr.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcstr.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdcstr.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h
+pdcstr.o: pdcfunc.h pdcpars.tab.h /usr/include/stdlib.h
+pdcstr.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+pdcstr.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+pdcstr.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+pdcstr.o: /usr/include/bits/types/clockid_t.h
+pdcstr.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcstr.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcstr.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcstr.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcstr.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcstr.o: /usr/include/bits/types/sigset_t.h
+pdcstr.o: /usr/include/bits/types/__sigset_t.h
+pdcstr.o: /usr/include/bits/types/struct_timeval.h
+pdcstr.o: /usr/include/bits/types/struct_timespec.h
+pdcstr.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcstr.o: /usr/include/bits/pthreadtypes.h
+pdcstr.o: /usr/include/bits/thread-shared-types.h
+pdcstr.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcstr.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcstr.o: /usr/include/bits/setjmp.h
+pdcsym.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcsym.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcsym.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcsym.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcsym.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcsym.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcsym.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcsym.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcsym.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdcsym.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h
+pdcsym.o: pdcfunc.h pdcpars.tab.h /usr/include/stdlib.h
+pdcsym.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+pdcsym.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+pdcsym.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+pdcsym.o: /usr/include/bits/types/clockid_t.h
+pdcsym.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcsym.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcsym.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcsym.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcsym.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcsym.o: /usr/include/bits/types/sigset_t.h
+pdcsym.o: /usr/include/bits/types/__sigset_t.h
+pdcsym.o: /usr/include/bits/types/struct_timeval.h
+pdcsym.o: /usr/include/bits/types/struct_timespec.h
+pdcsym.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcsym.o: /usr/include/bits/pthreadtypes.h
+pdcsym.o: /usr/include/bits/thread-shared-types.h
+pdcsym.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcsym.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcsym.o: /usr/include/bits/setjmp.h pdcid.h pdcstr.h pdcmisc.h pdclist.h
+pdcsym.o: pdcval.h /usr/include/string.h /usr/include/bits/types/locale_t.h
+pdcsym.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdcval.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcval.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcval.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcval.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcval.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcval.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcval.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcval.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcval.o: /usr/include/bits/types/__mbstate_t.h /usr/include/bits/stdio_lim.h
+pdcval.o: /usr/include/bits/sys_errlist.h pdcmem.h pdcerr.h pdcmsg.h
+pdcval.o: pdcfunc.h pdcpars.tab.h /usr/include/stdlib.h
+pdcval.o: /usr/include/bits/waitflags.h /usr/include/bits/waitstatus.h
+pdcval.o: /usr/include/bits/floatn.h /usr/include/bits/floatn-common.h
+pdcval.o: /usr/include/sys/types.h /usr/include/bits/types/clock_t.h
+pdcval.o: /usr/include/bits/types/clockid_t.h
+pdcval.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcval.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcval.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcval.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcval.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcval.o: /usr/include/bits/types/sigset_t.h
+pdcval.o: /usr/include/bits/types/__sigset_t.h
+pdcval.o: /usr/include/bits/types/struct_timeval.h
+pdcval.o: /usr/include/bits/types/struct_timespec.h
+pdcval.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcval.o: /usr/include/bits/pthreadtypes.h
+pdcval.o: /usr/include/bits/thread-shared-types.h
+pdcval.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcval.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcval.o: /usr/include/bits/setjmp.h pdcstr.h pdcmisc.h pdcexec.h pdcsym.h
+pdcval.o: pdcexp.h pdcval.h
+pdcwin32.o: /usr/include/errno.h /usr/include/features.h
+pdcwin32.o: /usr/include/stdc-predef.h /usr/include/sys/cdefs.h
+pdcwin32.o: /usr/include/bits/wordsize.h /usr/include/bits/long-double.h
+pdcwin32.o: /usr/include/gnu/stubs.h /usr/include/bits/errno.h
+pdcwin32.o: /usr/include/linux/errno.h /usr/include/asm/errno.h
+pdcwin32.o: /usr/include/asm-generic/errno.h
+pdcwin32.o: /usr/include/asm-generic/errno-base.h /usr/include/time.h
+pdcwin32.o: /usr/include/bits/time.h /usr/include/bits/types.h
+pdcwin32.o: /usr/include/bits/typesizes.h /usr/include/bits/types/clock_t.h
+pdcwin32.o: /usr/include/bits/types/time_t.h
+pdcwin32.o: /usr/include/bits/types/struct_tm.h
+pdcwin32.o: /usr/include/bits/types/struct_timespec.h
+pdcwin32.o: /usr/include/bits/types/clockid_t.h
+pdcwin32.o: /usr/include/bits/types/timer_t.h
+pdcwin32.o: /usr/include/bits/types/struct_itimerspec.h
+pdcwin32.o: /usr/include/bits/types/locale_t.h
+pdcwin32.o: /usr/include/bits/types/__locale_t.h pdcglob.h pdcconst.h
+pdcwin32.o: pdcsys.h pdcdsys.h pdcdef.h /usr/include/stdio.h
+pdcwin32.o: /usr/include/bits/libc-header-start.h
+pdcwin32.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcwin32.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcwin32.o: /usr/include/bits/types/__mbstate_t.h
+pdcwin32.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdcwin32.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdcwin32.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcwin32.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcwin32.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcwin32.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcwin32.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcwin32.o: /usr/include/bits/byteswap-16.h
+pdcwin32.o: /usr/include/bits/uintn-identity.h /usr/include/sys/select.h
+pdcwin32.o: /usr/include/bits/select.h /usr/include/bits/types/sigset_t.h
+pdcwin32.o: /usr/include/bits/types/__sigset_t.h
+pdcwin32.o: /usr/include/bits/types/struct_timeval.h
+pdcwin32.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcwin32.o: /usr/include/bits/pthreadtypes.h
+pdcwin32.o: /usr/include/bits/thread-shared-types.h
+pdcwin32.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcwin32.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcwin32.o: /usr/include/bits/setjmp.h pdcmisc.h pdcext.h pdcexec.h
+pdcpars.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdcpars.o: /usr/include/stdio.h /usr/include/bits/libc-header-start.h
+pdcpars.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdcpars.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdcpars.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdcpars.o: /usr/include/bits/types.h /usr/include/bits/typesizes.h
+pdcpars.o: /usr/include/bits/types/__FILE.h /usr/include/bits/types/FILE.h
+pdcpars.o: /usr/include/bits/libio.h /usr/include/bits/_G_config.h
+pdcpars.o: /usr/include/bits/types/__mbstate_t.h
+pdcpars.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdcpars.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdcpars.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdcpars.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdcpars.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdcpars.o: /usr/include/bits/types/clock_t.h
+pdcpars.o: /usr/include/bits/types/clockid_t.h
+pdcpars.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdcpars.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdcpars.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdcpars.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdcpars.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdcpars.o: /usr/include/bits/types/sigset_t.h
+pdcpars.o: /usr/include/bits/types/__sigset_t.h
+pdcpars.o: /usr/include/bits/types/struct_timeval.h
+pdcpars.o: /usr/include/bits/types/struct_timespec.h
+pdcpars.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdcpars.o: /usr/include/bits/pthreadtypes.h
+pdcpars.o: /usr/include/bits/thread-shared-types.h
+pdcpars.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdcpars.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdcpars.o: /usr/include/bits/setjmp.h pdcparss.h pdcmisc.h pdcid.h pdcprog.h
+pdcpars.o: /usr/include/string.h /usr/include/bits/types/locale_t.h
+pdcpars.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdclex.o: /usr/include/string.h /usr/include/bits/libc-header-start.h
+pdclex.o: /usr/include/features.h /usr/include/stdc-predef.h
+pdclex.o: /usr/include/sys/cdefs.h /usr/include/bits/wordsize.h
+pdclex.o: /usr/include/bits/long-double.h /usr/include/gnu/stubs.h
+pdclex.o: /usr/include/bits/types/locale_t.h
+pdclex.o: /usr/include/bits/types/__locale_t.h /usr/include/strings.h
+pdclex.o: pdcglob.h pdcconst.h pdcsys.h pdcdsys.h pdcdef.h
+pdclex.o: /usr/include/stdio.h /usr/include/bits/types.h
+pdclex.o: /usr/include/bits/typesizes.h /usr/include/bits/types/__FILE.h
+pdclex.o: /usr/include/bits/types/FILE.h /usr/include/bits/libio.h
+pdclex.o: /usr/include/bits/_G_config.h /usr/include/bits/types/__mbstate_t.h
+pdclex.o: /usr/include/bits/stdio_lim.h /usr/include/bits/sys_errlist.h
+pdclex.o: pdcmem.h pdcerr.h pdcmsg.h pdcfunc.h pdcpars.tab.h
+pdclex.o: /usr/include/stdlib.h /usr/include/bits/waitflags.h
+pdclex.o: /usr/include/bits/waitstatus.h /usr/include/bits/floatn.h
+pdclex.o: /usr/include/bits/floatn-common.h /usr/include/sys/types.h
+pdclex.o: /usr/include/bits/types/clock_t.h
+pdclex.o: /usr/include/bits/types/clockid_t.h
+pdclex.o: /usr/include/bits/types/time_t.h /usr/include/bits/types/timer_t.h
+pdclex.o: /usr/include/bits/stdint-intn.h /usr/include/endian.h
+pdclex.o: /usr/include/bits/endian.h /usr/include/bits/byteswap.h
+pdclex.o: /usr/include/bits/byteswap-16.h /usr/include/bits/uintn-identity.h
+pdclex.o: /usr/include/sys/select.h /usr/include/bits/select.h
+pdclex.o: /usr/include/bits/types/sigset_t.h
+pdclex.o: /usr/include/bits/types/__sigset_t.h
+pdclex.o: /usr/include/bits/types/struct_timeval.h
+pdclex.o: /usr/include/bits/types/struct_timespec.h
+pdclex.o: /usr/include/sys/sysmacros.h /usr/include/bits/sysmacros.h
+pdclex.o: /usr/include/bits/pthreadtypes.h
+pdclex.o: /usr/include/bits/thread-shared-types.h
+pdclex.o: /usr/include/bits/pthreadtypes-arch.h /usr/include/alloca.h
+pdclex.o: /usr/include/bits/stdlib-float.h /usr/include/setjmp.h
+pdclex.o: /usr/include/bits/setjmp.h pdclexs.h pdcparss.h pdcmisc.h

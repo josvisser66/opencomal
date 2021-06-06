@@ -1,0 +1,7 @@
+CVS/
+bin/opencomal
+bin/opencomalrun
+*.exe
+*.EXE
+*.o
+*.obj

@@ -1,0 +1,16 @@
+       10 // Hekje :-)
+       20 FUNC hekje(a, b)
+       30   RETURN a*b*ABS(a-b)
+       40 ENDFUNC hekje
+       50 
+       60 PROC hekje_print(a, b)
+       70   PRINT a;" # ";b;" = ";hekje(a, b)
+       80 ENDPROC hekje_print
+       90 
+      100 hekje_print(2, 3)
+      110 hekje_print(1, 3)
+      120 hekje_print(6, 5)
+      130 hekje_print(3, 6)
+      140 hekje_print(1, 1)
+      150 PRINT "(2 # 1) # 4 = ";hekje(hekje(2, 1), 4)
+      160 PRINT "2 # (1 # 4) = ";hekje(2, hekje(1, 4))

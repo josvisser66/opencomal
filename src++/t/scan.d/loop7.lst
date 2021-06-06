@@ -1,0 +1,5 @@
+10 loop
+20 for f=1 to 10
+30 if false then exit
+40 endfor
+50 endloop

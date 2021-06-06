@@ -1,0 +1,6 @@
+       10 OPEN FILE 1, "testfile.txt", READ 
+       20 WHILE NOT(EOF(1)) DO
+       30   x$:=GET$(1,10)
+       40   PRINT LEN(x$)," ",x$
+       50 ENDWHILE
+       60 CLOSE FILE 1

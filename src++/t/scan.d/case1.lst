@@ -1,0 +1,8 @@
+10 case a of
+20 when 1
+30 print "1"
+40 when 2
+50 print "2"
+60 otherwise
+70 print "not 1 and not 2"
+80 endcase

@@ -1,0 +1,5 @@
+10 case a of
+15 repeat
+20 until false
+30 when 1
+40 endcase

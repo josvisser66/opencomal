@@ -1,0 +1,2 @@
+#define OPENCOMAL_VERSION "0.2.9-Nicky"
+#define OPENCOMAL_BUILD "967"
