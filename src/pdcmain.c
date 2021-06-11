@@ -30,7 +30,7 @@ unsigned _stklen = 32768;
 PUBLIC int main(int argc, char *argv[])
 {
 	sys_init();
-	copyright = "(c) Copyright 1992-2005  Jos Visser <josv@osp.nl>";
+	copyright = "(c) Copyright 1992-2021  Jos Visser <josvisser66@gmail.com>";
 
 #if defined(OS_WIN32) || defined(OS_MSDOS)
 	my_printf(MSG_DIALOG, 1,

@@ -13,14 +13,17 @@
 #define VERSION		"0.1"
 #define CLI		""	/* Command Line Interpreter */
 
-#include <values.h>
+#include <climits>
+#define MAXINT INT_MAX
 #define MININT	(-MAXINT-1)
+#define PATH_MAX (260)
 
 #define HUGE_POINTER
 #define EVIL32
 #define HAS_STRLWR
 
 #define FLEX
+#define YY_NO_UNISTD_H
 
 #ifdef FLEX
 #define bcopy(x,y,z) memcpy((x),(y),(z))

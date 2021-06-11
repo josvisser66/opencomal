@@ -19,6 +19,7 @@
 #include "pdcexec.h"
 #include "pdclexs.h"
 #include "pdcenv.h"
+#include "pdcsys.h"
 
 /* Should the program be listed before showing the command line
  * prompt? 

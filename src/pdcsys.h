@@ -14,7 +14,7 @@
 #define MAXUNSIGNED	((unsigned)~0)
 /* #define MININT               (1L<<(8*sizeof(long)-1)) */
 
-#include "pdcdsys.h"
+// #include "pdcdsys.h"
 
 #ifdef OS_MAC
 #include "pdcmac.h"

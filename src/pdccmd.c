@@ -22,6 +22,7 @@
 #include "pdcsqash.h"
 #include "pdcenv.h"
 #include "pdccomp.h"
+#include "pdcsys.h"
 
 #include <string.h>
 
