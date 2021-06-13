@@ -1,24 +1,21 @@
-/* A Bison parser, made by GNU Bison 2.3.  */
+/* A Bison parser, made by GNU Bison 2.7.  */
 
-/* Skeleton implementation for Bison's Yacc-like parsers in C
-
-   Copyright (C) 1984, 1989, 1990, 2000, 2001, 2002, 2003, 2004, 2005, 2006
-   Free Software Foundation, Inc.
-
-   This program is free software; you can redistribute it and/or modify
+/* Bison implementation for Yacc-like parsers in C
+   
+      Copyright (C) 1984, 1989-1990, 2000-2012 Free Software Foundation, Inc.
+   
+   This program is free software: you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
-   the Free Software Foundation; either version 2, or (at your option)
-   any later version.
-
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+   
    This program is distributed in the hope that it will be useful,
    but WITHOUT ANY WARRANTY; without even the implied warranty of
    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
    GNU General Public License for more details.
-
+   
    You should have received a copy of the GNU General Public License
-   along with this program; if not, write to the Free Software
-   Foundation, Inc., 51 Franklin Street, Fifth Floor,
-   Boston, MA 02110-1301, USA.  */
+   along with this program.  If not, see <http://www.gnu.org/licenses/>.  */
 
 /* As a special exception, you may create a larger work that contains
    part or all of the Bison parser skeleton and distribute that work
@@ -29,7 +26,7 @@
    special exception, which will cause the skeleton and the resulting
    Bison output files to be licensed under the GNU General Public
    License without this special exception.
-
+   
    This special exception was added by the Free Software Foundation in
    version 2.2 of Bison.  */
 
@@ -47,7 +44,7 @@
 #define YYBISON 1
 
 /* Bison version.  */
-#define YYBISON_VERSION "2.3"
+#define YYBISON_VERSION "2.7"
 
 /* Skeleton name.  */
 #define YYSKELETON_NAME "yacc.c"
@@ -55,10 +52,80 @@
 /* Pure parsers.  */
 #define YYPURE 0
 
-/* Using locations.  */
-#define YYLSP_NEEDED 0
+/* Push parsers.  */
+#define YYPUSH 0
+
+/* Pull parsers.  */
+#define YYPULL 1
 
 
+
+
+/* Copy the first part of user declarations.  */
+/* Line 371 of yacc.c  */
+#line 1 "pdcpars.y"
+
+#define YYDEBUG 1
+
+/*
+ * OpenComal -- a free Comal implementation
+ *
+ * This file is part of the OpenComal package.
+ * (c) Copyright 1992-2002 Jos Visser <josv@osp.nl>
+ *
+ * The OpenComal package is covered by the GNU General Public
+ * License. See doc/LICENSE for more information.
+ */
+
+
+/* The OpenComal parser */
+
+#define PDCPARS
+
+#include "pdcglob.h"
+#include "pdcparss.h"
+#include "pdcmisc.h"
+#include "pdcid.h"
+#include "pdcprog.h"
+
+#include <string.h>
+
+#define yyunion(x,y)	( (*(x)) = (*(y)) )
+
+PUBLIC struct comal_line c_line;
+
+PRIVATE void p_error(char *msg);
+
+extern int yylex();
+
+
+/* Line 371 of yacc.c  */
+#line 104 "pdcpars.tab.c"
+
+# ifndef YY_NULL
+#  if defined __cplusplus && 201103L <= __cplusplus
+#   define YY_NULL nullptr
+#  else
+#   define YY_NULL 0
+#  endif
+# endif
+
+/* Enabling verbose error messages.  */
+#ifdef YYERROR_VERBOSE
+# undef YYERROR_VERBOSE
+# define YYERROR_VERBOSE 1
+#else
+# define YYERROR_VERBOSE 0
+#endif
+
+
+/* Enabling traces.  */
+#ifndef YYDEBUG
+# define YYDEBUG 0
+#endif
+#if YYDEBUG
+extern int yydebug;
+#endif
 
 /* Tokens.  */
 #ifndef YYTOKENTYPE
@@ -204,207 +271,14 @@
      USIGN = 393
    };
 #endif
-/* Tokens.  */
-#define andSYM 258
-#define andthenSYM 259
-#define appendSYM 260
-#define autoSYM 261
-#define becomesSYM 262
-#define becplusSYM 263
-#define becminusSYM 264
-#define caseSYM 265
-#define chdirSYM 266
-#define closedSYM 267
-#define closeSYM 268
-#define colonSYM 269
-#define commaSYM 270
-#define compileSYM 271
-#define contSYM 272
-#define cursorSYM 273
-#define dataSYM 274
-#define delSYM 275
-#define dimSYM 276
-#define dirSYM 277
-#define divideSYM 278
-#define divSYM 279
-#define doSYM 280
-#define downtoSYM 281
-#define dynamicSYM 282
-#define editSYM 283
-#define elifSYM 284
-#define elseSYM 285
-#define endcaseSYM 286
-#define endforSYM 287
-#define endfuncSYM 288
-#define endifSYM 289
-#define endloopSYM 290
-#define endprocSYM 291
-#define endSYM 292
-#define endmoduleSYM 293
-#define endtrapSYM 294
-#define endwhileSYM 295
-#define envSYM 296
-#define enterSYM 297
-#define eolnSYM 298
-#define eorSYM 299
-#define eqlSYM 300
-#define escSYM 301
-#define execSYM 302
-#define exitSYM 303
-#define exportSYM 304
-#define externalSYM 305
-#define fileSYM 306
-#define forSYM 307
-#define funcSYM 308
-#define geqSYM 309
-#define getSYM 310
-#define gtrSYM 311
-#define handlerSYM 312
-#define ifSYM 313
-#define importSYM 314
-#define inputSYM 315
-#define inSYM 316
-#define leqSYM 317
-#define listSYM 318
-#define localSYM 319
-#define loadSYM 320
-#define loopSYM 321
-#define lparenSYM 322
-#define lssSYM 323
-#define minusSYM 324
-#define mkdirSYM 325
-#define modSYM 326
-#define moduleSYM 327
-#define nameSYM 328
-#define neqSYM 329
-#define newSYM 330
-#define nullSYM 331
-#define ofSYM 332
-#define openSYM 333
-#define orSYM 334
-#define orthenSYM 335
-#define osSYM 336
-#define otherwiseSYM 337
-#define pageSYM 338
-#define plusSYM 339
-#define powerSYM 340
-#define printSYM 341
-#define procSYM 342
-#define quitSYM 343
-#define randomSYM 344
-#define readSYM 345
-#define read_onlySYM 346
-#define refSYM 347
-#define renumberSYM 348
-#define repeatSYM 349
-#define restoreSYM 350
-#define retrySYM 351
-#define returnSYM 352
-#define rmdirSYM 353
-#define rndSYM 354
-#define rparenSYM 355
-#define runSYM 356
-#define saveSYM 357
-#define scanSYM 358
-#define select_inputSYM 359
-#define select_outputSYM 360
-#define semicolonSYM 361
-#define staticSYM 362
-#define stepSYM 363
-#define stopSYM 364
-#define sysSYM 365
-#define syssSYM 366
-#define thenSYM 367
-#define timesSYM 368
-#define toSYM 369
-#define traceSYM 370
-#define trapSYM 371
-#define unitSYM 372
-#define untilSYM 373
-#define useSYM 374
-#define usingSYM 375
-#define whenSYM 376
-#define whileSYM 377
-#define writeSYM 378
-#define rnSYM 379
-#define rsSYM 380
-#define tnrnSYM 381
-#define tnrsSYM 382
-#define tsrnSYM 383
-#define tonrsSYM 384
-#define tsrsSYM 385
-#define floatnumSYM 386
-#define idSYM 387
-#define intidSYM 388
-#define stringidSYM 389
-#define intnumSYM 390
-#define remSYM 391
-#define stringSYM 392
-#define USIGN 393
 
-
-
-
-/* Copy the first part of user declarations.  */
-#line 1 "pdcpars.y"
-
-#define YYDEBUG 1
-
-/*
- * OpenComal -- a free Comal implementation
- *
- * This file is part of the OpenComal package.
- * (c) Copyright 1992-2002 Jos Visser <josv@osp.nl>
- *
- * The OpenComal package is covered by the GNU General Public
- * License. See doc/LICENSE for more information.
- */
-
-
-/* The OpenComal parser */
-
-#define PDCPARS
-
-#include "pdcglob.h"
-#include "pdcparss.h"
-#include "pdcmisc.h"
-#include "pdcid.h"
-#include "pdcprog.h"
-
-#include <string.h>
-
-#define yyunion(x,y)	( (*(x)) = (*(y)) )
-
-PUBLIC struct comal_line c_line;
-
-PRIVATE void p_error(char *msg);
-
-extern int yylex();
-
-
-
-/* Enabling traces.  */
-#ifndef YYDEBUG
-# define YYDEBUG 0
-#endif
-
-/* Enabling verbose error messages.  */
-#ifdef YYERROR_VERBOSE
-# undef YYERROR_VERBOSE
-# define YYERROR_VERBOSE 1
-#else
-# define YYERROR_VERBOSE 0
-#endif
-
-/* Enabling the token table.  */
-#ifndef YYTOKEN_TABLE
-# define YYTOKEN_TABLE 0
-#endif
 
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 typedef union YYSTYPE
-#line 38 "pdcpars.y"
 {
+/* Line 387 of yacc.c  */
+#line 38 "pdcpars.y"
+
 		long num;
 		int inum;
 		struct string *str;
@@ -429,22 +303,38 @@ typedef union YYSTYPE
 		struct when_list *whenptr;
 		struct assign_list *assignptr;
 		struct open_rec openrec;
-	}
-/* Line 193 of yacc.c.  */
-#line 435 "pdcpars.tab.c"
-	YYSTYPE;
+	
+
+/* Line 387 of yacc.c  */
+#line 310 "pdcpars.tab.c"
+} YYSTYPE;
+# define YYSTYPE_IS_TRIVIAL 1
 # define yystype YYSTYPE /* obsolescent; will be withdrawn */
 # define YYSTYPE_IS_DECLARED 1
-# define YYSTYPE_IS_TRIVIAL 1
 #endif
+
+extern YYSTYPE yylval;
+
+#ifdef YYPARSE_PARAM
+#if defined __STDC__ || defined __cplusplus
+int yyparse (void *YYPARSE_PARAM);
+#else
+int yyparse ();
+#endif
+#else /* ! YYPARSE_PARAM */
+#if defined __STDC__ || defined __cplusplus
+int yyparse (void);
+#else
+int yyparse ();
+#endif
+#endif /* ! YYPARSE_PARAM */
 
 
 
 /* Copy the second part of user declarations.  */
 
-
-/* Line 216 of yacc.c.  */
-#line 448 "pdcpars.tab.c"
+/* Line 390 of yacc.c  */
+#line 338 "pdcpars.tab.c"
 
 #ifdef short
 # undef short
@@ -497,36 +387,36 @@ typedef short int yytype_int16;
 # if defined YYENABLE_NLS && YYENABLE_NLS
 #  if ENABLE_NLS
 #   include <libintl.h> /* INFRINGES ON USER NAME SPACE */
-#   define YY_(msgid) dgettext ("bison-runtime", msgid)
+#   define YY_(Msgid) dgettext ("bison-runtime", Msgid)
 #  endif
 # endif
 # ifndef YY_
-#  define YY_(msgid) msgid
+#  define YY_(Msgid) Msgid
 # endif
 #endif
 
 /* Suppress unused-variable warnings by "using" E.  */
 #if ! defined lint || defined __GNUC__
-# define YYUSE(e) ((void) (e))
+# define YYUSE(E) ((void) (E))
 #else
-# define YYUSE(e) /* empty */
+# define YYUSE(E) /* empty */
 #endif
 
 /* Identity function, used to suppress warnings about constant conditions.  */
 #ifndef lint
-# define YYID(n) (n)
+# define YYID(N) (N)
 #else
 #if (defined __STDC__ || defined __C99__FUNC__ \
      || defined __cplusplus || defined _MSC_VER)
 static int
-YYID (int i)
+YYID (int yyi)
 #else
 static int
-YYID (i)
-    int i;
+YYID (yyi)
+    int yyi;
 #endif
 {
-  return i;
+  return yyi;
 }
 #endif
 
@@ -547,11 +437,12 @@ YYID (i)
 #    define alloca _alloca
 #   else
 #    define YYSTACK_ALLOC alloca
-#    if ! defined _ALLOCA_H && ! defined _STDLIB_H && (defined __STDC__ || defined __C99__FUNC__ \
+#    if ! defined _ALLOCA_H && ! defined EXIT_SUCCESS && (defined __STDC__ || defined __C99__FUNC__ \
      || defined __cplusplus || defined _MSC_VER)
 #     include <stdlib.h> /* INFRINGES ON USER NAME SPACE */
-#     ifndef _STDLIB_H
-#      define _STDLIB_H 1
+      /* Use EXIT_SUCCESS as a witness for stdlib.h.  */
+#     ifndef EXIT_SUCCESS
+#      define EXIT_SUCCESS 0
 #     endif
 #    endif
 #   endif
@@ -574,24 +465,24 @@ YYID (i)
 #  ifndef YYSTACK_ALLOC_MAXIMUM
 #   define YYSTACK_ALLOC_MAXIMUM YYSIZE_MAXIMUM
 #  endif
-#  if (defined __cplusplus && ! defined _STDLIB_H \
+#  if (defined __cplusplus && ! defined EXIT_SUCCESS \
        && ! ((defined YYMALLOC || defined malloc) \
 	     && (defined YYFREE || defined free)))
 #   include <stdlib.h> /* INFRINGES ON USER NAME SPACE */
-#   ifndef _STDLIB_H
-#    define _STDLIB_H 1
+#   ifndef EXIT_SUCCESS
+#    define EXIT_SUCCESS 0
 #   endif
 #  endif
 #  ifndef YYMALLOC
 #   define YYMALLOC malloc
-#   if ! defined malloc && ! defined _STDLIB_H && (defined __STDC__ || defined __C99__FUNC__ \
+#   if ! defined malloc && ! defined EXIT_SUCCESS && (defined __STDC__ || defined __C99__FUNC__ \
      || defined __cplusplus || defined _MSC_VER)
 void *malloc (YYSIZE_T); /* INFRINGES ON USER NAME SPACE */
 #   endif
 #  endif
 #  ifndef YYFREE
 #   define YYFREE free
-#   if ! defined free && ! defined _STDLIB_H && (defined __STDC__ || defined __C99__FUNC__ \
+#   if ! defined free && ! defined EXIT_SUCCESS && (defined __STDC__ || defined __C99__FUNC__ \
      || defined __cplusplus || defined _MSC_VER)
 void free (void *); /* INFRINGES ON USER NAME SPACE */
 #   endif
@@ -607,9 +498,9 @@ void free (void *); /* INFRINGES ON USER NAME SPACE */
 /* A type that is properly aligned for any stack member.  */
 union yyalloc
 {
-  yytype_int16 yyss;
-  YYSTYPE yyvs;
-  };
+  yytype_int16 yyss_alloc;
+  YYSTYPE yyvs_alloc;
+};
 
 /* The size of the maximum gap between one aligned stack and the next.  */
 # define YYSTACK_GAP_MAXIMUM (sizeof (union yyalloc) - 1)
@@ -620,41 +511,45 @@ union yyalloc
      ((N) * (sizeof (yytype_int16) + sizeof (YYSTYPE)) \
       + YYSTACK_GAP_MAXIMUM)
 
-/* Copy COUNT objects from FROM to TO.  The source and destination do
-   not overlap.  */
-# ifndef YYCOPY
-#  if defined __GNUC__ && 1 < __GNUC__
-#   define YYCOPY(To, From, Count) \
-      __builtin_memcpy (To, From, (Count) * sizeof (*(From)))
-#  else
-#   define YYCOPY(To, From, Count)		\
-      do					\
-	{					\
-	  YYSIZE_T yyi;				\
-	  for (yyi = 0; yyi < (Count); yyi++)	\
-	    (To)[yyi] = (From)[yyi];		\
-	}					\
-      while (YYID (0))
-#  endif
-# endif
+# define YYCOPY_NEEDED 1
 
 /* Relocate STACK from its old location to the new one.  The
    local variables YYSIZE and YYSTACKSIZE give the old and new number of
    elements in the stack, and YYPTR gives the new location of the
    stack.  Advance YYPTR to a properly aligned location for the next
    stack.  */
-# define YYSTACK_RELOCATE(Stack)					\
+# define YYSTACK_RELOCATE(Stack_alloc, Stack)				\
     do									\
       {									\
 	YYSIZE_T yynewbytes;						\
-	YYCOPY (&yyptr->Stack, Stack, yysize);				\
-	Stack = &yyptr->Stack;						\
+	YYCOPY (&yyptr->Stack_alloc, Stack, yysize);			\
+	Stack = &yyptr->Stack_alloc;					\
 	yynewbytes = yystacksize * sizeof (*Stack) + YYSTACK_GAP_MAXIMUM; \
 	yyptr += yynewbytes / sizeof (*yyptr);				\
       }									\
     while (YYID (0))
 
 #endif
+
+#if defined YYCOPY_NEEDED && YYCOPY_NEEDED
+/* Copy COUNT objects from SRC to DST.  The source and destination do
+   not overlap.  */
+# ifndef YYCOPY
+#  if defined __GNUC__ && 1 < __GNUC__
+#   define YYCOPY(Dst, Src, Count) \
+      __builtin_memcpy (Dst, Src, (Count) * sizeof (*(Src)))
+#  else
+#   define YYCOPY(Dst, Src, Count)              \
+      do                                        \
+        {                                       \
+          YYSIZE_T yyi;                         \
+          for (yyi = 0; yyi < (Count); yyi++)   \
+            (Dst)[yyi] = (Src)[yyi];            \
+        }                                       \
+      while (YYID (0))
+#  endif
+# endif
+#endif /* !YYCOPY_NEEDED */
 
 /* YYFINAL -- State number of the termination state.  */
 #define YYFINAL  254
@@ -926,7 +821,7 @@ static const yytype_uint16 yyrline[] =
 };
 #endif
 
-#if YYDEBUG || YYERROR_VERBOSE || YYTOKEN_TABLE
+#if YYDEBUG || YYERROR_VERBOSE || 0
 /* YYTNAME[SYMBOL-NUM] -- String name of the symbol SYMBOL-NUM.
    First, the terminals, then, starting at YYNTOKENS, nonterminals.  */
 static const char *const yytname[] =
@@ -981,7 +876,7 @@ static const char *const yytname[] =
   "opt_external", "procfunc_head", "parmlist", "parmitem", "oneparm", "id",
   "numid", "idlist", "idSYMlist", "opt_commalist", "exp_list",
   "optsimple_stat", "optfilename", "optof", "optdo", "optthen",
-  "optread_only", "optclosed", 0
+  "optread_only", "optclosed", YY_NULL
 };
 #endif
 
@@ -1095,8 +990,8 @@ static const yytype_uint8 yyr2[] =
        1,     0
 };
 
-/* YYDEFACT[STATE-NAME] -- Default rule to reduce with in state
-   STATE-NUM when YYTABLE doesn't specify something else to do.  Zero
+/* YYDEFACT[STATE-NAME] -- Default reduction number in state STATE-NUM.
+   Performed when YYTABLE doesn't specify something else to do.  Zero
    means the default is an error.  */
 static const yytype_uint16 yydefact[] =
 {
@@ -1271,8 +1166,7 @@ static const yytype_int16 yypgoto[] =
 
 /* YYTABLE[YYPACT[STATE-NUM]].  What to do in state STATE-NUM.  If
    positive, shift that token.  If negative, reduce the rule which
-   number is the opposite.  If zero, do what YYDEFACT says.
-   If YYTABLE_NINF, syntax error.  */
+   number is the opposite.  If YYTABLE_NINF, syntax error.  */
 #define YYTABLE_NINF -119
 static const yytype_int16 yytable[] =
 {
@@ -1444,6 +1338,12 @@ static const yytype_int16 yytable[] =
        0,     0,   126,   109,   127,   110,   128,   111,   112,   129,
       51,    52,    53,   130,     0,   113
 };
+
+#define yypact_value_is_default(Yystate) \
+  (!!((Yystate) == (-475)))
+
+#define yytable_value_is_error(Yytable_value) \
+  YYID (0)
 
 static const yytype_int16 yycheck[] =
 {
@@ -1695,78 +1595,50 @@ static const yytype_uint16 yystos[] =
 
 /* Like YYERROR except do call yyerror.  This remains here temporarily
    to ease the transition to the new meaning of YYERROR, for GCC.
-   Once GCC version 2 has supplanted version 1, this can go.  */
+   Once GCC version 2 has supplanted version 1, this can go.  However,
+   YYFAIL appears to be in use.  Nevertheless, it is formally deprecated
+   in Bison 2.4.2's NEWS entry, where a plan to phase it out is
+   discussed.  */
 
 #define YYFAIL		goto yyerrlab
+#if defined YYFAIL
+  /* This is here to suppress warnings from the GCC cpp's
+     -Wunused-macros.  Normally we don't worry about that warning, but
+     some users do, and we want to make it easy for users to remove
+     YYFAIL uses, which will produce warnings from Bison 2.5.  */
+#endif
 
 #define YYRECOVERING()  (!!yyerrstatus)
 
-#define YYBACKUP(Token, Value)					\
-do								\
-  if (yychar == YYEMPTY && yylen == 1)				\
-    {								\
-      yychar = (Token);						\
-      yylval = (Value);						\
-      yytoken = YYTRANSLATE (yychar);				\
-      YYPOPSTACK (1);						\
-      goto yybackup;						\
-    }								\
-  else								\
-    {								\
+#define YYBACKUP(Token, Value)                                  \
+do                                                              \
+  if (yychar == YYEMPTY)                                        \
+    {                                                           \
+      yychar = (Token);                                         \
+      yylval = (Value);                                         \
+      YYPOPSTACK (yylen);                                       \
+      yystate = *yyssp;                                         \
+      goto yybackup;                                            \
+    }                                                           \
+  else                                                          \
+    {                                                           \
       yyerror (YY_("syntax error: cannot back up")); \
       YYERROR;							\
     }								\
 while (YYID (0))
 
-
+/* Error token number */
 #define YYTERROR	1
 #define YYERRCODE	256
 
 
-/* YYLLOC_DEFAULT -- Set CURRENT to span from RHS[1] to RHS[N].
-   If N is 0, then set CURRENT to the empty location which ends
-   the previous symbol: RHS[0] (always defined).  */
-
-#define YYRHSLOC(Rhs, K) ((Rhs)[K])
-#ifndef YYLLOC_DEFAULT
-# define YYLLOC_DEFAULT(Current, Rhs, N)				\
-    do									\
-      if (YYID (N))                                                    \
-	{								\
-	  (Current).first_line   = YYRHSLOC (Rhs, 1).first_line;	\
-	  (Current).first_column = YYRHSLOC (Rhs, 1).first_column;	\
-	  (Current).last_line    = YYRHSLOC (Rhs, N).last_line;		\
-	  (Current).last_column  = YYRHSLOC (Rhs, N).last_column;	\
-	}								\
-      else								\
-	{								\
-	  (Current).first_line   = (Current).last_line   =		\
-	    YYRHSLOC (Rhs, 0).last_line;				\
-	  (Current).first_column = (Current).last_column =		\
-	    YYRHSLOC (Rhs, 0).last_column;				\
-	}								\
-    while (YYID (0))
-#endif
-
-
-/* YY_LOCATION_PRINT -- Print the location on the stream.
-   This macro was not mandated originally: define only if we know
-   we won't break user code: when these are the locations we know.  */
-
+/* This macro is provided for backward compatibility. */
 #ifndef YY_LOCATION_PRINT
-# if defined YYLTYPE_IS_TRIVIAL && YYLTYPE_IS_TRIVIAL
-#  define YY_LOCATION_PRINT(File, Loc)			\
-     fprintf (File, "%d.%d-%d.%d",			\
-	      (Loc).first_line, (Loc).first_column,	\
-	      (Loc).last_line,  (Loc).last_column)
-# else
-#  define YY_LOCATION_PRINT(File, Loc) ((void) 0)
-# endif
+# define YY_LOCATION_PRINT(File, Loc) ((void) 0)
 #endif
 
 
 /* YYLEX -- calling `yylex' with the right arguments.  */
-
 #ifdef YYLEX_PARAM
 # define YYLEX yylex (YYLEX_PARAM)
 #else
@@ -1816,6 +1688,8 @@ yy_symbol_value_print (yyoutput, yytype, yyvaluep)
     YYSTYPE const * const yyvaluep;
 #endif
 {
+  FILE *yyo = yyoutput;
+  YYUSE (yyo);
   if (!yyvaluep)
     return;
 # ifdef YYPRINT
@@ -1827,7 +1701,7 @@ yy_symbol_value_print (yyoutput, yytype, yyvaluep)
   switch (yytype)
     {
       default:
-	break;
+        break;
     }
 }
 
@@ -1865,17 +1739,20 @@ yy_symbol_print (yyoutput, yytype, yyvaluep)
 #if (defined __STDC__ || defined __C99__FUNC__ \
      || defined __cplusplus || defined _MSC_VER)
 static void
-yy_stack_print (yytype_int16 *bottom, yytype_int16 *top)
+yy_stack_print (yytype_int16 *yybottom, yytype_int16 *yytop)
 #else
 static void
-yy_stack_print (bottom, top)
-    yytype_int16 *bottom;
-    yytype_int16 *top;
+yy_stack_print (yybottom, yytop)
+    yytype_int16 *yybottom;
+    yytype_int16 *yytop;
 #endif
 {
   YYFPRINTF (stderr, "Stack now");
-  for (; bottom <= top; ++bottom)
-    YYFPRINTF (stderr, " %d", *bottom);
+  for (; yybottom <= yytop; yybottom++)
+    {
+      int yybot = *yybottom;
+      YYFPRINTF (stderr, " %d", yybot);
+    }
   YYFPRINTF (stderr, "\n");
 }
 
@@ -1909,11 +1786,11 @@ yy_reduce_print (yyvsp, yyrule)
   /* The symbols being reduced.  */
   for (yyi = 0; yyi < yynrhs; yyi++)
     {
-      fprintf (stderr, "   $%d = ", yyi + 1);
+      YYFPRINTF (stderr, "   $%d = ", yyi + 1);
       yy_symbol_print (stderr, yyrhs[yyprhs[yyrule] + yyi],
 		       &(yyvsp[(yyi + 1) - (yynrhs)])
 		       		       );
-      fprintf (stderr, "\n");
+      YYFPRINTF (stderr, "\n");
     }
 }
 
@@ -1950,7 +1827,6 @@ int yydebug;
 # define YYMAXDEPTH 10000
 #endif
 
-
 
 #if YYERROR_VERBOSE
 
@@ -2053,115 +1929,145 @@ yytnamerr (char *yyres, const char *yystr)
 }
 # endif
 
-/* Copy into YYRESULT an error message about the unexpected token
-   YYCHAR while in state YYSTATE.  Return the number of bytes copied,
-   including the terminating null byte.  If YYRESULT is null, do not
-   copy anything; just return the number of bytes that would be
-   copied.  As a special case, return 0 if an ordinary "syntax error"
-   message will do.  Return YYSIZE_MAXIMUM if overflow occurs during
-   size calculation.  */
-static YYSIZE_T
-yysyntax_error (char *yyresult, int yystate, int yychar)
+/* Copy into *YYMSG, which is of size *YYMSG_ALLOC, an error message
+   about the unexpected token YYTOKEN for the state stack whose top is
+   YYSSP.
+
+   Return 0 if *YYMSG was successfully written.  Return 1 if *YYMSG is
+   not large enough to hold the message.  In that case, also set
+   *YYMSG_ALLOC to the required number of bytes.  Return 2 if the
+   required number of bytes is too large to store.  */
+static int
+yysyntax_error (YYSIZE_T *yymsg_alloc, char **yymsg,
+                yytype_int16 *yyssp, int yytoken)
 {
-  int yyn = yypact[yystate];
+  YYSIZE_T yysize0 = yytnamerr (YY_NULL, yytname[yytoken]);
+  YYSIZE_T yysize = yysize0;
+  enum { YYERROR_VERBOSE_ARGS_MAXIMUM = 5 };
+  /* Internationalized format string. */
+  const char *yyformat = YY_NULL;
+  /* Arguments of yyformat. */
+  char const *yyarg[YYERROR_VERBOSE_ARGS_MAXIMUM];
+  /* Number of reported tokens (one for the "unexpected", one per
+     "expected"). */
+  int yycount = 0;
 
-  if (! (YYPACT_NINF < yyn && yyn <= YYLAST))
-    return 0;
-  else
+  /* There are many possibilities here to consider:
+     - Assume YYFAIL is not used.  It's too flawed to consider.  See
+       <http://lists.gnu.org/archive/html/bison-patches/2009-12/msg00024.html>
+       for details.  YYERROR is fine as it does not invoke this
+       function.
+     - If this state is a consistent state with a default action, then
+       the only way this function was invoked is if the default action
+       is an error action.  In that case, don't check for expected
+       tokens because there are none.
+     - The only way there can be no lookahead present (in yychar) is if
+       this state is a consistent state with a default action.  Thus,
+       detecting the absence of a lookahead is sufficient to determine
+       that there is no unexpected or expected token to report.  In that
+       case, just report a simple "syntax error".
+     - Don't assume there isn't a lookahead just because this state is a
+       consistent state with a default action.  There might have been a
+       previous inconsistent state, consistent state with a non-default
+       action, or user semantic action that manipulated yychar.
+     - Of course, the expected token list depends on states to have
+       correct lookahead information, and it depends on the parser not
+       to perform extra reductions after fetching a lookahead from the
+       scanner and before detecting a syntax error.  Thus, state merging
+       (from LALR or IELR) and default reductions corrupt the expected
+       token list.  However, the list is correct for canonical LR with
+       one exception: it will still contain any token that will not be
+       accepted due to an error action in a later state.
+  */
+  if (yytoken != YYEMPTY)
     {
-      int yytype = YYTRANSLATE (yychar);
-      YYSIZE_T yysize0 = yytnamerr (0, yytname[yytype]);
-      YYSIZE_T yysize = yysize0;
-      YYSIZE_T yysize1;
-      int yysize_overflow = 0;
-      enum { YYERROR_VERBOSE_ARGS_MAXIMUM = 5 };
-      char const *yyarg[YYERROR_VERBOSE_ARGS_MAXIMUM];
-      int yyx;
+      int yyn = yypact[*yyssp];
+      yyarg[yycount++] = yytname[yytoken];
+      if (!yypact_value_is_default (yyn))
+        {
+          /* Start YYX at -YYN if negative to avoid negative indexes in
+             YYCHECK.  In other words, skip the first -YYN actions for
+             this state because they are default actions.  */
+          int yyxbegin = yyn < 0 ? -yyn : 0;
+          /* Stay within bounds of both yycheck and yytname.  */
+          int yychecklim = YYLAST - yyn + 1;
+          int yyxend = yychecklim < YYNTOKENS ? yychecklim : YYNTOKENS;
+          int yyx;
 
-# if 0
-      /* This is so xgettext sees the translatable formats that are
-	 constructed on the fly.  */
-      YY_("syntax error, unexpected %s");
-      YY_("syntax error, unexpected %s, expecting %s");
-      YY_("syntax error, unexpected %s, expecting %s or %s");
-      YY_("syntax error, unexpected %s, expecting %s or %s or %s");
-      YY_("syntax error, unexpected %s, expecting %s or %s or %s or %s");
-# endif
-      char *yyfmt;
-      char const *yyf;
-      static char const yyunexpected[] = "syntax error, unexpected %s";
-      static char const yyexpecting[] = ", expecting %s";
-      static char const yyor[] = " or %s";
-      char yyformat[sizeof yyunexpected
-		    + sizeof yyexpecting - 1
-		    + ((YYERROR_VERBOSE_ARGS_MAXIMUM - 2)
-		       * (sizeof yyor - 1))];
-      char const *yyprefix = yyexpecting;
-
-      /* Start YYX at -YYN if negative to avoid negative indexes in
-	 YYCHECK.  */
-      int yyxbegin = yyn < 0 ? -yyn : 0;
-
-      /* Stay within bounds of both yycheck and yytname.  */
-      int yychecklim = YYLAST - yyn + 1;
-      int yyxend = yychecklim < YYNTOKENS ? yychecklim : YYNTOKENS;
-      int yycount = 1;
-
-      yyarg[0] = yytname[yytype];
-      yyfmt = yystpcpy (yyformat, yyunexpected);
-
-      for (yyx = yyxbegin; yyx < yyxend; ++yyx)
-	if (yycheck[yyx + yyn] == yyx && yyx != YYTERROR)
-	  {
-	    if (yycount == YYERROR_VERBOSE_ARGS_MAXIMUM)
-	      {
-		yycount = 1;
-		yysize = yysize0;
-		yyformat[sizeof yyunexpected - 1] = '\0';
-		break;
-	      }
-	    yyarg[yycount++] = yytname[yyx];
-	    yysize1 = yysize + yytnamerr (0, yytname[yyx]);
-	    yysize_overflow |= (yysize1 < yysize);
-	    yysize = yysize1;
-	    yyfmt = yystpcpy (yyfmt, yyprefix);
-	    yyprefix = yyor;
-	  }
-
-      yyf = YY_(yyformat);
-      yysize1 = yysize + yystrlen (yyf);
-      yysize_overflow |= (yysize1 < yysize);
-      yysize = yysize1;
-
-      if (yysize_overflow)
-	return YYSIZE_MAXIMUM;
-
-      if (yyresult)
-	{
-	  /* Avoid sprintf, as that infringes on the user's name space.
-	     Don't have undefined behavior even if the translation
-	     produced a string with the wrong number of "%s"s.  */
-	  char *yyp = yyresult;
-	  int yyi = 0;
-	  while ((*yyp = *yyf) != '\0')
-	    {
-	      if (*yyp == '%' && yyf[1] == 's' && yyi < yycount)
-		{
-		  yyp += yytnamerr (yyp, yyarg[yyi++]);
-		  yyf += 2;
-		}
-	      else
-		{
-		  yyp++;
-		  yyf++;
-		}
-	    }
-	}
-      return yysize;
+          for (yyx = yyxbegin; yyx < yyxend; ++yyx)
+            if (yycheck[yyx + yyn] == yyx && yyx != YYTERROR
+                && !yytable_value_is_error (yytable[yyx + yyn]))
+              {
+                if (yycount == YYERROR_VERBOSE_ARGS_MAXIMUM)
+                  {
+                    yycount = 1;
+                    yysize = yysize0;
+                    break;
+                  }
+                yyarg[yycount++] = yytname[yyx];
+                {
+                  YYSIZE_T yysize1 = yysize + yytnamerr (YY_NULL, yytname[yyx]);
+                  if (! (yysize <= yysize1
+                         && yysize1 <= YYSTACK_ALLOC_MAXIMUM))
+                    return 2;
+                  yysize = yysize1;
+                }
+              }
+        }
     }
+
+  switch (yycount)
+    {
+# define YYCASE_(N, S)                      \
+      case N:                               \
+        yyformat = S;                       \
+      break
+      YYCASE_(0, YY_("syntax error"));
+      YYCASE_(1, YY_("syntax error, unexpected %s"));
+      YYCASE_(2, YY_("syntax error, unexpected %s, expecting %s"));
+      YYCASE_(3, YY_("syntax error, unexpected %s, expecting %s or %s"));
+      YYCASE_(4, YY_("syntax error, unexpected %s, expecting %s or %s or %s"));
+      YYCASE_(5, YY_("syntax error, unexpected %s, expecting %s or %s or %s or %s"));
+# undef YYCASE_
+    }
+
+  {
+    YYSIZE_T yysize1 = yysize + yystrlen (yyformat);
+    if (! (yysize <= yysize1 && yysize1 <= YYSTACK_ALLOC_MAXIMUM))
+      return 2;
+    yysize = yysize1;
+  }
+
+  if (*yymsg_alloc < yysize)
+    {
+      *yymsg_alloc = 2 * yysize;
+      if (! (yysize <= *yymsg_alloc
+             && *yymsg_alloc <= YYSTACK_ALLOC_MAXIMUM))
+        *yymsg_alloc = YYSTACK_ALLOC_MAXIMUM;
+      return 1;
+    }
+
+  /* Avoid sprintf, as that infringes on the user's name space.
+     Don't have undefined behavior even if the translation
+     produced a string with the wrong number of "%s"s.  */
+  {
+    char *yyp = *yymsg;
+    int yyi = 0;
+    while ((*yyp = *yyformat) != '\0')
+      if (*yyp == '%' && yyformat[1] == 's' && yyi < yycount)
+        {
+          yyp += yytnamerr (yyp, yyarg[yyi++]);
+          yyformat += 2;
+        }
+      else
+        {
+          yyp++;
+          yyformat++;
+        }
+  }
+  return 0;
 }
 #endif /* YYERROR_VERBOSE */
-
 
 /*-----------------------------------------------.
 | Release the memory associated to this symbol.  |
@@ -2190,38 +2096,30 @@ yydestruct (yymsg, yytype, yyvaluep)
     {
 
       default:
-	break;
+        break;
     }
 }
-
-
-/* Prevent warnings from -Wmissing-prototypes.  */
-
-#ifdef YYPARSE_PARAM
-#if defined __STDC__ || defined __cplusplus
-int yyparse (void *YYPARSE_PARAM);
-#else
-int yyparse ();
-#endif
-#else /* ! YYPARSE_PARAM */
-#if defined __STDC__ || defined __cplusplus
-int yyparse (void);
-#else
-int yyparse ();
-#endif
-#endif /* ! YYPARSE_PARAM */
 
 
 
-/* The look-ahead symbol.  */
+
+/* The lookahead symbol.  */
 int yychar;
 
-/* The semantic value of the look-ahead symbol.  */
-YYSTYPE yylval;
+
+#ifndef YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN
+# define YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN
+# define YY_IGNORE_MAYBE_UNINITIALIZED_END
+#endif
+#ifndef YY_INITIAL_VALUE
+# define YY_INITIAL_VALUE(Value) /* Nothing. */
+#endif
+
+/* The semantic value of the lookahead symbol.  */
+YYSTYPE yylval YY_INITIAL_VALUE(yyval_default);
 
 /* Number of syntax errors so far.  */
 int yynerrs;
-
 
 
 /*----------.
@@ -2250,14 +2148,37 @@ yyparse ()
 #endif
 #endif
 {
-  
-  int yystate;
+    int yystate;
+    /* Number of tokens to shift before error messages enabled.  */
+    int yyerrstatus;
+
+    /* The stacks and their tools:
+       `yyss': related to states.
+       `yyvs': related to semantic values.
+
+       Refer to the stacks through separate pointers, to allow yyoverflow
+       to reallocate them elsewhere.  */
+
+    /* The state stack.  */
+    yytype_int16 yyssa[YYINITDEPTH];
+    yytype_int16 *yyss;
+    yytype_int16 *yyssp;
+
+    /* The semantic value stack.  */
+    YYSTYPE yyvsa[YYINITDEPTH];
+    YYSTYPE *yyvs;
+    YYSTYPE *yyvsp;
+
+    YYSIZE_T yystacksize;
+
   int yyn;
   int yyresult;
-  /* Number of tokens to shift before error messages enabled.  */
-  int yyerrstatus;
-  /* Look-ahead token as an internal (translated) token number.  */
+  /* Lookahead token as an internal (translated) token number.  */
   int yytoken = 0;
+  /* The variables used to return semantic value and location from the
+     action routines.  */
+  YYSTYPE yyval;
+
 #if YYERROR_VERBOSE
   /* Buffer for error messages, and its allocated size.  */
   char yymsgbuf[128];
@@ -2265,54 +2186,22 @@ yyparse ()
   YYSIZE_T yymsg_alloc = sizeof yymsgbuf;
 #endif
 
-  /* Three stacks and their tools:
-     `yyss': related to states,
-     `yyvs': related to semantic values,
-     `yyls': related to locations.
-
-     Refer to the stacks thru separate pointers, to allow yyoverflow
-     to reallocate them elsewhere.  */
-
-  /* The state stack.  */
-  yytype_int16 yyssa[YYINITDEPTH];
-  yytype_int16 *yyss = yyssa;
-  yytype_int16 *yyssp;
-
-  /* The semantic value stack.  */
-  YYSTYPE yyvsa[YYINITDEPTH];
-  YYSTYPE *yyvs = yyvsa;
-  YYSTYPE *yyvsp;
-
-
-
 #define YYPOPSTACK(N)   (yyvsp -= (N), yyssp -= (N))
-
-  YYSIZE_T yystacksize = YYINITDEPTH;
-
-  /* The variables used to return semantic value and location from the
-     action routines.  */
-  YYSTYPE yyval;
-
 
   /* The number of symbols on the RHS of the reduced rule.
      Keep to zero when no symbol should be popped.  */
   int yylen = 0;
+
+  yyssp = yyss = yyssa;
+  yyvsp = yyvs = yyvsa;
+  yystacksize = YYINITDEPTH;
 
   YYDPRINTF ((stderr, "Starting parse\n"));
 
   yystate = 0;
   yyerrstatus = 0;
   yynerrs = 0;
-  yychar = YYEMPTY;		/* Cause a token to be read.  */
-
-  /* Initialize stack pointers.
-     Waste one element of value and location stack
-     so that they stay on the same level as the state stack.
-     The wasted elements are never initialized.  */
-
-  yyssp = yyss;
-  yyvsp = yyvs;
-
+  yychar = YYEMPTY; /* Cause a token to be read.  */
   goto yysetstate;
 
 /*------------------------------------------------------------.
@@ -2339,7 +2228,6 @@ yyparse ()
 	YYSTYPE *yyvs1 = yyvs;
 	yytype_int16 *yyss1 = yyss;
 
-
 	/* Each stack pointer address is followed by the size of the
 	   data in use in that stack, in bytes.  This used to be a
 	   conditional around just the two extra args, but that might
@@ -2347,7 +2235,6 @@ yyparse ()
 	yyoverflow (YY_("memory exhausted"),
 		    &yyss1, yysize * sizeof (*yyssp),
 		    &yyvs1, yysize * sizeof (*yyvsp),
-
 		    &yystacksize);
 
 	yyss = yyss1;
@@ -2370,9 +2257,8 @@ yyparse ()
 	  (union yyalloc *) YYSTACK_ALLOC (YYSTACK_BYTES (yystacksize));
 	if (! yyptr)
 	  goto yyexhaustedlab;
-	YYSTACK_RELOCATE (yyss);
-	YYSTACK_RELOCATE (yyvs);
-
+	YYSTACK_RELOCATE (yyss_alloc, yyss);
+	YYSTACK_RELOCATE (yyvs_alloc, yyvs);
 #  undef YYSTACK_RELOCATE
 	if (yyss1 != yyssa)
 	  YYSTACK_FREE (yyss1);
@@ -2383,7 +2269,6 @@ yyparse ()
       yyssp = yyss + yysize - 1;
       yyvsp = yyvs + yysize - 1;
 
-
       YYDPRINTF ((stderr, "Stack size increased to %lu\n",
 		  (unsigned long int) yystacksize));
 
@@ -2393,6 +2278,9 @@ yyparse ()
 
   YYDPRINTF ((stderr, "Entering state %d\n", yystate));
 
+  if (yystate == YYFINAL)
+    YYACCEPT;
+
   goto yybackup;
 
 /*-----------.
@@ -2401,16 +2289,16 @@ yyparse ()
 yybackup:
 
   /* Do appropriate processing given the current state.  Read a
-     look-ahead token if we need one and don't already have one.  */
+     lookahead token if we need one and don't already have one.  */
 
-  /* First try to decide what to do without reference to look-ahead token.  */
+  /* First try to decide what to do without reference to lookahead token.  */
   yyn = yypact[yystate];
-  if (yyn == YYPACT_NINF)
+  if (yypact_value_is_default (yyn))
     goto yydefault;
 
-  /* Not known => get a look-ahead token if don't already have one.  */
+  /* Not known => get a lookahead token if don't already have one.  */
 
-  /* YYCHAR is either YYEMPTY or YYEOF or a valid look-ahead symbol.  */
+  /* YYCHAR is either YYEMPTY or YYEOF or a valid lookahead symbol.  */
   if (yychar == YYEMPTY)
     {
       YYDPRINTF ((stderr, "Reading a token: "));
@@ -2436,29 +2324,27 @@ yybackup:
   yyn = yytable[yyn];
   if (yyn <= 0)
     {
-      if (yyn == 0 || yyn == YYTABLE_NINF)
-	goto yyerrlab;
+      if (yytable_value_is_error (yyn))
+        goto yyerrlab;
       yyn = -yyn;
       goto yyreduce;
     }
-
-  if (yyn == YYFINAL)
-    YYACCEPT;
 
   /* Count tokens shifted since error; after three, turn off error
      status.  */
   if (yyerrstatus)
     yyerrstatus--;
 
-  /* Shift the look-ahead token.  */
+  /* Shift the lookahead token.  */
   YY_SYMBOL_PRINT ("Shifting", yytoken, &yylval, &yylloc);
 
-  /* Discard the shifted token unless it is eof.  */
-  if (yychar != YYEOF)
-    yychar = YYEMPTY;
+  /* Discard the shifted token.  */
+  yychar = YYEMPTY;
 
   yystate = yyn;
+  YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN
   *++yyvsp = yylval;
+  YY_IGNORE_MAYBE_UNINITIALIZED_END
 
   goto yynewstate;
 
@@ -2495,32 +2381,36 @@ yyreduce:
   switch (yyn)
     {
         case 2:
+/* Line 1792 of yacc.c  */
 #line 245 "pdcpars.y"
     {
 				c_line=(yyvsp[(1) - (2)].cl);
 				YYACCEPT;
-			;}
+			}
     break;
 
   case 3:
+/* Line 1792 of yacc.c  */
 #line 250 "pdcpars.y"
     {
 				p_error("Syntax error");
 				yyerrok;
 				c_line.cmd=0;
 				YYACCEPT;
-			;}
+			}
     break;
 
   case 4:
+/* Line 1792 of yacc.c  */
 #line 259 "pdcpars.y"
     {
 				(yyval.cl)=(yyvsp[(1) - (1)].cl);
 				(yyval.cl).ld=NULL;
-			;}
+			}
     break;
 
   case 5:
+/* Line 1792 of yacc.c  */
 #line 264 "pdcpars.y"
     {
 				(yyval.cl)=(yyvsp[(2) - (3)].cl);
@@ -2528,150 +2418,169 @@ yyreduce:
 				(yyval.cl).ld->lineno=(yyvsp[(1) - (3)].num);
 				(yyval.cl).ld->rem=(yyvsp[(3) - (3)].str);
 				(yyval.cl).lineptr=NULL;
-			;}
+			}
     break;
 
   case 6:
+/* Line 1792 of yacc.c  */
 #line 272 "pdcpars.y"
     {
 				(yyval.cl)=(yyvsp[(1) - (1)].cl);
 				(yyval.cl).ld=NULL;
-			;}
+			}
     break;
 
   case 7:
+/* Line 1792 of yacc.c  */
 #line 277 "pdcpars.y"
     {
 				(yyval.cl).cmd=0;
-			;}
+			}
     break;
 
   case 9:
+/* Line 1792 of yacc.c  */
 #line 284 "pdcpars.y"
     {
 				(yyval.str)=NULL;
-			;}
+			}
     break;
 
   case 10:
+/* Line 1792 of yacc.c  */
 #line 291 "pdcpars.y"
     {
 				(yyval.cl).cmd=quitSYM;
-			;}
+			}
     break;
 
   case 12:
+/* Line 1792 of yacc.c  */
 #line 296 "pdcpars.y"
     {
 				(yyval.cl).cmd=saveSYM;
 				(yyval.cl).lc.str=(yyvsp[(2) - (2)].str);
-			;}
+			}
     break;
 
   case 13:
+/* Line 1792 of yacc.c  */
 #line 301 "pdcpars.y"
     {
 				(yyval.cl).cmd=loadSYM;
 				(yyval.cl).lc.str=(yyvsp[(2) - (2)].str);
-			;}
+			}
     break;
 
   case 14:
+/* Line 1792 of yacc.c  */
 #line 306 "pdcpars.y"
     {
 				(yyval.cl).cmd=enterSYM;
 				(yyval.cl).lc.str=(yyvsp[(2) - (2)].str);
-			;}
+			}
     break;
 
   case 15:
+/* Line 1792 of yacc.c  */
 #line 311 "pdcpars.y"
     {
 				(yyval.cl).cmd=envSYM;
 				(yyval.cl).lc.id=(yyvsp[(2) - (2)].id);
-			;}
+			}
     break;
 
   case 16:
+/* Line 1792 of yacc.c  */
 #line 316 "pdcpars.y"
     {
 				(yyval.cl).cmd=COMMAND(runSYM);
 				(yyval.cl).lc.str=NULL;
-			;}
+			}
     break;
 
   case 17:
+/* Line 1792 of yacc.c  */
 #line 321 "pdcpars.y"
     {
 				(yyval.cl).cmd=compileSYM;
 				(yyval.cl).lc.str=(yyvsp[(2) - (2)].str);
-			;}
+			}
     break;
 
   case 18:
+/* Line 1792 of yacc.c  */
 #line 326 "pdcpars.y"
     {
 				(yyval.cl).cmd=newSYM;
-			;}
+			}
     break;
 
   case 19:
+/* Line 1792 of yacc.c  */
 #line 330 "pdcpars.y"
     {
 				(yyval.cl).cmd=scanSYM;
-			;}
+			}
     break;
 
   case 20:
+/* Line 1792 of yacc.c  */
 #line 334 "pdcpars.y"
     {
 				(yyval.cl).cmd=autoSYM;
 				(yyval.cl).lc.twonum=(yyvsp[(2) - (2)].twonum);
-			;}
+			}
     break;
 
   case 21:
+/* Line 1792 of yacc.c  */
 #line 339 "pdcpars.y"
     {
 				(yyval.cl).cmd=contSYM;
-			;}
+			}
     break;
 
   case 22:
+/* Line 1792 of yacc.c  */
 #line 343 "pdcpars.y"
     {
 				(yyval.cl).cmd=COMMAND(delSYM);
 				(yyval.cl).lc.twonum=(yyvsp[(2) - (2)].twonum);
-			;}
+			}
     break;
 
   case 23:
+/* Line 1792 of yacc.c  */
 #line 348 "pdcpars.y"
     {
 				(yyval.cl).cmd=editSYM;
 				(yyval.cl).lc.twonum=(yyvsp[(2) - (2)].twonum);
-			;}
+			}
     break;
 
   case 24:
+/* Line 1792 of yacc.c  */
 #line 353 "pdcpars.y"
     {
 				(yyval.cl).cmd=renumberSYM;
 				(yyval.cl).lc.twonum=(yyvsp[(2) - (2)].twonum);
-			;}
+			}
     break;
 
   case 25:
+/* Line 1792 of yacc.c  */
 #line 360 "pdcpars.y"
     {
 				(yyval.cl).cmd=listSYM;
 				(yyval.cl).lc.listrec.str=NULL;
 				(yyval.cl).lc.listrec.twonum=(yyvsp[(2) - (2)].twonum);
 				(yyval.cl).lc.listrec.id=NULL;
-			;}
+			}
     break;
 
   case 26:
+/* Line 1792 of yacc.c  */
 #line 367 "pdcpars.y"
     {
 				(yyval.cl).cmd=listSYM;
@@ -2679,290 +2588,329 @@ yyreduce:
 				(yyval.cl).lc.listrec.twonum.num1=0;
 				(yyval.cl).lc.listrec.twonum.num2=MAXINT;
 				(yyval.cl).lc.listrec.id=NULL;
-			;}
+			}
     break;
 
   case 27:
+/* Line 1792 of yacc.c  */
 #line 375 "pdcpars.y"
     {
 				(yyval.cl).cmd=listSYM;
 				(yyval.cl).lc.listrec.str=(yyvsp[(4) - (4)].str);
 				(yyval.cl).lc.listrec.twonum=(yyvsp[(2) - (4)].twonum);
 				(yyval.cl).lc.listrec.id=NULL;
-			;}
+			}
     break;
 
   case 28:
+/* Line 1792 of yacc.c  */
 #line 382 "pdcpars.y"
     {
 				(yyval.cl).cmd=listSYM;
 				(yyval.cl).lc.listrec.str=NULL;
 				(yyval.cl).lc.listrec.id=(yyvsp[(2) - (2)].id);
-			;}
+			}
     break;
 
   case 29:
+/* Line 1792 of yacc.c  */
 #line 388 "pdcpars.y"
     {
 				(yyval.cl).cmd=listSYM;
 				(yyval.cl).lc.listrec.str=(yyvsp[(4) - (4)].str);
 				(yyval.cl).lc.listrec.id=(yyvsp[(2) - (4)].id);
-			;}
+			}
     break;
 
   case 30:
+/* Line 1792 of yacc.c  */
 #line 396 "pdcpars.y"
     {
 				(yyval.twonum).num1=0;	(yyval.twonum).num2=MAXINT;
-			;}
+			}
     break;
 
   case 31:
+/* Line 1792 of yacc.c  */
 #line 400 "pdcpars.y"
     {
 				(yyval.twonum).num1=(yyvsp[(1) - (1)].num);	(yyval.twonum).num2=(yyvsp[(1) - (1)].num);
-			;}
+			}
     break;
 
   case 32:
+/* Line 1792 of yacc.c  */
 #line 404 "pdcpars.y"
     {
 				(yyval.twonum).num1=0;	(yyval.twonum).num2=(yyvsp[(2) - (2)].num);
-			;}
+			}
     break;
 
   case 33:
+/* Line 1792 of yacc.c  */
 #line 408 "pdcpars.y"
     {
 				(yyval.twonum).num1=(yyvsp[(1) - (2)].num);	(yyval.twonum).num2=MAXINT;
-			;}
+			}
     break;
 
   case 34:
+/* Line 1792 of yacc.c  */
 #line 412 "pdcpars.y"
     {
 				(yyval.twonum).num1=(yyvsp[(1) - (3)].num);	(yyval.twonum).num2=(yyvsp[(3) - (3)].num);
-			;}
+			}
     break;
 
   case 35:
+/* Line 1792 of yacc.c  */
 #line 418 "pdcpars.y"
     {
 				(yyval.twonum).num1=(yyvsp[(1) - (1)].num);	(yyval.twonum).num2=10;
-			;}
+			}
     break;
 
   case 36:
+/* Line 1792 of yacc.c  */
 #line 422 "pdcpars.y"
     {
 				(yyval.twonum).num1=(yyvsp[(1) - (3)].num);	(yyval.twonum).num2=(yyvsp[(3) - (3)].num);
-			;}
+			}
     break;
 
   case 37:
+/* Line 1792 of yacc.c  */
 #line 426 "pdcpars.y"
     {
 				(yyval.twonum).num1=10;	(yyval.twonum).num2=(yyvsp[(2) - (2)].num);
-			;}
+			}
     break;
 
   case 38:
+/* Line 1792 of yacc.c  */
 #line 430 "pdcpars.y"
     {
 				(yyval.twonum).num1=10;	(yyval.twonum).num2=10;
-			;}
+			}
     break;
 
   case 39:
+/* Line 1792 of yacc.c  */
 #line 436 "pdcpars.y"
     {
 				(yyval.twonum).num1=(yyvsp[(1) - (1)].num);	(yyval.twonum).num2=10;
-			;}
+			}
     break;
 
   case 40:
+/* Line 1792 of yacc.c  */
 #line 440 "pdcpars.y"
     {
 				(yyval.twonum).num1=(yyvsp[(1) - (3)].num);	(yyval.twonum).num2=(yyvsp[(3) - (3)].num);
-			;}
+			}
     break;
 
   case 41:
+/* Line 1792 of yacc.c  */
 #line 444 "pdcpars.y"
     {
 				(yyval.twonum).num1=prog_highest_line()+(yyvsp[(2) - (2)].num);	
 				(yyval.twonum).num2=(yyvsp[(2) - (2)].num);
-			;}
+			}
     break;
 
   case 42:
+/* Line 1792 of yacc.c  */
 #line 449 "pdcpars.y"
     {
 				(yyval.twonum).num1=prog_highest_line()+10;	
 				(yyval.twonum).num2=10;
-			;}
+			}
     break;
 
   case 45:
+/* Line 1792 of yacc.c  */
 #line 458 "pdcpars.y"
     {
 				(yyval.cl).cmd=0;
-			;}
+			}
     break;
 
   case 91:
+/* Line 1792 of yacc.c  */
 #line 511 "pdcpars.y"
     {
 				(yyval.cl).cmd=execSYM;
 				(yyval.cl).lc.exp=(yyvsp[(1) - (1)].exp);
-			;}
+			}
     break;
 
   case 94:
+/* Line 1792 of yacc.c  */
 #line 520 "pdcpars.y"
     {
 				(yyval.cl).cmd=elseSYM;
-			;}
+			}
     break;
 
   case 95:
+/* Line 1792 of yacc.c  */
 #line 524 "pdcpars.y"
     {
 				(yyval.cl).cmd=endcaseSYM;
-			;}
+			}
     break;
 
   case 96:
+/* Line 1792 of yacc.c  */
 #line 528 "pdcpars.y"
     {
 				(yyval.cl).cmd=endfuncSYM;
-			;}
+			}
     break;
 
   case 97:
+/* Line 1792 of yacc.c  */
 #line 532 "pdcpars.y"
     {
 				(yyval.cl).cmd=endifSYM;
-			;}
+			}
     break;
 
   case 98:
+/* Line 1792 of yacc.c  */
 #line 536 "pdcpars.y"
     {
 				(yyval.cl).cmd=loopSYM;
-			;}
+			}
     break;
 
   case 99:
+/* Line 1792 of yacc.c  */
 #line 540 "pdcpars.y"
     {
 				(yyval.cl).cmd=endloopSYM;
-			;}
+			}
     break;
 
   case 100:
+/* Line 1792 of yacc.c  */
 #line 544 "pdcpars.y"
     {
 				(yyval.cl).cmd=endprocSYM;
-			;}
+			}
     break;
 
   case 101:
+/* Line 1792 of yacc.c  */
 #line 548 "pdcpars.y"
     {
 				(yyval.cl).cmd=endwhileSYM;
-			;}
+			}
     break;
 
   case 102:
+/* Line 1792 of yacc.c  */
 #line 552 "pdcpars.y"
     {
 				(yyval.cl).cmd=endforSYM;
-			;}
+			}
     break;
 
   case 103:
+/* Line 1792 of yacc.c  */
 #line 556 "pdcpars.y"
     {
 				(yyval.cl).cmd=otherwiseSYM;
-			;}
+			}
     break;
 
   case 104:
+/* Line 1792 of yacc.c  */
 #line 560 "pdcpars.y"
     {
 				(yyval.cl).cmd=repeatSYM;
 				(yyval.cl).lc.ifwhilerec.exp=NULL;
 				(yyval.cl).lc.ifwhilerec.stat=NULL;
-			;}
+			}
     break;
 
   case 105:
+/* Line 1792 of yacc.c  */
 #line 566 "pdcpars.y"
     {
 				(yyval.cl).cmd=trapSYM;
 				(yyval.cl).lc.traprec.esc=0;
-			;}
+			}
     break;
 
   case 106:
+/* Line 1792 of yacc.c  */
 #line 571 "pdcpars.y"
     {
 				(yyval.cl).cmd=handlerSYM;
-			;}
+			}
     break;
 
   case 107:
+/* Line 1792 of yacc.c  */
 #line 575 "pdcpars.y"
     {
 				(yyval.cl).cmd=endtrapSYM;
-			;}
+			}
     break;
 
   case 108:
+/* Line 1792 of yacc.c  */
 #line 579 "pdcpars.y"
     {
 				(yyval.cl).cmd=endmoduleSYM;
-			;}
+			}
     break;
 
   case 109:
+/* Line 1792 of yacc.c  */
 #line 585 "pdcpars.y"
     {
 				(yyval.cl).cmd=nullSYM;
-			;}
+			}
     break;
 
   case 110:
+/* Line 1792 of yacc.c  */
 #line 589 "pdcpars.y"
     {
 				(yyval.cl).cmd=endSYM;
-			;}
+			}
     break;
 
   case 111:
+/* Line 1792 of yacc.c  */
 #line 593 "pdcpars.y"
     {
 				(yyval.cl).cmd=exitSYM;
 				(yyval.cl).lc.exp=NULL;
-			;}
+			}
     break;
 
   case 112:
+/* Line 1792 of yacc.c  */
 #line 598 "pdcpars.y"
     {
 				(yyval.cl).cmd=pageSYM;
-			;}
+			}
     break;
 
   case 113:
+/* Line 1792 of yacc.c  */
 #line 602 "pdcpars.y"
     {
 				(yyval.cl).cmd=retrySYM;
-			;}
+			}
     break;
 
   case 114:
+/* Line 1792 of yacc.c  */
 #line 608 "pdcpars.y"
     {
 				(yyval.cl).cmd=moduleSYM;
@@ -2970,315 +2918,355 @@ yyreduce:
 				(yyval.cl).lc.pfrec.closed=1;
 				(yyval.cl).lc.pfrec.external=(yyvsp[(3) - (3)].extptr);
 				(yyval.cl).lc.pfrec.staticenv=NULL;
-			;}
+			}
     break;
 
   case 115:
+/* Line 1792 of yacc.c  */
 #line 618 "pdcpars.y"
     {
 				(yyval.cl).cmd=useSYM;
 				(yyval.cl).lc.idroot=(yyvsp[(2) - (2)].id_root);
-			;}
+			}
     break;
 
   case 116:
+/* Line 1792 of yacc.c  */
 #line 625 "pdcpars.y"
     {
 				(yyval.cl).cmd=exportSYM;
 				(yyval.cl).lc.idroot=(yyvsp[(2) - (2)].id_root);
-			;}
+			}
     break;
 
   case 117:
+/* Line 1792 of yacc.c  */
 #line 632 "pdcpars.y"
     {
 				(yyval.cl).cmd=caseSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (3)].exp);
-			;}
+			}
     break;
 
   case 118:
+/* Line 1792 of yacc.c  */
 #line 639 "pdcpars.y"
     {
 				(yyval.cl).cmd=closeSYM;
 				(yyval.cl).lc.exproot=NULL;
-			;}
+			}
     break;
 
   case 119:
+/* Line 1792 of yacc.c  */
 #line 644 "pdcpars.y"
     {
 				(yyval.cl).cmd=closeSYM;
 				(yyval.cl).lc.exproot=(struct exp_list *)my_reverse((yyvsp[(3) - (3)].expptr));
-			;}
+			}
     break;
 
   case 120:
+/* Line 1792 of yacc.c  */
 #line 651 "pdcpars.y"
     {
 				(yyval.cl).cmd=cursorSYM;
 				(yyval.cl).lc.twoexp.exp1=(yyvsp[(2) - (4)].exp);
 				(yyval.cl).lc.twoexp.exp2=(yyvsp[(4) - (4)].exp);
-			;}
+			}
     break;
 
   case 121:
+/* Line 1792 of yacc.c  */
 #line 659 "pdcpars.y"
     {
 				(yyval.cl).cmd=chdirSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 122:
+/* Line 1792 of yacc.c  */
 #line 666 "pdcpars.y"
     {
 				(yyval.cl).cmd=rmdirSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 123:
+/* Line 1792 of yacc.c  */
 #line 673 "pdcpars.y"
     {
 				(yyval.cl).cmd=mkdirSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 124:
+/* Line 1792 of yacc.c  */
 #line 680 "pdcpars.y"
     {
 				(yyval.cl).cmd=dataSYM;
 				(yyval.cl).lc.exproot=(struct exp_list *)my_reverse((yyvsp[(2) - (2)].expptr));
-			;}
+			}
     break;
 
   case 125:
+/* Line 1792 of yacc.c  */
 #line 687 "pdcpars.y"
     {
 				(yyval.cl).cmd=delSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 126:
+/* Line 1792 of yacc.c  */
 #line 694 "pdcpars.y"
     {
 				(yyval.cl).cmd=dirSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 127:
+/* Line 1792 of yacc.c  */
 #line 701 "pdcpars.y"
     {
 				(yyval.cl).cmd=unitSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 128:
+/* Line 1792 of yacc.c  */
 #line 708 "pdcpars.y"
     {
 				(yyval.cl).cmd=staticSYM;
 				(yyval.cl).lc.dimroot=(struct dim_list *)my_reverse((yyvsp[(2) - (2)].dimptr));
-			;}
+			}
     break;
 
   case 129:
+/* Line 1792 of yacc.c  */
 #line 716 "pdcpars.y"
     {
 				(yyval.cl).cmd=localSYM;
 				(yyval.cl).lc.dimroot=(struct dim_list *)my_reverse((yyvsp[(2) - (2)].dimptr));
-			;}
+			}
     break;
 
   case 130:
+/* Line 1792 of yacc.c  */
 #line 723 "pdcpars.y"
     {
 				(yyval.dimptr)=(yyvsp[(3) - (3)].dimptr);
 				(yyval.dimptr)->next=(yyvsp[(1) - (3)].dimptr);
-			;}
+			}
     break;
 
   case 131:
+/* Line 1792 of yacc.c  */
 #line 728 "pdcpars.y"
     {
 				(yyval.dimptr)=(yyvsp[(1) - (1)].dimptr);
 				(yyval.dimptr)->next=NULL;
-			;}
+			}
     break;
 
   case 132:
+/* Line 1792 of yacc.c  */
 #line 735 "pdcpars.y"
     {
 				(yyval.dimptr)=pars_dimlist_item((yyvsp[(1) - (2)].id),NULL,(yyvsp[(2) - (2)].dimensionptr));
-			;}
+			}
     break;
 
   case 133:
+/* Line 1792 of yacc.c  */
 #line 739 "pdcpars.y"
     {
 				(yyval.dimptr)=pars_dimlist_item((yyvsp[(1) - (1)].id),NULL,NULL);
-			;}
+			}
     break;
 
   case 134:
+/* Line 1792 of yacc.c  */
 #line 743 "pdcpars.y"
     {
 				(yyval.dimptr)=pars_dimlist_item((yyvsp[(1) - (3)].id),(yyvsp[(3) - (3)].exp),NULL);
-			;}
+			}
     break;
 
   case 135:
+/* Line 1792 of yacc.c  */
 #line 747 "pdcpars.y"
     {
 				(yyval.dimptr)=pars_dimlist_item((yyvsp[(1) - (4)].id),(yyvsp[(4) - (4)].exp),(yyvsp[(2) - (4)].dimensionptr));
-			;}
+			}
     break;
 
   case 136:
+/* Line 1792 of yacc.c  */
 #line 751 "pdcpars.y"
     {
 				(yyval.dimptr)=pars_dimlist_item((yyvsp[(1) - (2)].id),NULL,(yyvsp[(2) - (2)].dimensionptr));
-			;}
+			}
     break;
 
   case 137:
+/* Line 1792 of yacc.c  */
 #line 758 "pdcpars.y"
     {
 				(yyval.cl).cmd=dimSYM;
 				(yyval.cl).lc.dimroot=(struct dim_list *)my_reverse((yyvsp[(2) - (2)].dimptr));
-			;}
+			}
     break;
 
   case 138:
+/* Line 1792 of yacc.c  */
 #line 765 "pdcpars.y"
     {
 				(yyval.dimptr)=(yyvsp[(3) - (3)].dimptr);
 				(yyval.dimptr)->next=(yyvsp[(1) - (3)].dimptr);
-			;}
+			}
     break;
 
   case 139:
+/* Line 1792 of yacc.c  */
 #line 770 "pdcpars.y"
     {
 				(yyval.dimptr)=(yyvsp[(1) - (1)].dimptr);
 				(yyval.dimptr)->next=NULL;
-			;}
+			}
     break;
 
   case 140:
+/* Line 1792 of yacc.c  */
 #line 777 "pdcpars.y"
     {
 				(yyval.dimptr)=pars_dimlist_item((yyvsp[(1) - (2)].id),NULL,(yyvsp[(2) - (2)].dimensionptr));
-			;}
+			}
     break;
 
   case 141:
+/* Line 1792 of yacc.c  */
 #line 781 "pdcpars.y"
     {
 				(yyval.dimptr)=pars_dimlist_item((yyvsp[(1) - (3)].id),(yyvsp[(3) - (3)].exp),NULL);
-			;}
+			}
     break;
 
   case 142:
+/* Line 1792 of yacc.c  */
 #line 785 "pdcpars.y"
     {
 				(yyval.dimptr)=pars_dimlist_item((yyvsp[(1) - (4)].id),(yyvsp[(4) - (4)].exp),(yyvsp[(2) - (4)].dimensionptr));
-			;}
+			}
     break;
 
   case 143:
+/* Line 1792 of yacc.c  */
 #line 789 "pdcpars.y"
     {
 				(yyval.dimptr)=pars_dimlist_item((yyvsp[(1) - (2)].id),NULL,(yyvsp[(2) - (2)].dimensionptr));
-			;}
+			}
     break;
 
   case 147:
+/* Line 1792 of yacc.c  */
 #line 800 "pdcpars.y"
     {
 				(yyval.dimensionptr)=NULL;
-			;}
+			}
     break;
 
   case 148:
+/* Line 1792 of yacc.c  */
 #line 806 "pdcpars.y"
     {
 				(yyval.dimensionptr)=(yyvsp[(2) - (3)].dimensionptr);
-			;}
+			}
     break;
 
   case 149:
+/* Line 1792 of yacc.c  */
 #line 812 "pdcpars.y"
     {
 				(yyval.dimensionptr)=(yyvsp[(3) - (3)].dimensionptr);
 				(yyval.dimensionptr)->next=(yyvsp[(1) - (3)].dimensionptr);
-			;}
+			}
     break;
 
   case 150:
+/* Line 1792 of yacc.c  */
 #line 817 "pdcpars.y"
     {
 				(yyval.dimensionptr)=(yyvsp[(1) - (1)].dimensionptr);
 				(yyval.dimensionptr)->next=NULL;
-			;}
+			}
     break;
 
   case 151:
+/* Line 1792 of yacc.c  */
 #line 824 "pdcpars.y"
     {
 				(yyval.dimensionptr)=GETCORE(PARSE_POOL,struct dim_ension);
 				(yyval.dimensionptr)->bottom=NULL;
 				(yyval.dimensionptr)->top=(yyvsp[(1) - (1)].exp);
-			;}
+			}
     break;
 
   case 152:
+/* Line 1792 of yacc.c  */
 #line 830 "pdcpars.y"
     {
 				(yyval.dimensionptr)=GETCORE(PARSE_POOL,struct dim_ension);
 				(yyval.dimensionptr)->bottom=(yyvsp[(1) - (3)].exp);
 				(yyval.dimensionptr)->top=(yyvsp[(3) - (3)].exp);
-			;}
+			}
     break;
 
   case 153:
+/* Line 1792 of yacc.c  */
 #line 836 "pdcpars.y"
     {
 				(yyval.dimensionptr)=GETCORE(PARSE_POOL,struct dim_ension);
 				(yyval.dimensionptr)->bottom=(yyvsp[(1) - (3)].exp);
 				(yyval.dimensionptr)->top=pars_exp_unary(minusSYM,(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 154:
+/* Line 1792 of yacc.c  */
 #line 844 "pdcpars.y"
     {
 				(yyval.cl).cmd=elifSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (3)].exp);
-			;}
+			}
     break;
 
   case 155:
+/* Line 1792 of yacc.c  */
 #line 851 "pdcpars.y"
     {
 				(yyval.cl).cmd=exitSYM;
 				(yyval.cl).lc.exp=(yyvsp[(3) - (3)].exp);
-			;}
+			}
     break;
 
   case 158:
+/* Line 1792 of yacc.c  */
 #line 862 "pdcpars.y"
     {
 				(yyval.cl).cmd=execSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 159:
+/* Line 1792 of yacc.c  */
 #line 869 "pdcpars.y"
     {
 				(yyval.cl).cmd=forSYM;
@@ -3288,38 +3276,43 @@ yyreduce:
 				(yyval.cl).lc.forrec.to=(yyvsp[(6) - (9)].exp);
 				(yyval.cl).lc.forrec.step=(yyvsp[(7) - (9)].exp);
 				(yyval.cl).lc.forrec.stat=(yyvsp[(9) - (9)].pcl);
-			;}
+			}
     break;
 
   case 160:
+/* Line 1792 of yacc.c  */
 #line 881 "pdcpars.y"
     {
 				(yyval.inum)=toSYM;
-			;}
+			}
     break;
 
   case 161:
+/* Line 1792 of yacc.c  */
 #line 885 "pdcpars.y"
     {
 				(yyval.inum)=downtoSYM;
-			;}
+			}
     break;
 
   case 162:
+/* Line 1792 of yacc.c  */
 #line 891 "pdcpars.y"
     {
 				(yyval.exp)=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 163:
+/* Line 1792 of yacc.c  */
 #line 895 "pdcpars.y"
     {
 				(yyval.exp)=NULL;
-			;}
+			}
     break;
 
   case 164:
+/* Line 1792 of yacc.c  */
 #line 901 "pdcpars.y"
     {
 				(yyval.cl).cmd=funcSYM;
@@ -3328,159 +3321,177 @@ yyreduce:
 				(yyval.cl).lc.pfrec.closed=(yyvsp[(4) - (5)].inum);
 				(yyval.cl).lc.pfrec.external=(yyvsp[(5) - (5)].extptr);
 				(yyval.cl).lc.pfrec.staticenv=NULL;
-			;}
+			}
     break;
 
   case 165:
+/* Line 1792 of yacc.c  */
 #line 912 "pdcpars.y"
     {
 				(yyval.cl).cmd=ifSYM;
 				(yyval.cl).lc.ifwhilerec.exp=(yyvsp[(2) - (4)].exp);
 				(yyval.cl).lc.ifwhilerec.stat=(yyvsp[(4) - (4)].pcl);
-			;}
+			}
     break;
 
   case 166:
+/* Line 1792 of yacc.c  */
 #line 920 "pdcpars.y"
     {
 				(yyval.cl).cmd=importSYM;
 				(yyval.cl).lc.importrec.id=(yyvsp[(2) - (4)].id);
 				(yyval.cl).lc.importrec.importroot=(struct import_list *)my_reverse((yyvsp[(4) - (4)].importptr));
-			;}
+			}
     break;
 
   case 167:
+/* Line 1792 of yacc.c  */
 #line 926 "pdcpars.y"
     {
 				(yyval.cl).cmd=importSYM;
 				(yyval.cl).lc.importrec.id=NULL;
 				(yyval.cl).lc.importrec.importroot=(struct import_list *)my_reverse((yyvsp[(2) - (2)].importptr));
-			;}
+			}
     break;
 
   case 168:
+/* Line 1792 of yacc.c  */
 #line 934 "pdcpars.y"
     {
 				(yyval.importptr)=GETCORE(PARSE_POOL,struct import_list);
 				(yyval.importptr)->id=(yyvsp[(3) - (3)].oneparm).id;
 				(yyval.importptr)->array=(yyvsp[(3) - (3)].oneparm).array;
 				(yyval.importptr)->next=(yyvsp[(1) - (3)].importptr);				
-			;}
+			}
     break;
 
   case 169:
+/* Line 1792 of yacc.c  */
 #line 941 "pdcpars.y"
     {
 				(yyval.importptr)=GETCORE(PARSE_POOL,struct import_list);
 				(yyval.importptr)->id=(yyvsp[(1) - (1)].oneparm).id;
 				(yyval.importptr)->array=(yyvsp[(1) - (1)].oneparm).array;
 				(yyval.importptr)->next=NULL;
-			;}
+			}
     break;
 
   case 170:
+/* Line 1792 of yacc.c  */
 #line 950 "pdcpars.y"
     {
 				(yyval.cl).cmd=inputSYM;
 				(yyval.cl).lc.inputrec.modifier=(yyvsp[(2) - (3)].imod);
 				(yyval.cl).lc.inputrec.lvalroot=(struct exp_list *)my_reverse((yyvsp[(3) - (3)].expptr));
-			;}
+			}
     break;
 
   case 171:
+/* Line 1792 of yacc.c  */
 #line 958 "pdcpars.y"
     {
 				(yyval.imod)=GETCORE(PARSE_POOL,struct input_modifier);
 				(yyval.imod)->type=fileSYM;
 				(yyval.imod)->data.twoexp=(yyvsp[(1) - (1)].twoexp);
-			;}
+			}
     break;
 
   case 172:
+/* Line 1792 of yacc.c  */
 #line 964 "pdcpars.y"
     {
 				(yyval.imod)=GETCORE(PARSE_POOL,struct input_modifier);
 				(yyval.imod)->type=stringSYM;
 				(yyval.imod)->data.str=(yyvsp[(1) - (2)].str);
-			;}
+			}
     break;
 
   case 173:
+/* Line 1792 of yacc.c  */
 #line 970 "pdcpars.y"
     {
 				(yyval.imod)=NULL;
-			;}
+			}
     break;
 
   case 174:
+/* Line 1792 of yacc.c  */
 #line 976 "pdcpars.y"
     {
 				(yyval.cl).cmd=openSYM;
 				(yyval.cl).lc.openrec=(yyvsp[(7) - (7)].openrec);
 				(yyval.cl).lc.openrec.filenum=(yyvsp[(3) - (7)].exp);
 				(yyval.cl).lc.openrec.filename=(yyvsp[(5) - (7)].exp);
-			;}
+			}
     break;
 
   case 175:
+/* Line 1792 of yacc.c  */
 #line 985 "pdcpars.y"
     {
 				(yyval.openrec).type=readSYM;
-			;}
+			}
     break;
 
   case 176:
+/* Line 1792 of yacc.c  */
 #line 989 "pdcpars.y"
     {
 				(yyval.openrec).type=writeSYM;
-			;}
+			}
     break;
 
   case 177:
+/* Line 1792 of yacc.c  */
 #line 993 "pdcpars.y"
     {
 				(yyval.openrec).type=appendSYM;
-			;}
+			}
     break;
 
   case 178:
+/* Line 1792 of yacc.c  */
 #line 997 "pdcpars.y"
     {
 				(yyval.openrec).type=randomSYM;
 				(yyval.openrec).reclen=(yyvsp[(2) - (3)].exp);
 				(yyval.openrec).read_only=(yyvsp[(3) - (3)].inum);
-			;}
+			}
     break;
 
   case 179:
+/* Line 1792 of yacc.c  */
 #line 1005 "pdcpars.y"
     {
 				(yyval.cl).cmd=osSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 180:
+/* Line 1792 of yacc.c  */
 #line 1012 "pdcpars.y"
     {
 				(yyval.cl).cmd=printSYM;
 				(yyval.cl).lc.printrec.modifier=NULL;
 				(yyval.cl).lc.printrec.printroot=NULL;
 				(yyval.cl).lc.printrec.pr_sep=0;
-			;}
+			}
     break;
 
   case 181:
+/* Line 1792 of yacc.c  */
 #line 1019 "pdcpars.y"
     {
 				(yyval.cl).cmd=printSYM;
 				(yyval.cl).lc.printrec.modifier=NULL;
 				(yyval.cl).lc.printrec.printroot=(struct print_list *)my_reverse((yyvsp[(2) - (3)].printptr));
 				(yyval.cl).lc.printrec.pr_sep=(yyvsp[(3) - (3)].inum);
-			;}
+			}
     break;
 
   case 182:
+/* Line 1792 of yacc.c  */
 #line 1026 "pdcpars.y"
     {
 				(yyval.cl).cmd=printSYM;
@@ -3489,10 +3500,11 @@ yyreduce:
 				(yyval.cl).lc.printrec.modifier->data.str=(yyvsp[(3) - (6)].exp);
 				(yyval.cl).lc.printrec.printroot=(struct print_list *)my_reverse((yyvsp[(5) - (6)].printptr));
 				(yyval.cl).lc.printrec.pr_sep=(yyvsp[(6) - (6)].inum);
-			;}
+			}
     break;
 
   case 183:
+/* Line 1792 of yacc.c  */
 #line 1035 "pdcpars.y"
     {
 				(yyval.cl).cmd=printSYM;
@@ -3501,59 +3513,67 @@ yyreduce:
 				(yyval.cl).lc.printrec.modifier->data.twoexp=(yyvsp[(2) - (3)].twoexp);
 				(yyval.cl).lc.printrec.printroot=(struct print_list *)my_reverse((yyvsp[(3) - (3)].printptr));
 				(yyval.cl).lc.printrec.pr_sep=0;
-			;}
+			}
     break;
 
   case 186:
+/* Line 1792 of yacc.c  */
 #line 1050 "pdcpars.y"
     {
 				(yyval.printptr)=pars_printlist_item((yyvsp[(2) - (3)].inum),(yyvsp[(3) - (3)].exp),(yyvsp[(1) - (3)].printptr));
-			;}
+			}
     break;
 
   case 187:
+/* Line 1792 of yacc.c  */
 #line 1054 "pdcpars.y"
     {
 				(yyval.printptr)=pars_printlist_item(0,(yyvsp[(1) - (1)].exp),NULL);
-			;}
+			}
     break;
 
   case 188:
+/* Line 1792 of yacc.c  */
 #line 1060 "pdcpars.y"
     {
 				(yyval.printptr)=pars_printlist_item((yyvsp[(2) - (3)].inum),(yyvsp[(3) - (3)].exp),(yyvsp[(1) - (3)].printptr));
-			;}
+			}
     break;
 
   case 189:
+/* Line 1792 of yacc.c  */
 #line 1064 "pdcpars.y"
     {
 				(yyval.printptr)=pars_printlist_item(0,(yyvsp[(1) - (1)].exp),NULL);
-			;}
+			}
     break;
 
   case 190:
+/* Line 1792 of yacc.c  */
 #line 1070 "pdcpars.y"
     {
 				(yyval.inum)=commaSYM;
-			;}
+			}
     break;
 
   case 191:
+/* Line 1792 of yacc.c  */
 #line 1074 "pdcpars.y"
     {
 				(yyval.inum)=semicolonSYM;
-			;}
+			}
     break;
 
   case 193:
+/* Line 1792 of yacc.c  */
 #line 1081 "pdcpars.y"
     {
 				(yyval.inum)=0;
-			;}
+			}
     break;
 
   case 194:
+/* Line 1792 of yacc.c  */
 #line 1087 "pdcpars.y"
     {
 				(yyval.cl).cmd=procSYM;
@@ -3562,83 +3582,93 @@ yyreduce:
 				(yyval.cl).lc.pfrec.external=(yyvsp[(5) - (5)].extptr);
 				(yyval.cl).lc.pfrec.parmroot=(struct parm_list *)my_reverse((yyvsp[(3) - (5)].parmptr));
 				(yyval.cl).lc.pfrec.staticenv=NULL;
-			;}
+			}
     break;
 
   case 195:
+/* Line 1792 of yacc.c  */
 #line 1098 "pdcpars.y"
     {
 				(yyval.cl).cmd=readSYM;
 				(yyval.cl).lc.readrec.modifier=(yyvsp[(2) - (3)].twoexpp);
 				(yyval.cl).lc.readrec.lvalroot=(struct exp_list *)my_reverse((yyvsp[(3) - (3)].expptr));
-			;}
+			}
     break;
 
   case 196:
+/* Line 1792 of yacc.c  */
 #line 1106 "pdcpars.y"
     {
 				(yyval.cl).cmd=restoreSYM;
 				(yyval.cl).lc.id=(yyvsp[(2) - (2)].id);
-			;}
+			}
     break;
 
   case 197:
+/* Line 1792 of yacc.c  */
 #line 1113 "pdcpars.y"
     {
 				(yyval.cl).cmd=returnSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 198:
+/* Line 1792 of yacc.c  */
 #line 1120 "pdcpars.y"
     {
 				(yyval.cl).cmd=runSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 199:
+/* Line 1792 of yacc.c  */
 #line 1127 "pdcpars.y"
     {
 				(yyval.cl).cmd=select_outputSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 200:
+/* Line 1792 of yacc.c  */
 #line 1135 "pdcpars.y"
     {
 				(yyval.cl).cmd=select_inputSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 201:
+/* Line 1792 of yacc.c  */
 #line 1142 "pdcpars.y"
     {
 				(yyval.cl).cmd=stopSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 202:
+/* Line 1792 of yacc.c  */
 #line 1149 "pdcpars.y"
     {
 				(yyval.cl).cmd=sysSYM;
 				(yyval.cl).lc.exproot=(struct exp_list *)my_reverse((yyvsp[(2) - (2)].expptr));
-			;}
+			}
     break;
 
   case 203:
+/* Line 1792 of yacc.c  */
 #line 1156 "pdcpars.y"
     {
 				(yyval.cl).cmd=untilSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 204:
+/* Line 1792 of yacc.c  */
 #line 1163 "pdcpars.y"
     {
 				char *cmd=exp_cmd((yyvsp[(2) - (2)].exp));
@@ -3648,833 +3678,948 @@ yyreduce:
 				
 				(yyval.cl).cmd=traceSYM;
 				(yyval.cl).lc.exp=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 205:
+/* Line 1792 of yacc.c  */
 #line 1175 "pdcpars.y"
     {
 				(yyval.cl).cmd=trapSYM;
 				(yyval.cl).lc.traprec.esc=(yyvsp[(3) - (3)].inum);
-			;}
+			}
     break;
 
   case 206:
+/* Line 1792 of yacc.c  */
 #line 1182 "pdcpars.y"
     {
 				(yyval.inum)=plusSYM;
-			;}
+			}
     break;
 
   case 207:
+/* Line 1792 of yacc.c  */
 #line 1186 "pdcpars.y"
     {
 				(yyval.inum)=minusSYM;
-			;}
+			}
     break;
 
   case 208:
+/* Line 1792 of yacc.c  */
 #line 1192 "pdcpars.y"
     {
 				(yyval.cl).cmd=whenSYM;
 				(yyval.cl).lc.whenroot=(struct when_list *)my_reverse((yyvsp[(2) - (2)].whenptr));
-			;}
+			}
     break;
 
   case 211:
+/* Line 1792 of yacc.c  */
 #line 1203 "pdcpars.y"
     {
 				(yyval.whenptr)=(yyvsp[(3) - (3)].whenptr);
 				(yyval.whenptr)->next=(yyvsp[(1) - (3)].whenptr);
-			;}
+			}
     break;
 
   case 213:
+/* Line 1792 of yacc.c  */
 #line 1211 "pdcpars.y"
     {
 				(yyval.whenptr)=pars_whenlist_item((yyvsp[(1) - (2)].inum),(yyvsp[(2) - (2)].exp),NULL);
-			;}
+			}
     break;
 
   case 214:
+/* Line 1792 of yacc.c  */
 #line 1215 "pdcpars.y"
     {
 				(yyval.whenptr)=pars_whenlist_item(eqlSYM,(yyvsp[(1) - (1)].exp),NULL);
-			;}
+			}
     break;
 
   case 215:
+/* Line 1792 of yacc.c  */
 #line 1221 "pdcpars.y"
     {
 				(yyval.whenptr)=(yyvsp[(3) - (3)].whenptr);
 				(yyval.whenptr)->next=(yyvsp[(1) - (3)].whenptr);
-			;}
+			}
     break;
 
   case 217:
+/* Line 1792 of yacc.c  */
 #line 1229 "pdcpars.y"
     {
 				(yyval.whenptr)=pars_whenlist_item((yyvsp[(1) - (2)].inum),(yyvsp[(2) - (2)].exp),NULL);
-			;}
+			}
     break;
 
   case 218:
+/* Line 1792 of yacc.c  */
 #line 1233 "pdcpars.y"
     {
 				(yyval.whenptr)=pars_whenlist_item(eqlSYM,(yyvsp[(1) - (1)].exp),NULL);
-			;}
+			}
     break;
 
   case 219:
+/* Line 1792 of yacc.c  */
 #line 1237 "pdcpars.y"
     {
 				(yyval.whenptr)=pars_whenlist_item(inSYM,(yyvsp[(2) - (2)].exp),NULL);
-			;}
+			}
     break;
 
   case 220:
+/* Line 1792 of yacc.c  */
 #line 1243 "pdcpars.y"
     {
 				(yyval.inum)=gtrSYM;
-			;}
+			}
     break;
 
   case 221:
+/* Line 1792 of yacc.c  */
 #line 1247 "pdcpars.y"
     {
 				(yyval.inum)=lssSYM;
-			;}
+			}
     break;
 
   case 222:
+/* Line 1792 of yacc.c  */
 #line 1251 "pdcpars.y"
     {
 				(yyval.inum)=eqlSYM;
-			;}
+			}
     break;
 
   case 223:
+/* Line 1792 of yacc.c  */
 #line 1255 "pdcpars.y"
     {
 				(yyval.inum)=neqSYM;
-			;}
+			}
     break;
 
   case 224:
+/* Line 1792 of yacc.c  */
 #line 1259 "pdcpars.y"
     {
 				(yyval.inum)=geqSYM;
-			;}
+			}
     break;
 
   case 225:
+/* Line 1792 of yacc.c  */
 #line 1263 "pdcpars.y"
     {
 				(yyval.inum)=leqSYM;
-			;}
+			}
     break;
 
   case 226:
+/* Line 1792 of yacc.c  */
 #line 1269 "pdcpars.y"
     {
 				(yyval.cl).cmd=whileSYM;
 				(yyval.cl).lc.ifwhilerec.exp=(yyvsp[(2) - (4)].exp);
 				(yyval.cl).lc.ifwhilerec.stat=(yyvsp[(4) - (4)].pcl);
-			;}
+			}
     break;
 
   case 227:
+/* Line 1792 of yacc.c  */
 #line 1277 "pdcpars.y"
     {
 				(yyval.cl).cmd=repeatSYM;
 				(yyval.cl).lc.ifwhilerec.exp=(yyvsp[(4) - (4)].exp);
 				(yyval.cl).lc.ifwhilerec.stat=stat_dup(&(yyvsp[(2) - (4)].cl));
-			;}
+			}
     break;
 
   case 228:
+/* Line 1792 of yacc.c  */
 #line 1285 "pdcpars.y"
     {
 				(yyval.cl).cmd=writeSYM;
 				(yyval.cl).lc.writerec.twoexp=(yyvsp[(2) - (3)].twoexp);
 				(yyval.cl).lc.writerec.exproot=(struct exp_list *)my_reverse((yyvsp[(3) - (3)].expptr));
-			;}
+			}
     break;
 
   case 229:
+/* Line 1792 of yacc.c  */
 #line 1293 "pdcpars.y"
     {
 				(yyval.cl).cmd=becomesSYM;
 				(yyval.cl).lc.assignroot=(struct assign_list *)my_reverse((yyvsp[(1) - (1)].assignptr));
-			;}
+			}
     break;
 
   case 230:
+/* Line 1792 of yacc.c  */
 #line 1300 "pdcpars.y"
     {
 				(yyval.assignptr)=(yyvsp[(3) - (3)].assignptr);
 				(yyval.assignptr)->next=(yyvsp[(1) - (3)].assignptr);
-			;}
+			}
     break;
 
   case 231:
+/* Line 1792 of yacc.c  */
 #line 1305 "pdcpars.y"
     {
 				(yyval.assignptr)->next=NULL;
-			;}
+			}
     break;
 
   case 232:
+/* Line 1792 of yacc.c  */
 #line 1311 "pdcpars.y"
     {
 				(yyval.assignptr)=pars_assign_item((yyvsp[(2) - (3)].inum),(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 233:
+/* Line 1792 of yacc.c  */
 #line 1315 "pdcpars.y"
     {
 				(yyval.assignptr)=pars_assign_item((yyvsp[(2) - (3)].inum),(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 237:
+/* Line 1792 of yacc.c  */
 #line 1326 "pdcpars.y"
     {
 				(yyval.inum)=becplusSYM;
-			;}
+			}
     break;
 
   case 238:
+/* Line 1792 of yacc.c  */
 #line 1332 "pdcpars.y"
     {
 				(yyval.inum)=becomesSYM;
-			;}
+			}
     break;
 
   case 239:
+/* Line 1792 of yacc.c  */
 #line 1336 "pdcpars.y"
     {
 				(yyval.inum)=becomesSYM;
-			;}
+			}
     break;
 
   case 240:
+/* Line 1792 of yacc.c  */
 #line 1342 "pdcpars.y"
     {
 				(yyval.inum)=becplusSYM;
-			;}
+			}
     break;
 
   case 241:
+/* Line 1792 of yacc.c  */
 #line 1346 "pdcpars.y"
     {
 				(yyval.inum)=becminusSYM;
-			;}
+			}
     break;
 
   case 242:
+/* Line 1792 of yacc.c  */
 #line 1352 "pdcpars.y"
     {
 				(yyval.cl).cmd=idSYM;
 				(yyval.cl).lc.id=(yyvsp[(1) - (2)].id);
-			;}
+			}
     break;
 
   case 243:
+/* Line 1792 of yacc.c  */
 #line 1359 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_id(idSYM,(yyvsp[(1) - (1)].id),NULL);
-			;}
+			}
     break;
 
   case 244:
+/* Line 1792 of yacc.c  */
 #line 1363 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_id(idSYM,(yyvsp[(1) - (4)].id),(yyvsp[(3) - (4)].expptr));
-			;}
+			}
     break;
 
   case 245:
+/* Line 1792 of yacc.c  */
 #line 1367 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_array(idSYM,(yyvsp[(1) - (4)].id),T_ARRAY);
-			;}
+			}
     break;
 
   case 248:
+/* Line 1792 of yacc.c  */
 #line 1377 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_num((yyvsp[(1) - (1)].exp));
-			;}
+			}
     break;
 
   case 249:
+/* Line 1792 of yacc.c  */
 #line 1383 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(eqlSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 250:
+/* Line 1792 of yacc.c  */
 #line 1387 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(neqSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 251:
+/* Line 1792 of yacc.c  */
 #line 1391 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(lssSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 252:
+/* Line 1792 of yacc.c  */
 #line 1395 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(gtrSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 253:
+/* Line 1792 of yacc.c  */
 #line 1399 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(leqSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 254:
+/* Line 1792 of yacc.c  */
 #line 1403 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(geqSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 255:
+/* Line 1792 of yacc.c  */
 #line 1407 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(andSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 256:
+/* Line 1792 of yacc.c  */
 #line 1411 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(andthenSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 257:
+/* Line 1792 of yacc.c  */
 #line 1415 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(orSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 258:
+/* Line 1792 of yacc.c  */
 #line 1419 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(orthenSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 259:
+/* Line 1792 of yacc.c  */
 #line 1423 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(eorSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 260:
+/* Line 1792 of yacc.c  */
 #line 1427 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(plusSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 261:
+/* Line 1792 of yacc.c  */
 #line 1431 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(minusSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 262:
+/* Line 1792 of yacc.c  */
 #line 1435 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(timesSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 263:
+/* Line 1792 of yacc.c  */
 #line 1439 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(divideSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 264:
+/* Line 1792 of yacc.c  */
 #line 1443 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(powerSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 265:
+/* Line 1792 of yacc.c  */
 #line 1447 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(divSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 266:
+/* Line 1792 of yacc.c  */
 #line 1451 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(modSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 267:
+/* Line 1792 of yacc.c  */
 #line 1455 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(eqlSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 268:
+/* Line 1792 of yacc.c  */
 #line 1459 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(neqSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 269:
+/* Line 1792 of yacc.c  */
 #line 1463 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(lssSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 270:
+/* Line 1792 of yacc.c  */
 #line 1467 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(gtrSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 271:
+/* Line 1792 of yacc.c  */
 #line 1471 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(leqSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 272:
+/* Line 1792 of yacc.c  */
 #line 1475 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(geqSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 273:
+/* Line 1792 of yacc.c  */
 #line 1479 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(inSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 274:
+/* Line 1792 of yacc.c  */
 #line 1483 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_unary(minusSYM,(yyvsp[(2) - (2)].exp));
-			;}
+			}
     break;
 
   case 275:
+/* Line 1792 of yacc.c  */
 #line 1487 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_unary(plusSYM,(yyvsp[(2) - (2)].exp));
-			;}
+			}
     break;
 
   case 276:
+/* Line 1792 of yacc.c  */
 #line 1491 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_int((yyvsp[(1) - (1)].num));
-			;}
+			}
     break;
 
   case 277:
+/* Line 1792 of yacc.c  */
 #line 1495 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_float(&(yyvsp[(1) - (1)].dubbel));
-			;}
+			}
     break;
 
   case 279:
+/* Line 1792 of yacc.c  */
 #line 1500 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_unary((yyvsp[(1) - (4)].inum),(yyvsp[(3) - (4)].exp));
-			;}
+			}
     break;
 
   case 280:
+/* Line 1792 of yacc.c  */
 #line 1504 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_unary((yyvsp[(1) - (4)].inum),(yyvsp[(3) - (4)].exp));
-			;}
+			}
     break;
 
   case 281:
+/* Line 1792 of yacc.c  */
 #line 1508 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(_RND,NULL,NULL);
-			;}
+			}
     break;
 
   case 282:
+/* Line 1792 of yacc.c  */
 #line 1512 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(_RND,NULL,(yyvsp[(3) - (4)].exp));
-			;}
+			}
     break;
 
   case 283:
+/* Line 1792 of yacc.c  */
 #line 1516 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(_RND,(yyvsp[(3) - (6)].exp),(yyvsp[(5) - (6)].exp));
-			;}
+			}
     break;
 
   case 284:
+/* Line 1792 of yacc.c  */
 #line 1520 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_const((yyvsp[(1) - (1)].inum));
-			;}
+			}
     break;
 
   case 285:
+/* Line 1792 of yacc.c  */
 #line 1524 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_sys(sysSYM,T_SYS,(yyvsp[(3) - (4)].expptr));
-			;}
+			}
     break;
 
   case 286:
+/* Line 1792 of yacc.c  */
 #line 1528 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_unary(lparenSYM,(yyvsp[(2) - (3)].exp));
-			;}
+			}
     break;
 
   case 287:
+/* Line 1792 of yacc.c  */
 #line 1534 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_str((yyvsp[(1) - (1)].exp));
-			;}
+			}
     break;
 
   case 288:
+/* Line 1792 of yacc.c  */
 #line 1540 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(plusSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 290:
+/* Line 1792 of yacc.c  */
 #line 1545 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(timesSYM,(yyvsp[(1) - (3)].exp),(yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 292:
+/* Line 1792 of yacc.c  */
 #line 1552 "pdcpars.y"
     {
 				(yyval.exp)=NULL;
-			;}
+			}
     break;
 
   case 294:
+/* Line 1792 of yacc.c  */
 #line 1559 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_substr((yyvsp[(1) - (2)].exp),&(yyvsp[(2) - (2)].twoexp));
-			;}
+			}
     break;
 
   case 295:
+/* Line 1792 of yacc.c  */
 #line 1563 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_unary((yyvsp[(1) - (4)].inum),(yyvsp[(3) - (4)].exp));
-			;}
+			}
     break;
 
   case 296:
+/* Line 1792 of yacc.c  */
 #line 1567 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_unary((yyvsp[(1) - (4)].inum),(yyvsp[(3) - (4)].exp));
-			;}
+			}
     break;
 
   case 297:
+/* Line 1792 of yacc.c  */
 #line 1571 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_const((yyvsp[(1) - (1)].inum));
-			;}
+			}
     break;
 
   case 298:
+/* Line 1792 of yacc.c  */
 #line 1575 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_unary((yyvsp[(1) - (2)].inum),(yyvsp[(2) - (2)].exp));
-			;}
+			}
     break;
 
   case 299:
+/* Line 1792 of yacc.c  */
 #line 1579 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_string((yyvsp[(1) - (1)].str));
-			;}
+			}
     break;
 
   case 300:
+/* Line 1792 of yacc.c  */
 #line 1583 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_sys(syssSYM,T_SYSS,(yyvsp[(3) - (4)].expptr));
-			;}
+			}
     break;
 
   case 301:
+/* Line 1792 of yacc.c  */
 #line 1587 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_unary(lparenSYM,(yyvsp[(2) - (3)].exp));
-			;}
+			}
     break;
 
   case 302:
+/* Line 1792 of yacc.c  */
 #line 1591 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_binary(getSYM,(yyvsp[(3) - (6)].exp),(yyvsp[(5) - (6)].exp));
-			;}
+			}
     break;
 
   case 303:
+/* Line 1792 of yacc.c  */
 #line 1597 "pdcpars.y"
     {
 				(yyval.exp)=(yyvsp[(2) - (3)].exp);
-			;}
+			}
     break;
 
   case 304:
+/* Line 1792 of yacc.c  */
 #line 1601 "pdcpars.y"
     {
 				(yyval.exp)=NULL;
-			;}
+			}
     break;
 
   case 305:
+/* Line 1792 of yacc.c  */
 #line 1607 "pdcpars.y"
     {
 				(yyval.twoexp)=(yyvsp[(2) - (3)].twoexp);
-			;}
+			}
     break;
 
   case 306:
+/* Line 1792 of yacc.c  */
 #line 1613 "pdcpars.y"
     {
 				(yyval.twoexp).exp1=(yyvsp[(1) - (3)].exp);
 				(yyval.twoexp).exp2=(yyvsp[(3) - (3)].exp);
-			;}
+			}
     break;
 
   case 307:
+/* Line 1792 of yacc.c  */
 #line 1618 "pdcpars.y"
     {
 				(yyval.twoexp).exp1=NULL;
 				(yyval.twoexp).exp2=(yyvsp[(2) - (2)].exp);
-			;}
+			}
     break;
 
   case 308:
+/* Line 1792 of yacc.c  */
 #line 1623 "pdcpars.y"
     {
 				(yyval.twoexp).exp1=(yyvsp[(1) - (2)].exp);
 				(yyval.twoexp).exp2=NULL;
-			;}
+			}
     break;
 
   case 309:
+/* Line 1792 of yacc.c  */
 #line 1628 "pdcpars.y"
     {
 				(yyval.twoexp).exp1=(yyvsp[(2) - (3)].exp);
 				(yyval.twoexp).exp2=(yyvsp[(2) - (3)].exp);
-			;}
+			}
     break;
 
   case 310:
+/* Line 1792 of yacc.c  */
 #line 1633 "pdcpars.y"
     {
 			  (yyval.twoexp).exp1 = NULL;
 				(yyval.twoexp).exp2 = pars_exp_unary(minusSYM, (yyvsp[(2) - (2)].exp));
-			;}
+			}
     break;
 
   case 311:
+/* Line 1792 of yacc.c  */
 #line 1638 "pdcpars.y"
     {
 			  (yyval.twoexp).exp1 = (yyvsp[(1) - (3)].exp);
 				(yyval.twoexp).exp2 = pars_exp_unary(minusSYM, (yyvsp[(3) - (3)].exp));
-			;}
+			}
     break;
 
   case 313:
+/* Line 1792 of yacc.c  */
 #line 1646 "pdcpars.y"
     {
 				(yyval.exp)=NULL;
-			;}
+			}
     break;
 
   case 315:
+/* Line 1792 of yacc.c  */
 #line 1653 "pdcpars.y"
     {
 				(yyval.exp)=NULL;
-			;}
+			}
     break;
 
   case 317:
+/* Line 1792 of yacc.c  */
 #line 1660 "pdcpars.y"
     {
 				(yyval.id)=NULL;
-			;}
+			}
     break;
 
   case 319:
+/* Line 1792 of yacc.c  */
 #line 1667 "pdcpars.y"
     {
 				(yyval.id)=NULL;
-			;}
+			}
     break;
 
   case 320:
+/* Line 1792 of yacc.c  */
 #line 1673 "pdcpars.y"
     {
 				(yyval.twoexpp)=GETCORE(PARSE_POOL,struct two_exp);
 				
 				*((yyval.twoexpp))=(yyvsp[(1) - (1)].twoexp);
-			;}
+			}
     break;
 
   case 321:
+/* Line 1792 of yacc.c  */
 #line 1679 "pdcpars.y"
     {	
 				(yyval.twoexpp)=NULL;
-			;}
+			}
     break;
 
   case 324:
+/* Line 1792 of yacc.c  */
 #line 1689 "pdcpars.y"
     {
 				(yyval.expptr)=pars_explist_item((yyvsp[(3) - (3)].exp),(yyvsp[(1) - (3)].expptr));
-			;}
+			}
     break;
 
   case 325:
+/* Line 1792 of yacc.c  */
 #line 1693 "pdcpars.y"
     {
 				(yyval.expptr)=pars_explist_item((yyvsp[(1) - (1)].exp),NULL);
-			;}
+			}
     break;
 
   case 328:
+/* Line 1792 of yacc.c  */
 #line 1703 "pdcpars.y"
     {
 				if (!exp_list_of_nums((yyvsp[(1) - (1)].exp)->e.expid.exproot))
 					pars_error("Indices of numeric lvalue \"%s\" must be numerics",(yyvsp[(1) - (1)].exp)->e.expid.id->id_name);
-			;}
+			}
     break;
 
   case 330:
+/* Line 1792 of yacc.c  */
 #line 1711 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_id(intidSYM,(yyvsp[(1) - (1)].id),NULL);
-			;}
+			}
     break;
 
   case 331:
+/* Line 1792 of yacc.c  */
 #line 1715 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_id(intidSYM,(yyvsp[(1) - (4)].id),(yyvsp[(3) - (4)].expptr));
-			;}
+			}
     break;
 
   case 332:
+/* Line 1792 of yacc.c  */
 #line 1719 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_array(intidSYM,(yyvsp[(1) - (4)].id),T_ARRAY);
-			;}
+			}
     break;
 
   case 333:
+/* Line 1792 of yacc.c  */
 #line 1725 "pdcpars.y"
     {
 				if (!exp_list_of_nums((yyvsp[(1) - (1)].exp)->e.expsid.exproot))
 					pars_error("Indices of string lvalue \"%s\" must be numerics",(yyvsp[(1) - (1)].exp)->e.expsid.id->id_name);
-			;}
+			}
     break;
 
   case 334:
+/* Line 1792 of yacc.c  */
 #line 1732 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_sid((yyvsp[(1) - (1)].id),NULL,NULL);
-			;}
+			}
     break;
 
   case 335:
+/* Line 1792 of yacc.c  */
 #line 1736 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_sid((yyvsp[(1) - (4)].id),(yyvsp[(3) - (4)].expptr),NULL);
-			;}
+			}
     break;
 
   case 336:
+/* Line 1792 of yacc.c  */
 #line 1740 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_sid((yyvsp[(1) - (2)].id),NULL,&(yyvsp[(2) - (2)].twoexp));
-			;}
+			}
     break;
 
   case 337:
+/* Line 1792 of yacc.c  */
 #line 1744 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_sid((yyvsp[(1) - (5)].id),(yyvsp[(3) - (5)].expptr),&(yyvsp[(5) - (5)].twoexp));
-			;}
+			}
     break;
 
   case 338:
+/* Line 1792 of yacc.c  */
 #line 1748 "pdcpars.y"
     {
 				(yyval.exp)=pars_exp_array(intidSYM,(yyvsp[(1) - (4)].id),T_SARRAY);
-			;}
+			}
     break;
 
   case 339:
+/* Line 1792 of yacc.c  */
 #line 1754 "pdcpars.y"
     {
 				(yyval.twoexp).exp1=(yyvsp[(2) - (3)].exp);
 				(yyval.twoexp).exp2=NULL;
-			;}
+			}
     break;
 
   case 340:
+/* Line 1792 of yacc.c  */
 #line 1759 "pdcpars.y"
     {
 				(yyval.twoexp).exp1=(yyvsp[(2) - (5)].exp);
 				(yyval.twoexp).exp2=(yyvsp[(4) - (5)].exp);
-			;}
+			}
     break;
 
   case 341:
+/* Line 1792 of yacc.c  */
 #line 1766 "pdcpars.y"
     {
 				(yyval.extptr)=GETCORE(PARSE_POOL,struct ext_rec);
@@ -4482,10 +4627,11 @@ yyreduce:
 				(yyval.extptr)->dynamic=0;
 				(yyval.extptr)->filename=(yyvsp[(2) - (2)].exp);
 				(yyval.extptr)->seg=NULL;
-			;}
+			}
     break;
 
   case 342:
+/* Line 1792 of yacc.c  */
 #line 1774 "pdcpars.y"
     {
 				(yyval.extptr)=GETCORE(PARSE_POOL,struct ext_rec);
@@ -4493,10 +4639,11 @@ yyreduce:
 				(yyval.extptr)->dynamic=dynamicSYM;
 				(yyval.extptr)->filename=(yyvsp[(3) - (3)].exp);
 				(yyval.extptr)->seg=NULL;
-			;}
+			}
     break;
 
   case 343:
+/* Line 1792 of yacc.c  */
 #line 1782 "pdcpars.y"
     {
 				(yyval.extptr)=GETCORE(PARSE_POOL,struct ext_rec);
@@ -4504,155 +4651,174 @@ yyreduce:
 				(yyval.extptr)->dynamic=staticSYM;
 				(yyval.extptr)->filename=(yyvsp[(3) - (3)].exp);
 				(yyval.extptr)->seg=NULL;
-			;}
+			}
     break;
 
   case 344:
+/* Line 1792 of yacc.c  */
 #line 1790 "pdcpars.y"
     {
 				(yyval.extptr)=NULL;
-			;}
+			}
     break;
 
   case 345:
+/* Line 1792 of yacc.c  */
 #line 1796 "pdcpars.y"
     {
 				(yyval.parmptr)=(yyvsp[(2) - (3)].parmptr);
-			;}
+			}
     break;
 
   case 346:
+/* Line 1792 of yacc.c  */
 #line 1800 "pdcpars.y"
     {
 				(yyval.parmptr)=NULL;
-			;}
+			}
     break;
 
   case 347:
+/* Line 1792 of yacc.c  */
 #line 1806 "pdcpars.y"
     {
 				(yyval.parmptr)=(yyvsp[(3) - (3)].parmptr);
 				(yyval.parmptr)->next=(yyvsp[(1) - (3)].parmptr);
-			;}
+			}
     break;
 
   case 348:
+/* Line 1792 of yacc.c  */
 #line 1811 "pdcpars.y"
     {
 				(yyval.parmptr)=(yyvsp[(1) - (1)].parmptr);
 				(yyval.parmptr)->next=NULL;
-			;}
+			}
     break;
 
   case 349:
+/* Line 1792 of yacc.c  */
 #line 1818 "pdcpars.y"
     {
 				(yyval.parmptr)=GETCORE(PARSE_POOL,struct parm_list);
 				(yyval.parmptr)->id=(yyvsp[(1) - (1)].oneparm).id;
 				(yyval.parmptr)->array=(yyvsp[(1) - (1)].oneparm).array;
 				(yyval.parmptr)->ref=0;
-			;}
+			}
     break;
 
   case 350:
+/* Line 1792 of yacc.c  */
 #line 1825 "pdcpars.y"
     {
 				(yyval.parmptr)=GETCORE(PARSE_POOL,struct parm_list);
 				(yyval.parmptr)->id=(yyvsp[(2) - (2)].oneparm).id;
 				(yyval.parmptr)->array=(yyvsp[(2) - (2)].oneparm).array;
 				(yyval.parmptr)->ref=refSYM;
-			;}
+			}
     break;
 
   case 351:
+/* Line 1792 of yacc.c  */
 #line 1832 "pdcpars.y"
     {
 				(yyval.parmptr)=GETCORE(PARSE_POOL,struct parm_list);
 				(yyval.parmptr)->id=(yyvsp[(2) - (2)].id);
 				(yyval.parmptr)->array=0;
 				(yyval.parmptr)->ref=nameSYM;
-			;}
+			}
     break;
 
   case 352:
+/* Line 1792 of yacc.c  */
 #line 1839 "pdcpars.y"
     {
 				(yyval.parmptr)=GETCORE(PARSE_POOL,struct parm_list);
 				(yyval.parmptr)->id=(yyvsp[(2) - (2)].id);
 				(yyval.parmptr)->array=0;
 				(yyval.parmptr)->ref=procSYM;
-			;}
+			}
     break;
 
   case 353:
+/* Line 1792 of yacc.c  */
 #line 1846 "pdcpars.y"
     {
 				(yyval.parmptr)=GETCORE(PARSE_POOL,struct parm_list);
 				(yyval.parmptr)->id=(yyvsp[(2) - (2)].id);
 				(yyval.parmptr)->array=0;
 				(yyval.parmptr)->ref=funcSYM;
-			;}
+			}
     break;
 
   case 354:
+/* Line 1792 of yacc.c  */
 #line 1855 "pdcpars.y"
     {
 				(yyval.oneparm).id=(yyvsp[(1) - (1)].id);
 				(yyval.oneparm).array=0;
-			;}
+			}
     break;
 
   case 355:
+/* Line 1792 of yacc.c  */
 #line 1860 "pdcpars.y"
     {
 				(yyval.oneparm).id=(yyvsp[(1) - (4)].id);
 				(yyval.oneparm).array=1;
-			;}
+			}
     break;
 
   case 360:
+/* Line 1792 of yacc.c  */
 #line 1875 "pdcpars.y"
     {
 				(yyval.id_root)=pars_idlist_item((yyvsp[(1) - (3)].id),(yyvsp[(3) - (3)].id_root));
-			;}
+			}
     break;
 
   case 361:
+/* Line 1792 of yacc.c  */
 #line 1879 "pdcpars.y"
     {
 				(yyval.id_root)=pars_idlist_item((yyvsp[(1) - (1)].id),NULL);
-			;}
+			}
     break;
 
   case 362:
+/* Line 1792 of yacc.c  */
 #line 1885 "pdcpars.y"
     {
 				(yyval.id_root)=pars_idlist_item((yyvsp[(1) - (3)].id),(yyvsp[(3) - (3)].id_root));
-			;}
+			}
     break;
 
   case 363:
+/* Line 1792 of yacc.c  */
 #line 1889 "pdcpars.y"
     {
 				(yyval.id_root)=pars_idlist_item((yyvsp[(1) - (1)].id),NULL);
-			;}
+			}
     break;
 
   case 366:
+/* Line 1792 of yacc.c  */
 #line 1899 "pdcpars.y"
     {
 				(yyval.expptr)=pars_explist_item((yyvsp[(3) - (3)].exp),(yyvsp[(1) - (3)].expptr));
-			;}
+			}
     break;
 
   case 367:
+/* Line 1792 of yacc.c  */
 #line 1903 "pdcpars.y"
     {
 				(yyval.expptr)=pars_explist_item((yyvsp[(1) - (1)].exp),NULL);
-			;}
+			}
     break;
 
   case 368:
+/* Line 1792 of yacc.c  */
 #line 1909 "pdcpars.y"
     {
 				if ((yyvsp[(1) - (1)].cl).cmd<0)
@@ -4662,56 +4828,73 @@ yyreduce:
 					(yyval.pcl)=stat_dup(&(yyvsp[(1) - (1)].cl));
 					(yyval.pcl)->ld=NULL;
 				}
-			;}
+			}
     break;
 
   case 369:
+/* Line 1792 of yacc.c  */
 #line 1919 "pdcpars.y"
     {
 				(yyval.pcl)=NULL;
-			;}
+			}
     break;
 
   case 371:
+/* Line 1792 of yacc.c  */
 #line 1926 "pdcpars.y"
     {
 				(yyval.str)=NULL;
-			;}
+			}
     break;
 
   case 378:
+/* Line 1792 of yacc.c  */
 #line 1944 "pdcpars.y"
     {
 				(yyval.inum)=read_onlySYM;
-			;}
+			}
     break;
 
   case 379:
+/* Line 1792 of yacc.c  */
 #line 1948 "pdcpars.y"
     {
 				(yyval.inum)=0;
-			;}
+			}
     break;
 
   case 380:
+/* Line 1792 of yacc.c  */
 #line 1954 "pdcpars.y"
     {
 				(yyval.inum)=closedSYM;
-			;}
+			}
     break;
 
   case 381:
+/* Line 1792 of yacc.c  */
 #line 1958 "pdcpars.y"
     {
 				(yyval.inum)=0;
-			;}
+			}
     break;
 
 
-/* Line 1267 of yacc.c.  */
-#line 4713 "pdcpars.tab.c"
+/* Line 1792 of yacc.c  */
+#line 4885 "pdcpars.tab.c"
       default: break;
     }
+  /* User semantic actions sometimes alter yychar, and that requires
+     that yytoken be updated with the new translation.  We take the
+     approach of translating immediately before every use of yytoken.
+     One alternative is translating here after every semantic action,
+     but that translation would be missed if the semantic action invokes
+     YYABORT, YYACCEPT, or YYERROR immediately after altering yychar or
+     if it invokes YYBACKUP.  In the case of YYABORT or YYACCEPT, an
+     incorrect destructor might then be invoked immediately.  In the
+     case of YYERROR or YYBACKUP, subsequent parser actions might lead
+     to an incorrect destructor call or verbose syntax error message
+     before the lookahead is translated.  */
   YY_SYMBOL_PRINT ("-> $$ =", yyr1[yyn], &yyval, &yyloc);
 
   YYPOPSTACK (yylen);
@@ -4719,7 +4902,6 @@ yyreduce:
   YY_STACK_PRINT (yyss, yyssp);
 
   *++yyvsp = yyval;
-
 
   /* Now `shift' the result of the reduction.  Determine what state
      that goes to, based on the state we popped back to and the rule
@@ -4740,6 +4922,10 @@ yyreduce:
 | yyerrlab -- here on detecting error |
 `------------------------------------*/
 yyerrlab:
+  /* Make sure we have latest lookahead translation.  See comments at
+     user semantic actions for why this is necessary.  */
+  yytoken = yychar == YYEMPTY ? YYEMPTY : YYTRANSLATE (yychar);
+
   /* If not already recovering from an error, report this error.  */
   if (!yyerrstatus)
     {
@@ -4747,37 +4933,36 @@ yyerrlab:
 #if ! YYERROR_VERBOSE
       yyerror (YY_("syntax error"));
 #else
+# define YYSYNTAX_ERROR yysyntax_error (&yymsg_alloc, &yymsg, \
+                                        yyssp, yytoken)
       {
-	YYSIZE_T yysize = yysyntax_error (0, yystate, yychar);
-	if (yymsg_alloc < yysize && yymsg_alloc < YYSTACK_ALLOC_MAXIMUM)
-	  {
-	    YYSIZE_T yyalloc = 2 * yysize;
-	    if (! (yysize <= yyalloc && yyalloc <= YYSTACK_ALLOC_MAXIMUM))
-	      yyalloc = YYSTACK_ALLOC_MAXIMUM;
-	    if (yymsg != yymsgbuf)
-	      YYSTACK_FREE (yymsg);
-	    yymsg = (char *) YYSTACK_ALLOC (yyalloc);
-	    if (yymsg)
-	      yymsg_alloc = yyalloc;
-	    else
-	      {
-		yymsg = yymsgbuf;
-		yymsg_alloc = sizeof yymsgbuf;
-	      }
-	  }
-
-	if (0 < yysize && yysize <= yymsg_alloc)
-	  {
-	    (void) yysyntax_error (yymsg, yystate, yychar);
-	    yyerror (yymsg);
-	  }
-	else
-	  {
-	    yyerror (YY_("syntax error"));
-	    if (yysize != 0)
-	      goto yyexhaustedlab;
-	  }
+        char const *yymsgp = YY_("syntax error");
+        int yysyntax_error_status;
+        yysyntax_error_status = YYSYNTAX_ERROR;
+        if (yysyntax_error_status == 0)
+          yymsgp = yymsg;
+        else if (yysyntax_error_status == 1)
+          {
+            if (yymsg != yymsgbuf)
+              YYSTACK_FREE (yymsg);
+            yymsg = (char *) YYSTACK_ALLOC (yymsg_alloc);
+            if (!yymsg)
+              {
+                yymsg = yymsgbuf;
+                yymsg_alloc = sizeof yymsgbuf;
+                yysyntax_error_status = 2;
+              }
+            else
+              {
+                yysyntax_error_status = YYSYNTAX_ERROR;
+                yymsgp = yymsg;
+              }
+          }
+        yyerror (yymsgp);
+        if (yysyntax_error_status == 2)
+          goto yyexhaustedlab;
       }
+# undef YYSYNTAX_ERROR
 #endif
     }
 
@@ -4785,7 +4970,7 @@ yyerrlab:
 
   if (yyerrstatus == 3)
     {
-      /* If just tried and failed to reuse look-ahead token after an
+      /* If just tried and failed to reuse lookahead token after an
 	 error, discard it.  */
 
       if (yychar <= YYEOF)
@@ -4802,7 +4987,7 @@ yyerrlab:
 	}
     }
 
-  /* Else will try to reuse look-ahead token after shifting the error
+  /* Else will try to reuse lookahead token after shifting the error
      token.  */
   goto yyerrlab1;
 
@@ -4836,7 +5021,7 @@ yyerrlab1:
   for (;;)
     {
       yyn = yypact[yystate];
-      if (yyn != YYPACT_NINF)
+      if (!yypact_value_is_default (yyn))
 	{
 	  yyn += YYTERROR;
 	  if (0 <= yyn && yyn <= YYLAST && yycheck[yyn] == YYTERROR)
@@ -4859,10 +5044,9 @@ yyerrlab1:
       YY_STACK_PRINT (yyss, yyssp);
     }
 
-  if (yyn == YYFINAL)
-    YYACCEPT;
-
+  YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN
   *++yyvsp = yylval;
+  YY_IGNORE_MAYBE_UNINITIALIZED_END
 
 
   /* Shift the error token.  */
@@ -4886,7 +5070,7 @@ yyabortlab:
   yyresult = 1;
   goto yyreturn;
 
-#ifndef yyoverflow
+#if !defined yyoverflow || YYERROR_VERBOSE
 /*-------------------------------------------------.
 | yyexhaustedlab -- memory exhaustion comes here.  |
 `-------------------------------------------------*/
@@ -4897,9 +5081,14 @@ yyexhaustedlab:
 #endif
 
 yyreturn:
-  if (yychar != YYEOF && yychar != YYEMPTY)
-     yydestruct ("Cleanup: discarding lookahead",
-		 yytoken, &yylval);
+  if (yychar != YYEMPTY)
+    {
+      /* Make sure we have latest lookahead translation.  See comments at
+         user semantic actions for why this is necessary.  */
+      yytoken = YYTRANSLATE (yychar);
+      yydestruct ("Cleanup: discarding lookahead",
+                  yytoken, &yylval);
+    }
   /* Do not reclaim the symbols of the rule which action triggered
      this YYABORT or YYACCEPT.  */
   YYPOPSTACK (yylen);
@@ -4923,6 +5112,7 @@ yyreturn:
 }
 
 
+/* Line 2055 of yacc.c  */
 #line 1963 "pdcpars.y"
 
 
@@ -4931,4 +5121,3 @@ PRIVATE void p_error(char *s) {
 	yyclearin;
 }
 	
-

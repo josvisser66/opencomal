@@ -40,7 +40,7 @@ int lines_printed;
 void sys_put(int, char*, long);
 
 /* Stack of previous lines */
-#define STACKSIZE 4
+#define STACKSIZE 256
 
 struct stack_rec {
 	struct stack_rec* prev;
