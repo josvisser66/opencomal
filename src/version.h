@@ -1,2 +1,2 @@
-#define OPENCOMAL_VERSION "0.2.9-Glen"
-#define OPENCOMAL_BUILD "967"
+#define OPENCOMAL_VERSION "0.2.9-Nicky"
+#define OPENCOMAL_BUILD "987"

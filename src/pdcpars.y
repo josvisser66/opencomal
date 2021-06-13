@@ -1629,6 +1629,16 @@ substr_spec2	:	numexp colonSYM numexp
 				$$.exp1=$2;
 				$$.exp2=$2;
 			}
+		| becminusSYM numexp
+		  {
+			  $$.exp1 = NULL;
+				$$.exp2 = pars_exp_unary(minusSYM, $2);
+			}
+		| numexp becminusSYM numexp
+		  {
+			  $$.exp1 = $1;
+				$$.exp2 = pars_exp_unary(minusSYM, $3);
+			}
 		;
 	
 optnumlvalue	:	numlvalue

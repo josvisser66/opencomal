@@ -14,6 +14,7 @@
 #include "pdcmisc.h"
 #include "pdcext.h"
 #include "pdcexec.h"
+#include "pdccmd.h"
 
 #include <signal.h>
 #include <string.h>
@@ -93,6 +94,8 @@ PRIVATE int my_getch()
 
 		if (c==ERR) {
 			if (escape) {
+        extern int rl_done;
+
 				rl_done=1;
 				return 10;
 			} else
@@ -510,7 +513,7 @@ PUBLIC void sys_chdir(char *dir)
 
 PUBLIC void sys_mkdir(char *dir)
 {
-	if (!mkdir(dir,0777)<0)
+	if (mkdir(dir,0777)<0)
 		run_error(DIR_ERR,strerror(errno));
 } 
 
@@ -600,4 +603,20 @@ PUBLIC int sys_sys_stat(struct exp_list *exproot)
 		run_error(SYS_ERR, "Unknown SYS statement command");
 
 	return rc;
+}
+
+PUBLIC void sys_opencomalrc()
+{
+  const char *homedir = getenv("HOME");
+
+  if (!homedir)
+    return;
+
+  char filename[PATH_MAX];
+
+  strcpy(filename, homedir);
+  strcat(filename, "/.opencomalrc");
+
+  if (access(filename, F_OK) == 0)
+    do_enter(filename);
 }

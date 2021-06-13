@@ -1013,14 +1013,16 @@ PRIVATE void do_substr(struct string *tresult, struct string **result,
 	long from, to;
 	char *err = NULL;
 
-	if (twoexp->exp1)
+	if (twoexp->exp1) {
 		from = calc_intexp(twoexp->exp1);
-	else
+		if (from < 0) from = tresult->len + from + 1;
+	} else
 		from = 1;
 
-	if (twoexp->exp2)
+	if (twoexp->exp2) {
 		to = calc_intexp(twoexp->exp2);
-	else
+		if (to < 0) to = tresult->len + to + 1;
+	} else
 		to = tresult->len;
 
 	if (from > to)

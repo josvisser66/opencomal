@@ -18,6 +18,7 @@
 #define HOST_OS_CODE	6 /* Change when adding another OS! */
 #define VERSION		"0.1"
 #define CLI		""	/* Command Line Interpreter */
+#define PATH_MAX 260
 
 #define UNIX
 #define MACOS

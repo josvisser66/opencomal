@@ -1,0 +1,16 @@
+       10 // Negative string indexing sample program
+       20 //
+       30 x$:="1234"
+       40 IF x$(:-1)<>"1234" THEN STOP
+       50 IF x$(:-2)<>"123" THEN STOP
+       60 IF x$(-1:)<>"4" THEN STOP
+       70 IF x$(3:-2)<>"3" THEN STOP
+       80 x$(-1:):="a"
+       90 IF x$<>"123a" THEN STOP
+      100 x$(-1:):="bcd"
+      110 IF x$<>"123b" THEN STOP
+      120 x$(-1:LEN(x$)+1):="xy"
+      130 IF x$<>"123xy" THEN STOP
+      140 x$(1:2):="ABC"
+      150 IF x$<>"AB3xy" THEN STOP
+      160 PRINT "All ok"

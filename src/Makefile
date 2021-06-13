@@ -25,16 +25,16 @@ OBJ2=pdcmain.o pdcmisc.o \
 	pdcid.o  pdcscan.o pdcenv.o pdcsym.o pdcexec.o pdcfree.o \
 	pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o pdcseg.o \
 	pdcval.o pdcrun.o pdcmod.o
-#OS=pdcmac.o 
-OS=pdclinux.o 
-OSLIB=-lncurses -lreadline
+OS=pdcmac.o 
+#OS=pdclinux.o 
+OSLIB=-lncurses -L/usr/local/Cellar/readline/8.1/lib -lreadline
 STATIC=
 #PROFILE=-pg
 PROFILE=
 
 #COPTS=-c -ggdb -pedantic -Wall -DOS_LINUX $(PROFILE)
-COPTS=-c -pedantic -Wall -DOS_LINUX $(PROFILE)
-#COPTS=-c -ggdb -DOS_MAC $(PROFILE)
+#COPTS=-c -pedantic -Wall -DOS_LINUX $(PROFILE)
+COPTS=-c -ggdb -DOS_MAC $(PROFILE) -I/usr/local/Cellar/readline/8.1/include
 CC=gcc
 LIBS=-lm $(OSLIB)
 

@@ -685,23 +685,26 @@ PRIVATE void do_num_array_assign(struct var_item *to, struct var_item *from)
 }
 
 
-PRIVATE void do_calc_fromto(struct two_exp *twoexp, long *from, long *to)
+PRIVATE void do_calc_fromto(struct string *str, struct two_exp *twoexp, long *from, long *to)
 {
 	char *err = NULL;
 
 	if (twoexp) {
-		if (twoexp->exp1)
+		if (twoexp->exp1) {
 			*from = calc_intexp(twoexp->exp1);
-		else
+			if (*from < 0) *from = str->len + *from + 1;
+    } else
 			*from = 1;
 
 		if (twoexp->exp2)
 			if (twoexp->exp2==twoexp->exp1)
 				*to=*from;
-			else
+			else {
 				*to = calc_intexp(twoexp->exp2);
+			  if (*to < 0) *to = str->len + *to + 1;
+		  }
 		else
-			*to = MAXINT;
+			*to = str->len;
 
 		if (*from > *to)
 			err = "Substring specifier incorrect (from>to)";
@@ -725,7 +728,7 @@ PRIVATE void do_str_assign(struct string **lval, struct two_exp *twoexp,
 	 * to be assigned to. from/to denote the parts of the string that
 	 * must be assigned.
 	 */
-	do_calc_fromto(twoexp, &from, &to);
+	do_calc_fromto(*lval, twoexp, &from, &to);
 
 	/*
 	 * Do we have a full string assignment?
