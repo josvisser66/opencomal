@@ -369,8 +369,11 @@ PUBLIC int ext_get(int stream, char *line, int maxlen, char *prompt)
 	line[0] = '\0';
 
 	if (sys_inpfile) {
-		if (fgets(line, maxlen, sys_inpfile))
+		if (fgets(line, maxlen, sys_inpfile)) {
+			long len = strlen(line);
+			if (line[len-1] == '\n') line[len-1] = 0;
 			return 1;
+		}
 
 		eof = feof(sys_inpfile);
 		fclose(sys_inpfile);
