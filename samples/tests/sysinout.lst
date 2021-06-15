@@ -1,0 +1,11 @@
+       10 // Test program for SYS sysin and SYS sysout.
+       20 SYS sysout, "aap"
+       30 PRINT 4
+       40 PRINT 5
+       50 SYS sysout, ""
+       60 SYS sysin, "aap"
+       70 INPUT a
+       80 INPUT b
+       90 c:=a+b
+      100 IF c<>9 THEN STOP
+      110 PRINT "All ok"
