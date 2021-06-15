@@ -37,7 +37,7 @@ int lines_printed;
 #define KEY_END 263
 
 /* Forward definition */
-void sys_put(int, char*, long);
+void do_put(int, char*, long);
 
 /* Stack of previous lines */
 #define STACKSIZE 256
@@ -148,7 +148,7 @@ printing routine. */
 	/* Display contents of directory to console. */
 	*(buf + l) = 0;
 	sys_setpaged(TRUE);
-	sys_put(MSG_PROGRAM, buf, -1L);
+	do_put(MSG_PROGRAM, buf, -1L);
 	sys_setpaged(FALSE);
 
 	/* Clean up. */
@@ -269,7 +269,7 @@ PRIVATE void clearline()
 	SetConsoleCursorPosition(cstdout, info.dwCursorPosition);
 }
 
-PUBLIC void sys_put(int stream, char* buf, long len)
+PRIVATE void do_put(int stream, char* buf, long len)
 {
 	if (len < 0) len = strlen(buf);
 
@@ -315,6 +315,11 @@ PUBLIC void sys_put(int stream, char* buf, long len)
 	}
 }
 
+PUBLIC void sys_put(int stream, char* buf, long len) {
+	ext_put(stream, buf, len);
+	do_put(stream, buf, len);
+}
+
 PUBLIC void sys_page(FILE* f)
 {
 	if (f)
@@ -334,7 +339,7 @@ PUBLIC void sys_cursor(FILE* f, long x, long y)
 PUBLIC void sys_nl(int stream)
 {
 	ext_nl();
-	sys_put(stream, "\n", 1L);
+	do_put(stream, "\n", 1L);
 }
 
 PUBLIC void sys_screen_readjust()
@@ -394,11 +399,11 @@ PUBLIC int sys_yn(int stream, char* s)
 	c = get_key();
 
 	if (c == 'y' || c == 'Y') {
-		sys_put(stream, "yes\n", 4L);
+		do_put(stream, "yes\n", 4L);
 		return 1;
 	}
 
-	sys_put(stream, "no\n", 3L);
+	do_put(stream, "no\n", 3L);
 	return 0;
 }
 
@@ -448,7 +453,7 @@ PRIVATE int do_get(int stream, char* line, int maxlen, char* prompt, int
 	while (work) {
 		char buf[1024];
 		sprintf(buf, "%d) %s\n", i, work->line);
-		sys_put(stream, buf, -1);
+		do_put(stream, buf, -1);
 		i++;
 		work = work->next;
 	}
@@ -456,9 +461,9 @@ PRIVATE int do_get(int stream, char* line, int maxlen, char* prompt, int
 
 	push_line();
 	getscreensize(&w, &d);
-	sys_put(stream, prompt, strlen(prompt));
+	do_put(stream, prompt, strlen(prompt));
 	getxy(&x, &y);
-	sys_put(stream, line, len);
+	do_put(stream, line, len);
 
 	int curlen = len;
 	int oldlen;
@@ -484,7 +489,7 @@ PRIVATE int do_get(int stream, char* line, int maxlen, char* prompt, int
 
 		case 13:
 			/* CR */
-			sys_put(stream, "\n", 1);
+			do_put(stream, "\n", 1);
 
 			/* Do not save empty line in the stack. */
 			if (curlen > 0 && (!sp->line || strcmp(line, sp->line) != 0)) {
@@ -520,8 +525,8 @@ PRIVATE int do_get(int stream, char* line, int maxlen, char* prompt, int
 			idx--;
 			pos--;
 			gotoxy(x, y);
-			sys_put(stream, line, curlen);
-			sys_put(stream, " ", 1L);
+			do_put(stream, line, curlen);
+			do_put(stream, " ", 1L);
 			gotoxy((x + idx) % w, y + (idx / w));
 			changes_made = 1;
 			continue;
@@ -545,7 +550,7 @@ PRIVATE int do_get(int stream, char* line, int maxlen, char* prompt, int
 			}
 			idx--;
 			pos--;
-			sys_put(stream, "\b", 1L);
+			do_put(stream, "\b", 1L);
 			break;
 
 		case KEY_RIGHT:
@@ -555,7 +560,7 @@ PRIVATE int do_get(int stream, char* line, int maxlen, char* prompt, int
 			}
 			idx++;
 			pos++;
-			sys_put(stream, pos - 1, 1L);
+			do_put(stream, pos - 1, 1L);
 			break;
 
 		case KEY_INSERT:
@@ -581,8 +586,8 @@ PRIVATE int do_get(int stream, char* line, int maxlen, char* prompt, int
 			changes_made = 0;
 			pos = line + idx;
 			gotoxy(x, y);
-			sys_put(stream, line, curlen);
-			for (i = curlen; i < oldlen; i++) sys_put(stream, " ", 1);
+			do_put(stream, line, curlen);
+			for (i = curlen; i < oldlen; i++) do_put(stream, " ", 1);
 			gotoxy((x + idx) % w, y + (idx / w));
 			break;
 
@@ -606,8 +611,8 @@ PRIVATE int do_get(int stream, char* line, int maxlen, char* prompt, int
 			idx = curlen;
 			pos = line + idx;
 			gotoxy(x, y);
-			sys_put(stream, line, curlen);
-			for (i = curlen; i < oldlen; i++) sys_put(stream, " ", 1);
+			do_put(stream, line, curlen);
+			for (i = curlen; i < oldlen; i++) do_put(stream, " ", 1);
 			gotoxy((x + idx) % w, y + (idx / w));
 			break;
 
@@ -620,7 +625,7 @@ PRIVATE int do_get(int stream, char* line, int maxlen, char* prompt, int
 			changes_made = 1;
 
 			if (!insert_mode) {
-				sys_put(stream, &c, 1);
+				do_put(stream, &c, 1);
 				*pos = c;
 				pos++;
 				idx++;
@@ -638,7 +643,7 @@ PRIVATE int do_get(int stream, char* line, int maxlen, char* prompt, int
 				else {
 					memcpy(pos + 1, pos, curlen - idx + 1);
 					*pos = c;
-					sys_put(stream, pos, curlen - idx + 1);
+					do_put(stream, pos, curlen - idx + 1);
 					pos++;
 					idx++;
 					curlen++;

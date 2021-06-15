@@ -414,6 +414,7 @@ PUBLIC void exec_call(struct expression *exp, int calltype, void **result,
 
 			run_error(UNFUNC_ERR, "Unknown identifier %s",
 			  	exp->e.expid.id->id_name);
+			/* NOTREACHED */
 		}
 
 		/*
@@ -2179,8 +2180,8 @@ PUBLIC int exec_line(struct comal_line *line)
 
 		if (unlink(result->s) == -1)
 			run_error(DEL_ERR,
-				  "DELete of %s failed (Read Only?)",
-				  result->s);
+				  "DELete of %s failed: %s",
+				  result->s, strerror(errno));
 
 		mem_free(result);
 		break;

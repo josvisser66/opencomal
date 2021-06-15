@@ -6,6 +6,8 @@
        60 SYS sysin, "aap"
        70 INPUT a
        80 INPUT b
-       90 c:=a+b
-      100 IF c<>9 THEN STOP
-      110 PRINT "All ok"
+       90 SYS sysin, ""
+      100 c:=a+b
+      110 IF c<>9 THEN STOP
+      120 DELETE "aap"
+      130 PRINT "All ok"
