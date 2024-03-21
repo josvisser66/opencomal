@@ -5,3 +5,5 @@ bin/opencomalrun
 *.EXE
 *.o
 *.obj
+*.d
+.idea

@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2002 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -826,7 +826,7 @@ PRIVATE struct two_exp *expand_alloc_twoexp() {
 PRIVATE struct expression *expand_exp()
 {
 	char c = expand_getc();
-	struct expression *exp;
+	struct expression *exp = NULL;
 	enum optype o;
 
 	if (c == SQ_EMPTYEXP) {

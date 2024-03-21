@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2002 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -14,7 +14,7 @@ extern long my_strlen(char HUGE_POINTER *s);
 extern char *my_strdup(int pool, char *s);
 extern char *my_strcpy(char HUGE_POINTER *to, char HUGE_POINTER *from);
 extern int str_cmp(struct string *s1, struct string *s2);
-extern struct string *str_make(int pool, char *s);
+extern struct string *str_make(int pool, char *s, int free);
 extern struct string *str_make2(int pool, long len);
 extern struct string *str_make3(int pool, long len);
 extern struct string *str_cat(struct string *s1, struct string *s2);

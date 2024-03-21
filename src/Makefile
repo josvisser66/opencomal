@@ -2,7 +2,7 @@
 # OpenComal -- a free Comal implementation
 #
 # This file is part of the OpenComal package.
-# (c) Copyright 1992-2002 Jos Visser <josv@osp.nl>
+# (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
 #
 # The OpenComal package is covered by the GNU General Public
 # License. See doc/LICENSE for more information.
@@ -15,30 +15,41 @@ SOURCES=lex.yy.c pdccloop.c pdccmd.c pdcenv.c pdcexec.c pdcexp.c pdcext.c \
 	pdccexp.c
 
 TARG1=../bin/opencomal
+TARG1D=../bin/opencomal_defsys
 OBJ1=pdcpars.tab.o lex.yy.o pdcmain.o pdcmisc.o pdccmd.o  pdclexs.o  \
 	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
 	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
 	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdccomp.o pdccexp.o
 
 TARG2=../bin/opencomalrun
+TARG2D=../bin/opencomalrun_defsys
 OBJ2=pdcmain.o pdcmisc.o \
 	pdcid.o  pdcscan.o pdcenv.o pdcsym.o pdcexec.o pdcfree.o \
 	pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o pdcseg.o \
 	pdcval.o pdcrun.o pdcmod.o
-OS=pdcmac.o 
-#OS=pdclinux.o 
-OSLIB=-lncurses -L/usr/local/Cellar/readline/8.1/lib -lreadline
+
+DSYS=pdcdsys.o pdcposix.o
+
+# Choose OS below
+
+# MacOS
+OS=pdcmac.o pdcposix.o
+COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg
+OSLIB=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline
+
+# Linux
+#OS=pdclinux.o
+#COPTS=-c -ggdb -pedantic -Wall -DOS_LINUX $(PROFILE)
+#COPTS=-c -pedantic -Wall -DOS_LINUX $(PROFILE)
+
 STATIC=
 #PROFILE=-pg
 PROFILE=
 
-#COPTS=-c -ggdb -pedantic -Wall -DOS_LINUX $(PROFILE)
-#COPTS=-c -pedantic -Wall -DOS_LINUX $(PROFILE)
-COPTS=-c -ggdb -DOS_MAC $(PROFILE) -I/usr/local/Cellar/readline/8.1/include
+# C compiler
 CC=gcc
 LIBS=-lm $(OSLIB)
-
-LDOPTS=$(STATIC) $(LIBS) 
+LDOPTS=$(STATIC) $(LIBS)
 
 %.o: %.c
 		$(CC) $(COPTS) -o $@ $*.c
@@ -48,7 +59,7 @@ LDOPTS=$(STATIC) $(LIBS)
 			| sed 's/\($*\)\.o[ :]*/\1.o $@ : /g' > $@; \
 			[ -s $@ ] || rm -f $@
 
-all:		buildinfo $(TARG1) $(TARG2)
+all:		buildinfo $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
 
 .depend:	
 		makedepend -f .depend *.c *.y *.l
@@ -56,8 +67,15 @@ all:		buildinfo $(TARG1) $(TARG2)
 $(TARG1):	 $(OBJ1) $(OS)
 		$(CC) $(PROFILE) -o $(TARG1) $(OBJ1) $(OS) $(LDOPTS)
 
+$(TARG1D):	 $(OBJ1) $(DSYS)
+		$(CC) $(PROFILE) -o $(TARG1D) $(OBJ1) $(DSYS) $(LDOPTS)
+
+
 $(TARG2):	 $(OBJ2) $(OS)
 		$(CC) $(PROFILE) -o $(TARG2) $(OBJ2) $(OS) $(LDOPTS)
+
+$(TARG2D):	 $(OBJ2) $(DSYS)
+		$(CC) $(PROFILE) -o $(TARG2D) $(OBJ2) $(DSYS) $(LDOPTS)
 
 buildinfo:		
 		../tools/bumpbuild BUILD
@@ -75,7 +93,7 @@ almostclean:
 		-rm pdcpars.c pdclex.c pdcpars.h
 		
 clean:		almostclean
-		-rm $(TARG1) $(TARG2)
+		-rm $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
 		-rm ../bin/*.exe ../bin/*.EXE
 
 .c.o:

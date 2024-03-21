@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2002 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -80,7 +80,7 @@ PUBLIC int str_cmp(struct string *s1, struct string *s2)
 }
 
 
-PUBLIC struct string *str_make(int pool, char *s)
+PUBLIC struct string *str_make(int pool, char *s, int free)
 {
 	long l = my_strlen(s);
 	struct string *work = STR_ALLOC(pool, l);
@@ -88,20 +88,19 @@ PUBLIC struct string *str_make(int pool, char *s)
 	work->len = l;
 	my_strcpy(work->s, s);
 
+    if (free) sys_free(s);
+
 	return work;
 }
 
 PUBLIC struct string *str_make2(int pool, long len)
 {
 	struct string *work = STR_ALLOC(pool, len);
-	char HUGE_POINTER *s;
+	char *s;
 
 	work->len = len;
 	
-	for (s=work->s; len; --len) {
-		*s=' ';
-		s++;
-	}
+	for (s=work->s; len; --len, s++) *s=' ';
 
 	return work;
 }
