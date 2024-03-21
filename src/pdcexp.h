@@ -11,8 +11,11 @@
 /* OpenComal expression evaluation header file */
 
 extern void *exp_lval(struct expression *exp, enum VAL_TYPE *type,
-		      struct var_item **var, long *strlen);
+                      struct var_item **var, long *strlen);
+
 extern void calc_exp(struct expression *exp, void **result,
-		     enum VAL_TYPE *type);
+                     enum VAL_TYPE *type);
+
 extern long calc_intexp(struct expression *exp);
+
 extern int calc_logexp(struct expression *exp);

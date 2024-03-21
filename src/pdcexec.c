@@ -236,9 +236,9 @@ PRIVATE void parm_array_val(struct sym_env *env, struct id_rec *id,
                             struct expression *exp) {
     struct arr_dim *arrdim;
     char HUGE_POINTER
-    *lval;
+            *lval;
     char HUGE_POINTER
-    *lval2;
+            *lval2;
     enum VAL_TYPE type;
     long strl;
     long nr;
@@ -615,33 +615,31 @@ PRIVATE void exec_dim(struct comal_line *line) {
 
 PRIVATE void do_int_assign(long HUGE_POINTER
 
-*to,
-long from,
-long nr
-)
-{
-while (nr>0) {
-*
-to = from;
-to++;
-nr--;
-}
+                           *to,
+                           long from,
+                           long nr
+) {
+    while (nr > 0) {
+        *
+                to = from;
+        to++;
+        nr--;
+    }
 }
 
 
 PRIVATE void do_float_assign(double HUGE_POINTER
 
-*to,
-double from,
-long nr
-)
-{
-while (nr>0) {
-*
-to = from;
-to++;
-nr--;
-}
+                             *to,
+                             double from,
+                             long nr
+) {
+    while (nr > 0) {
+        *
+                to = from;
+        to++;
+        nr--;
+    }
 }
 
 PRIVATE void do_num_assign(void *lval, enum VAL_TYPE ltype,
@@ -651,12 +649,14 @@ PRIVATE void do_num_assign(void *lval, enum VAL_TYPE ltype,
     if (ltype == V_ARRAY) {
         if (lvar->type == V_INT)
             do_int_assign((
-        long HUGE_POINTER
-        *)lval, (rtype == V_INT) ? *(long *) rval : d2int(*(double *) rval, 0), lvar->array->nritems);
+                                  long HUGE_POINTER
+                                  *) lval, (rtype == V_INT) ? *(long *) rval : d2int(*(double *) rval, 0),
+                          lvar->array->nritems);
         else
-        do_float_assign((
-        double HUGE_POINTER
-        *)lval, (rtype == V_FLOAT) ? *(double *) rval : (double) *(long *) rval, lvar->array->nritems);
+            do_float_assign((
+                                    double HUGE_POINTER
+                                    *) lval, (rtype == V_FLOAT) ? *(double *) rval : (double) *(long *) rval,
+                            lvar->array->nritems);
     } else
         val_copy(lval, rval, ltype, rtype);
 
@@ -1458,7 +1458,7 @@ PUBLIC void do_readfile(struct two_exp *twoexp, struct exp_list *lvalroot) {
     enum VAL_TYPE rtype;
     long totsize = 0;
     char HUGE_POINTER
-    *lval;
+            *lval;
     struct var_item *var;
     long strl;
     long nr;
@@ -1596,7 +1596,7 @@ PUBLIC void exec_write(struct comal_line *line) {
     enum VAL_TYPE type;
     long totsize = 0;
     char HUGE_POINTER
-    *result;
+            *result;
     long nr;
     struct var_item *var;
     int size;

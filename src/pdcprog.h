@@ -11,11 +11,18 @@
 /* OpenComal program control header file */
 
 extern void prog_addline(struct comal_line *line);
+
 extern int prog_del(struct comal_line **root, long from, long to,
-		    int mainprog);
+                    int mainprog);
+
 extern long prog_highest_line(void);
+
 extern void prog_total_scan(void);
+
 extern void prog_new(void);
+
 extern void prog_load(char *fn);
+
 extern void prog_run(void);
+
 extern void prog_obfuscate(void);

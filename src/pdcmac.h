@@ -11,13 +11,13 @@
 
 /* OpenComal header file for Linux */
 
-#define HUGE_POINTER		/* no need for this in real OS's */
-#define O_BINARY 	0
+#define HUGE_POINTER        /* no need for this in real OS's */
+#define O_BINARY    0
 
-#define HOST_OS		"MacOS"
-#define HOST_OS_CODE	6 /* Change when adding another OS! */
-#define VERSION		"0.1"
-#define CLI		""	/* Command Line Interpreter */
+#define HOST_OS        "MacOS"
+#define HOST_OS_CODE    6 /* Change when adding another OS! */
+#define VERSION        "0.1"
+#define CLI        ""    /* Command Line Interpreter */
 #define PATH_MAX 260
 
 #define UNIX
@@ -26,8 +26,8 @@
 
 #define HAS_ROUND
 
-#define MAXINT		(~(1L<<(8*sizeof(long)-1)))
-#define MININT		(-MAXINT-1)
+#define MAXINT        (~(1L<<(8*sizeof(long)-1)))
+#define MININT        (-MAXINT-1)
 
 /*#include <values.h>*/
 #include <unistd.h>

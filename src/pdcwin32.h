@@ -8,14 +8,15 @@
  * License. See doc/LICENSE for more information.
  */
 
-#define HOST_OS		"Win32"
-#define HOST_OS_CODE	3	/* Change when adding another OS! */
-#define VERSION		"0.1"
-#define CLI		""	/* Command Line Interpreter */
+#define HOST_OS        "Win32"
+#define HOST_OS_CODE    3    /* Change when adding another OS! */
+#define VERSION        "0.1"
+#define CLI        ""    /* Command Line Interpreter */
 
 #include <climits>
+
 #define MAXINT INT_MAX
-#define MININT	(-MAXINT-1)
+#define MININT    (-MAXINT-1)
 #define PATH_MAX (260)
 
 #define HUGE_POINTER
@@ -26,5 +27,5 @@
 #define YY_NO_UNISTD_H
 
 #ifdef FLEX
-#define bcopy(x,y,z) memcpy((x),(y),(z))
-#endif				/*  */
+#define bcopy(x, y, z) memcpy((x),(y),(z))
+#endif                /*  */

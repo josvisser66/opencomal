@@ -9,7 +9,9 @@
  */
 
 extern void compile_exp(struct expression *exp, long *regis, enum VAL_TYPE *type);
+
 extern void compile_exp_lval(struct expression *exp, long *regis, enum VAL_TYPE *type, int autodef);
+
 extern void compile_logexp(struct expression *exp, long *regis);
 
 /*
