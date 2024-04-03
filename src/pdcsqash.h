@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -10,7 +10,7 @@
 
 /* OpenComal line squashing functions for save/load purposes header file */
 
-#define SQ_COPYRIGHT_MSG    "OpenComal/Sqash (c) 1992-2006 Muppet Lab"
+#define SQ_COPYRIGHT_MSG    "OpenComal/Sqash (c) 1992-2024 Muppet Lab"
 #define SQ_VERSION        0x1255
 #define SQ_MARKER        "SqAsH"
 

@@ -2,7 +2,7 @@
  * This list implementation has been borrowed from the Linux
  * kernel. It's not very C++-like, but it's FAST!
  *
- * Jos Visser <josv@osp.nl>
+ * Jos Visser <josvisser66@gmail.com>
  * Sun Oct  2 10:10:58 CEST 2005
  */
 

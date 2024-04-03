@@ -9,12 +9,15 @@ platforms:
   - opencomal.exe
   - opencomalrun.exe
 
-- Linux
+- Linux, MacOS
   - opencomal
   - opencomalrun
 
+- WebAsm
+  
+
 Share and enjoy!
 
-Wed Sep 18 17:34:30 CEST 2002
-<josv@osp.nl>
+Tue Apr  2 17:30:25 MST 2024
+<josvisser66@gmail.com>
 

@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -48,7 +48,7 @@
 #define _KEY            4033
 #define _INKEY            4034
 
-#define _UPPER            4035
-#define _LOWER            4036
+#define _COMAL_UPPER            4035
+#define _COMAL_LOWER            4036
 #define _FRAC            4037
 #define _ROUND            4038

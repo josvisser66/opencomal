@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -11,7 +11,8 @@
 /* PDCOMAL SYS routines for MSDOS, Turbo C */
 
 #include "pdcglob.h"
-#include "pdcmisc.h"
+#include "pdcmisc.h"   
+#include "pdcext.h"
 
 #include <alloc.h>
 #include <dos.h>
@@ -20,6 +21,7 @@
 #include <ctype.h>
 #include <time.h>        /* For randomize() */
 #include <math.h>        /* For matherr() */
+#include <io.h>
 
 
 #define NCOLS            80
@@ -59,9 +61,7 @@ typedef CELL SCREEN[NROWS][NCOLS];
 
 PRIVATE SCREEN *video;
 
-PRIVATE void interrupt(
-
-*old_cbreak_handler) ();
+PRIVATE void interrupt(  *old_cbreak_handler) ();
 PRIVATE int monitor;
 PRIVATE int escape = 0;
 PRIVATE int curx, cury;
@@ -666,7 +666,7 @@ PUBLIC int sys_call_scan(struct id_rec *id, struct exp_list *exproot,
     int rc = ext_call_scan(id, exproot, errtext);
 
     if (rc == -1) {
-        sprintf(errtext, "PROCedure %s not found", id->name);
+        sprintf(errtext, "PROCedure %s not found", id->id_name);
         return 0;
     }
 
@@ -734,4 +734,9 @@ PUBLIC int matherr(struct exception *e) {
               e->name);
 
     return 0;
+}
+
+PUBLIC void sys_opencomalrc() {
+    if (access("c:\\OCOMALRC", 0) == 0)
+        do_enter("C:\\OCOMALRC");
 }

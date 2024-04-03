@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -78,14 +78,13 @@ extern void trace_trace(void);
 
 extern void trace_reset(void);
 
+#ifndef MSDOS
 extern char *ltoa(long num, char *buf, int len);
+#endif
 
 #ifndef HAS_STRLWR
-
 extern void strupr(char *s);
-
 extern void strlwr(char *s);
-
 #endif
 
 extern void remove_trailing(char *s, char *trailing, char *subst);

@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -11,7 +11,6 @@
 /* Routines to compile expressions OpenComal expressions */
 
 #include "pdcglob.h"
-#include "pdcerr.h"
 #include "pdcmisc.h"
 #include "pdccomp.h"
 #include "pdccexp.h"
@@ -468,11 +467,11 @@ PRIVATE void compile_exp_unary(struct expression *expr, long *regis,
                 type);
         break;
 
-    case _LOWER:
+    case _COMAL_LOWER:
         strlwr((*(struct string **)result)->s);
         break;
 
-    case _UPPER:
+    case _COMAL_UPPER:
         strupr((*(struct string **)result)->s);
         break;
 

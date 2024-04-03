@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -17,8 +17,14 @@
 #include "pdcexec.h"
 
 #include <fcntl.h>
-#include <string.h>
 #include <sys/stat.h>
+#include <errno.h>
+
+#ifndef OS_MSDOS
+#include <unistd.h> 
+#else
+#include <io.h>
+#endif
 
 PRIVATE void sqash_exp(struct expression *exp);
 
@@ -30,8 +36,8 @@ PRIVATE struct comal_line *expand_horse();
 
 
 PRIVATE char *sqash_buf;
-PRIVATE int sqash_hwm;
-PRIVATE unsigned sqash_i;
+PRIVATE size_t sqash_hwm;
+PRIVATE size_t sqash_i;
 PRIVATE int sqash_file;
 
 
@@ -41,7 +47,7 @@ PRIVATE void sqash_flush() {
             close(sqash_file);
             run_error(SQASH_ERR,
                       "Error when writing to file: %s",
-                      sys_errlist[errno]);
+                      strerror(errno));
         }
 
         sqash_i = 0;
@@ -49,7 +55,7 @@ PRIVATE void sqash_flush() {
 }
 
 
-PRIVATE void sqash_put(void *data, unsigned size) {
+PRIVATE void sqash_put(void *data, size_t size) {
     if (size > SQASH_BUFSIZE)
         fatal("Sqash_put() size overflow");
 
@@ -86,16 +92,17 @@ PRIVATE void sqash_putint(char code, int i) {
 }
 
 
-PRIVATE void sqash_putstr(int code, struct string *s) {
+PRIVATE void sqash_putstr(char code, struct string *s) {
     if (s) {
-        sqash_putlong(code, s->len);
-        sqash_put(s->s, s->len);
+        sqash_putlong(code, s->len);    
+        /* TODO: Check if string is larger than size_t can handle */
+        sqash_put(s->s, (size_t)s->len);
     } else
         sqash_putc(SQ_EMPTYSTRING);
 }
 
 
-PRIVATE void sqash_putstr2(int code, char *s) {
+PRIVATE void sqash_putstr2(char code, char *s) {
     int i;
 
     if (s) {
@@ -551,7 +558,7 @@ PUBLIC void sqash_2file(char *fname) {
 
     if (sqash_file < 0)
         run_error(OPEN_ERR, "File open error: %s",
-                  sys_errlist[errno]);
+                  strerror(errno));
 
     if (curenv->save_obfus)
         my_printf(MSG_DIALOG, 1, "Saving with obfuscation");
@@ -579,7 +586,7 @@ PUBLIC void sqash_2file(char *fname) {
 
     if (close(sqash_file) < 0)
         run_error(CLOSE_ERR, "Error closing file: %s",
-                  sys_errlist[errno]);
+                  strerror(errno));
 }
 
 
@@ -593,7 +600,7 @@ PRIVATE void expand_read() {
     if (sqash_hwm < 0) {
         close(sqash_file);
         run_error(SQASH_ERR, "Error when reading from file: %s",
-                  sys_errlist[errno]);
+                  strerror(errno));
     }
 
     sqash_i = 0;
@@ -613,8 +620,8 @@ PRIVATE char expand_getc() {
 }
 
 
-PRIVATE void expand_get(void *data, unsigned size) {
-    int i;
+PRIVATE void expand_get(void *data, size_t size) {
+    size_t i;
 
     for (i = 0; i < size; i++)
         *((char *) data + i) = expand_getc();
@@ -664,8 +671,9 @@ PRIVATE struct string *expand_getstr(int code) {
 
     if (c == code) {
         l = expand_getlong();
-        s = STR_ALLOC_PRIVATE(curenv->program_pool, l);
-        expand_get(s->s, l);
+        s = STR_ALLOC_PRIVATE(curenv->program_pool, l); 
+        /* TODO: Check if l is larger than a size_t */
+        expand_get(s->s, (size_t)l);
         s->len = l;
     } else if (c != SQ_EMPTYSTRING)
         fatal("Internal sqash/expand error #1b");
@@ -1286,7 +1294,7 @@ PUBLIC struct comal_line *expand_fromfile(char *fname) {
 
     if (sqash_file < 0)
         run_error(OPEN_ERR, "File open error: %s",
-                  sys_errlist[errno]);
+                  strerror(errno));
 
     sqash_buf = (char *) mem_alloc(MISC_POOL, SQASH_BUFSIZE);
     sqash_i = MAXUNSIGNED;
@@ -1342,7 +1350,7 @@ PUBLIC struct comal_line *expand_fromfile(char *fname) {
 
     if (close(sqash_file) < 0)
         run_error(CLOSE_ERR, "Error closing file: %s",
-                  sys_errlist[errno]);
+                  strerror(errno));
 
     return root;
 }

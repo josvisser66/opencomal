@@ -23,6 +23,8 @@ pdcstr.obj +
 pdcexp.obj +
 pdcext.obj +
 pdcmod.obj +
+pdccomp.obj +
+pdccexp.obj +
 pdcmsdos.obj
 ..\bin\ocomal.exe
 

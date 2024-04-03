@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -14,15 +14,19 @@
 #include "pdcid.h"
 #include "pdcstr.h"
 #include "pdcsym.h"
-#include "pdcsys.h"
 #include "pdcexec.h"
 #include "pdclist.h"
 
 #include <math.h>
 #include <stdarg.h>
-#include <stdio.h>
 #include <fcntl.h>
-#include <string.h>
+#include <errno.h>
+
+#ifndef OS_MSDOS
+#include <unistd.h>
+#else
+#include <io.h>
+#endif
 
 
 struct int_trace {
@@ -39,7 +43,7 @@ PUBLIC void my_nl(int stream) {
         if (fputc('\n', sel_outfile) == EOF)
             run_error(SELECT_ERR,
                       "Error when writing to SELECT OUTPUT file %s",
-                      sys_errlist[errno]);
+                      strerror(errno));
     } else
         sys_nl(stream);
 }
@@ -50,7 +54,7 @@ PUBLIC void my_put(int stream, char *buf, long len) {
         if (fputs(buf, sel_outfile) == EOF)
             run_error(SELECT_ERR,
                       "Error when writing to SELECT OUTPUT file %s",
-                      sys_errlist[errno]);
+                      strerror(errno));
     } else
         sys_put(stream, buf, len);
 }
@@ -61,7 +65,7 @@ PUBLIC void my_printf(int stream, int newline, char *s, ...) {
     va_list ap;
 
     va_start(ap, s);
-    vsnprintf(buf, MAX_LINELEN, s, ap);
+    vsprintf(buf, s, ap);
     va_end(ap);
     my_put(stream, buf, -1L);
 
@@ -71,11 +75,11 @@ PUBLIC void my_printf(int stream, int newline, char *s, ...) {
 
 
 PUBLIC void fatal(char *s, ...) {
-    char buf[512];
+    char buf[MAX_LINELEN];
     va_list ap;
 
     va_start(ap, s);
-    vsnprintf(buf, MAX_LINELEN, s, ap);
+    vsprintf(buf, s, ap);
     va_end(ap);
     my_printf(MSG_ERROR, 1, "FATAL error: %s", buf);
 
@@ -176,12 +180,8 @@ PUBLIC int nr_items(struct my_list *list) {
 
 
 PUBLIC long d2int(double x, int whole) {
-    double max = MAXINT;
-#ifdef __bsdi__
-    double min = INT_MIN;
-#else
-    double min = MININT;
-#endif
+    double max = LONG_MAX;
+    double min = LONG_MIN;
 
     if (x > max || x < min)
         run_error(F2INT1_ERR,
@@ -265,8 +265,9 @@ PUBLIC long my_write(int h, char *data, long size) {
         data += MAXUNSIGNED;
         worksize -= MAXUNSIGNED;
     }
-
-    if (write(h, data, worksize) < 0)
+                               
+  	/* TODO: Figure out how MAXUNSIGNED relates to max size_t */
+    if (write(h, data, (size_t)worksize) < 0)
         return -1;
 
     return size;
@@ -283,8 +284,9 @@ PUBLIC long my_read(int h, char *data, long size) {
         data += MAXUNSIGNED;
         worksize -= MAXUNSIGNED;
     }
-
-    if (read(h, data, worksize) < 0)
+    
+    /* TODO: Figure out how MAXUNSIGNED relates to max size_t */
+    if (read(h, data, (size_t)worksize) < 0)
         return -1;
 
     return size;
@@ -683,6 +685,8 @@ PUBLIC void trace_reset() {
 
 #ifndef EVIL32
 
+#ifndef HAS_STRUPR
+
 PUBLIC void strupr(char *s) {
     while (*s) {
         if (*s >= 'a' && *s <= 'z')
@@ -691,6 +695,10 @@ PUBLIC void strupr(char *s) {
         s++;
     }
 }
+
+#endif
+
+#ifndef HAS_STRLWR
 
 PUBLIC void strlwr(char *s) {
     while (*s) {
@@ -703,7 +711,9 @@ PUBLIC void strlwr(char *s) {
 
 #endif
 
-#ifdef UNIX
+#endif
+
+#ifndef MSDOS
 
 PUBLIC char *ltoa(long num, char *buf, int len)
 {
@@ -723,6 +733,7 @@ PUBLIC int eof(int f)
 
     return 0;
 }
+
 #endif
 
 PUBLIC void remove_trailing(char *s, char *trailer, char *subst) {

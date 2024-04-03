@@ -334,4 +334,4 @@ a COMAL 'Out of Memory' error because the interpreter which uses
 recursion as much as SLPL fills available stack memory rather quickly.
 
 SLPL/SCOR was conceived of, designed and implemented by Jos Visser
-<josv@osp.nl>
+<josvisser66@gmail.com>

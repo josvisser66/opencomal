@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -116,7 +116,7 @@ PUBLIC struct seg_des *seg_dynamic_load(struct comal_line *line) {
 }
 
 PUBLIC struct seg_des *seg_static_free(struct seg_des *seg) {
-    prog_del(&seg->lineroot, 0, MAXINT, 0);
+    prog_del(&seg->lineroot, 0, LONG_MAX, 0);
     seg->extdef->lc.pfrec.localproc = seg->save_localproc;
 
     return (struct seg_des *) mem_free(seg);

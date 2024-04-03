@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -19,7 +19,6 @@
 #include "pdcexec.h"
 #include "pdclexs.h"
 #include "pdcenv.h"
-#include "pdcsys.h"
 
 /* Should the program be listed before showing the command line
  * prompt? 
@@ -98,7 +97,7 @@ PRIVATE void autolist() {
         return;
 
     sprintf(filename, autolist_file, curenv->envname);
-    do_list(filename, 0, MAXINT);
+    do_list(filename, 0, LONG_MAX);
 }
 
 PUBLIC void comal_loop(int newstate) {

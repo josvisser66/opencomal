@@ -7,19 +7,20 @@ OBJ=	pdcpars.obj	pdcmain.obj	pdcmisc.obj	pdccmd.obj 	\
 	pdcfree.obj	pdccloop.obj	pdcexp.obj	pdcmem.obj	\
 	pdcsqash.obj	pdcstr.obj	pdcprog.obj	pdcext.obj	\
 	pdcseg.obj	pdclex.obj	pdcval.obj	pdcmsdos.obj	\
-	pdcrun.obj	pdcmod.obj
+	pdcrun.obj	pdcmod.obj	pdccomp.obj	pdccexp.obj
 
-COPTS=-c -DOS_MSDOS -ml -w-pro
+COPTS=-c -DOS_MSDOS -ml -w-pro -DYY_NO_UNISTD_H
 CC=bcc
 
 .c.obj:
 	$(CC) $(COPTS) $*.c
-	
 
 target:		$(INTERPRETER) $(RUNTIME)
-		rm ../bin/*.map ../bin/*.MAP
-		@echo $(INTERPRETER) and $(RUNTIME) have been built
-		@ls -l $(INTERPRETER) $(RUNTIME)
+		del ..\\bin\\*.map
+
+clean:
+		del *.obj
+		del ..\\bin\\*.exe
 
 pdcpars.c:	pdcpars.y
 		bison -vd pdcpars.y

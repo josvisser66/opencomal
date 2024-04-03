@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -17,7 +17,6 @@
 #include "pdcparss.h"
 
 #include <stdarg.h>
-#include <stdio.h>
 
 PRIVATE int pars_error_happened = 0;
 PRIVATE char pars_errtxt[MAX_LINELEN];
@@ -282,7 +281,7 @@ PUBLIC void pars_error(char *s, ...) {
 
     pars_error_happened = lex_pos();
     va_start(ap, s);
-    vsnprintf(pars_errtxt, MAX_LINELEN, s, ap);
+    vsprintf(pars_errtxt, s, ap);
     va_end(ap);
 }
 

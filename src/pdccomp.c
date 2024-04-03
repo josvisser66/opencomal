@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2003 Jos Visser <joelle@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <joelle@osp.nl>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -18,6 +18,8 @@
 #include "pdcexec.h"
 #include "pdccomp.h"
 
+#include <string.h>
+#include <errno.h>
 #include <stdarg.h>
 
 PRIVATE FILE *parrot_out;
@@ -64,7 +66,7 @@ PUBLIC void compiler_error(struct comal_line *line, char *s, ...) {
     }
 
     va_start(ap, s);
-    vsnprintf(buf2, MAX_LINELEN, s, ap);
+    vsprintf(buf2, s, ap);
     va_end(ap);
     my_printf(MSG_ERROR, 1, buf2);
     longjmp(exit_compiler, 666);
@@ -133,7 +135,7 @@ PUBLIC void emit2(char *s, ...) {
     va_list ap;
 
     va_start(ap, s);
-    vsnprintf(buf, MAX_LINELEN, s, ap);
+    vsprintf(buf, s, ap);
     va_end(ap);
     emit(0, buf, 0);
 }
@@ -594,7 +596,7 @@ PUBLIC void compiler(char *filename) {
     parrot_out = fopen(filename, "wt");
 
     if (parrot_out == 0)
-        run_error(COMPILE_ERR, "Output file open error %s", sys_errlist[errno]);
+        run_error(COMPILE_ERR, "Output file open error %s", strerror(errno));
 
     reg_count = 100;
     label_count = 100;

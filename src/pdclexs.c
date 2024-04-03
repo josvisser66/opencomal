@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -230,7 +230,7 @@ PRIVATE struct {
         {
                 localSYM,         0, "LOCAL"},
         {
-                tsrsSYM,  _LOWER,    "LOWER$"},
+                tsrsSYM,  _COMAL_LOWER,    "LOWER$"},
         {
                 loadSYM,          0, "LOAD"},
         {
@@ -356,7 +356,7 @@ PRIVATE struct {
         {
                 untilSYM,         0, "UNTIL"},
         {
-                tsrsSYM,  _UPPER,    "UPPER$"},
+                tsrsSYM,  _COMAL_UPPER,    "UPPER$"},
         {
                 useSYM,           0, "USE"},
         {
@@ -441,6 +441,7 @@ PUBLIC int lex_floatnum() {
 
     yylval.dubbel.val = strtod(yytext, &endptr);
     yylval.dubbel.text = yytext;
+    my_printf(MSG_DEBUG, 1, "lex_floatnum %s %f", yytext, yylval.dubbel.val);
 
     if (*endptr)
         pars_error("Error converting numeric value %s", yytext);

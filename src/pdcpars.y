@@ -5,7 +5,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -368,7 +368,7 @@ list_cmd	:	listSYM line_range
 				$$.cmd=listSYM;
 				$$.lc.listrec.str=$2;
 				$$.lc.listrec.twonum.num1=0;
-				$$.lc.listrec.twonum.num2=MAXINT;
+				$$.lc.listrec.twonum.num2=LONG_MAX;
 				$$.lc.listrec.id=NULL;
 			}
 		|	listSYM line_range commaSYM stringSYM
@@ -394,7 +394,7 @@ list_cmd	:	listSYM line_range
 
 line_range	:	/* epsilon */
 			{
-				$$.num1=0;	$$.num2=MAXINT;
+				$$.num1=0;	$$.num2=LONG_MAX;
 			}
 		|	intnumSYM
 			{
@@ -406,7 +406,7 @@ line_range	:	/* epsilon */
 			}
 		|	intnumSYM minusSYM
 			{
-				$$.num1=$1;	$$.num2=MAXINT;
+				$$.num1=$1;	$$.num2=LONG_MAX;
 			}
 		|	intnumSYM minusSYM intnumSYM
 			{

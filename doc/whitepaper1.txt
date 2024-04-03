@@ -1,14 +1,14 @@
 On open, CLOSED and MODULEs
 ---------------------------
 
-Author:		Jos Visser <josv@osp.nl>
+Author:		Jos Visser <josvisser66@gmail.com>
 Version:	0.1 (Thu Dec 19 14:07:26 CET 2002)
 OpenComal:	0.2.7-pre1
 
 License
 -------
 
-This document is copyright (c) 2002 Jos Visser <josv@osp.nl>. You
+This document is copyright (c) 2002 Jos Visser <josvisser66@gmail.com>. You
 are allowed to distribute, link and print this document as you see fit,
 provided that you do so in its entirety. Modifications are not allowed.
 

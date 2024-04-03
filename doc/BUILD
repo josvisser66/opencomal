@@ -2,7 +2,7 @@
 OpenComal Build Instructions
 ----------------------------
 
-I am: Jos Visser <josv@osp.nl>
+I am: Jos Visser <josvisser66@gmail.com>
 Date: Wed Sep 18 17:42:58 CEST 2002
 
 OK. And now for the hard part.... :-)

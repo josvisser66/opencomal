@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -20,7 +20,7 @@
 #include "pdcprog.h"
 #include "version.h"
 
-#include <string.h>
+#include <errno.h>
 
 struct inpfile_stkent {
     struct inpfile_stkent *next;
@@ -251,7 +251,7 @@ PRIVATE int sys_sysin(struct exp_list *exproot) {
             pop_inpfile();
             run_error(SYS_ERR,
                       "Error opening sysin: %s",
-                      sys_errlist[errno]);
+                      strerror(errno));
         }
     }
 
@@ -271,7 +271,7 @@ PRIVATE int sys_sysout(struct exp_list *exproot) {
 
     if (!sys_outfile && name->s[0])
         run_error(SYS_ERR, "Error opening sysout: %s",
-                  sys_errlist[errno]);
+                  strerror(errno));
 
     val_free(name, V_STRING);
 
@@ -323,7 +323,7 @@ PUBLIC int ext_sys_stat(struct exp_list *exproot) {
         if (type != V_INT)
             run_error(TYPE_ERR, "Integer expected");
 
-        mem_debug((*(long *) result));
+        mem_debug((int)(*(long *) result));
         val_free((void *) result, type);
 
         return 0;
@@ -365,7 +365,7 @@ PUBLIC int ext_get(int stream, char *line, int maxlen, char *prompt) {
 
         if (!eof)
             run_error(SYS_ERR, "Error reading sysin: %s",
-                      sys_errlist[errno]);
+                      strerror(errno));
 
         return ext_get(stream, line, maxlen, prompt);
     }

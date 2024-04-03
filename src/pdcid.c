@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -13,7 +13,6 @@
 #include "pdcglob.h"
 #include "pdcmisc.h"
 #include "pdcstr.h"
-#include <string.h>
 
 PRIVATE struct id_rec *id_root = NULL;
 
@@ -28,11 +27,12 @@ PUBLIC int id_eql(struct id_rec *id1, struct id_rec *id2) {
 }
 
 
-/* The private function install builds a new record in memory for the
+/*
+ * This private function install builds a new record in memory for the
  * specified id name. Memory is allocated from the free pool.
  */
 
-PRIVATE struct id_rec *install(char *name) {
+PRIVATE struct id_rec *id_create(char *name) {
     struct id_rec *work;
     long l = my_strlen(name);
 
@@ -55,20 +55,20 @@ PRIVATE struct id_rec *install(char *name) {
     return work;
 }
 
-/* The next routine does the horse work of searching and installing an
+/*
+ * The next routine does the horse work of searching and installing an
  * identifier.
  */
-
 PRIVATE struct id_rec *id_horse(char *idname) {
-    struct id_rec *walk = id_root;
+    struct id_rec *walk;
     struct id_rec *lastone = NULL;
     struct id_rec *installed;
     enum {
         atroot, overleft, overright
     } lastchoice = atroot;
-    int found = 0;
+    int found;
 
-    while (walk != NULL && !found) {
+    for (walk = id_root, found = 0; walk != NULL && !found;) {
         int cmp = strcmp(idname, walk->id_name);
 
         lastone = walk;
@@ -86,7 +86,7 @@ PRIVATE struct id_rec *id_horse(char *idname) {
     if (found)
         return walk;
 
-    installed = install(idname);
+    installed = id_create(idname);
 
     if (lastchoice == atroot)
         return (id_root = installed);
@@ -109,5 +109,5 @@ PUBLIC struct id_rec *id_search(char *id) {
 
     strncpy(idname, id, MAX_IDLEN - 1);
     strlwr(idname);
-    return (struct id_rec *) id_horse(idname);
+    return id_horse(idname);
 }

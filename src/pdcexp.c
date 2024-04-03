@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -19,10 +19,15 @@
 #include "pdcsym.h"
 #include "pdcstr.h"
 #include "pdcval.h"
-#include "pdcsys.h"
 
 #include <math.h>
-#include <string.h>
+#include <errno.h>
+
+#ifndef OS_MSDOS
+#include <unistd.h>    
+#else
+#include <io.h>
+#endif
 
 #ifdef HAS_ROUND
 extern double round(double x);
@@ -220,7 +225,7 @@ PRIVATE long my_eof2(long fno) {
 
     if (result == -1)
         run_error(EOF_ERR, "Error when checking for EOF: %s",
-                  sys_errlist[errno]);
+                  strerror(errno));
 
     return result;
 }
@@ -293,16 +298,31 @@ PRIVATE double my_int(double x) {
 }
 
 
+PRIVATE double my_atof(char *s) {
+    while (*s == ' ') s++;
+
+    if (!*s)
+        return -1;
+
+    char *endptr;
+    double d = strtol(s, &endptr, 10);
+
+    if (*endptr == '.' || *endptr == 'e' || *endptr == 'E')
+        d = strtod(s, &endptr);
+
+    while (*endptr == ' ') endptr++;
+
+    if (*endptr)
+        run_error(VAL_ERR, "Conversion error when taking string VALue");
+
+    return d;
+}
+
 PRIVATE double *my_val(struct string **result, enum VAL_TYPE *type) {
     double *d = (double *) cell_alloc(FLOAT_CPOOL);
     char *endptr;
 
-    *d = strtod((*result)->s, &endptr);
-
-    if (*endptr)
-        run_error(VAL_ERR,
-                  "Conversion error when taking string VALue");
-
+    *d = my_atof((*result)->s);
     mem_free(*result);
     *type = V_FLOAT;
 
@@ -345,7 +365,8 @@ PRIVATE struct string *my_spc(void **result, enum VAL_TYPE *type) {
 
     s = STR_ALLOC(RUN_POOL, num);
     s->len = num;
-    memset(s->s, ' ', num);
+    /* TODO: fix memset for a long argument */
+    memset(s->s, ' ', (size_t)num);
     s->s[num] = 0;
     *type = V_STRING;
     cell_free(*result);
@@ -426,11 +447,11 @@ PRIVATE void exp_unary(struct expression *expr, void **result,
                             type);
             break;
 
-        case _LOWER:
+        case _COMAL_LOWER:
             strlwr((*(struct string **) result)->s);
             break;
 
-        case _UPPER:
+        case _COMAL_UPPER:
             strupr((*(struct string **) result)->s);
             break;
 
@@ -821,8 +842,9 @@ PRIVATE void exp_gets(void **result, enum VAL_TYPE *type,
     } else if (f->mode != readSYM)
         run_error(GETS_ERR, "File not open for READ");
 
-    s = str_make3(RUN_POOL, l2);
-    n = read(f->hfno, s->s, l2);
+    s = str_make3(RUN_POOL, l2);  
+    /* TODO: Fix long/size_t */
+    n = read(f->hfno, s->s, (size_t)l2);
 
     if (n < 0)
         run_error(GETS_ERR, "Error reading file");

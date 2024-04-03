@@ -7,3 +7,6 @@ bin/opencomalrun
 *.obj
 *.d
 .idea
+*.map
+*.MAP
+*.wasm

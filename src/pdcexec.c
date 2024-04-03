@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josv@osp.nl>
+ * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -23,16 +23,18 @@
 #include "pdcval.h"
 #include "pdcprog.h"
 #include "pdcexec.h"
-#include "pdcdsys.h"
 #include "pdcmod.h"
 
 #include <fcntl.h>
 #include <string.h>
 #include <stdarg.h>
 #include <sys/stat.h>
+#include <errno.h>
 
-#ifdef MSDOS
+#ifdef OS_MSDOS
 #include <io.h>
+#else
+#include <unistd.h>
 #endif
 
 
@@ -49,7 +51,7 @@ PUBLIC void run_error(int error, char *s, ...) {
     va_list ap;
 
     va_start(ap, s);
-    vsnprintf(buf2, MAX_LINELEN, s, ap);
+    vsprintf(buf2, s, ap);
     va_end(ap);
 
     curenv->error = curenv->lasterr = error;
@@ -267,7 +269,7 @@ PRIVATE void parm_array_val(struct sym_env *env, struct id_rec *id,
     lval2 = (char *) &var->data;
 
     if (type != V_STRING)
-        memcpy(lval2, lval, nr * size);
+        memcpy(lval2, lval, (size_t)(nr * size));
     else
         while (nr) {
             *(struct string **) lval2 =
@@ -332,7 +334,7 @@ PRIVATE void decode_parmlist(struct sym_env *env, struct parm_list *plist,
                 calc_exp(elist->exp, &result, &type);
                 var =
                         var_newvar(plist->id->type, NULL,
-                                   MAXINT);
+                                   LONG_MAX);
                 val_copy(&var->data, result, var->type,
                          type);
                 val_free(result, type);
@@ -679,7 +681,7 @@ PRIVATE void do_num_array_assign(struct var_item *to, struct var_item *from) {
     from_data = var_data(from);
     to_data = var_data(to);
 
-    memcpy(to_data, from_data, from->array->nritems * type_size(from->type));
+    memcpy(to_data, from_data, (size_t)(from->array->nritems * type_size(from->type)));
 }
 
 
@@ -1276,7 +1278,7 @@ PRIVATE void exec_open(struct comal_line *line) {
     frec->hfno = open(name->s, flags | O_BINARY, S_IREAD | S_IWRITE);
 
     if (frec->hfno == -1)
-        run_error(OPEN_ERR, "OPEN error: %s", sys_errlist[errno]);
+        run_error(OPEN_ERR, "OPEN error: %s", strerror(errno));
 
     frec->next = curenv->fileroot;
     curenv->fileroot = frec;
@@ -1301,7 +1303,7 @@ PRIVATE void exec_close(struct comal_line *line) {
             if (close(walk->hfno) == -1)
                 run_error(CLOSE_ERR,
                           "Close error on file %ld: %s",
-                          walk->cfno, sys_errlist[errno]);
+                          walk->cfno, strerror(errno));
 
             walk = (struct file_rec *) mem_free(walk);
         }
@@ -1325,7 +1327,7 @@ PRIVATE void exec_close(struct comal_line *line) {
             if (close(walk->hfno) == -1)
                 run_error(CLOSE_ERR,
                           "CLOSE error on file %ld: %s",
-                          walk->cfno, sys_errlist[errno]);
+                          walk->cfno, strerror(errno));
             else {
                 if (last)
                     last->next = walk->next;
@@ -1370,7 +1372,7 @@ PRIVATE struct file_rec *pos_file(struct two_exp *r) {
             -1)
             run_error(POS_ERR,
                       "Random file positioning error: %s",
-                      sys_errlist[errno]);
+                      strerror(errno));
     }
 
     return f;
@@ -1446,7 +1448,7 @@ PRIVATE void read1(struct file_rec *f, struct id_rec *id, void **data,
 
     if (r < 0)
         run_error(READ_ERR, "INPUT/READ file error: %s",
-                  sys_errlist[errno]);
+                  strerror(errno));
 }
 
 
@@ -1586,7 +1588,7 @@ PRIVATE void write1(struct file_rec *f, void *data, enum VAL_TYPE type,
 
     if (w < 0)
         run_error(WRITE_ERR, "File write error: %s",
-                  sys_errlist[errno]);
+                  strerror(errno));
 }
 
 
@@ -1748,7 +1750,7 @@ PRIVATE void exec_selfile(FILE **f, struct expression *exp, char *mode) {
         if (fclose(*f))
             run_error(SELECT_ERR,
                       "Error when closing current SELECT file: %s",
-                      sys_errlist[errno]);
+                      strerror(errno));
 
     calc_exp(exp, (void **) &result, &type);
 
@@ -1760,7 +1762,7 @@ PRIVATE void exec_selfile(FILE **f, struct expression *exp, char *mode) {
         if (!*f)
             run_error(SELECT_ERR,
                       "Error when opening new SELECT file: %s",
-                      sys_errlist[errno]);
+                      strerror(errno));
     }
 
     mem_free(result);

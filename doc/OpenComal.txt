@@ -3,7 +3,7 @@ OpenComal Documentation
 -----------------------			    
 
 Version:	0.2.9
-I am:		Jos Visser <josv@osp.nl>
+I am:		Jos Visser <josvisser66@gmail.com>
 Date: 		Wed Sep 20 21:04:18 CEST 2006
 
 ALSO SEE
@@ -46,7 +46,7 @@ defined entry points.
 The author can be contacted at:
 
 Jos Visser
-<josv@osp.nl>
+<josvisser66@gmail.com>
 http://www.josvisser.nl/opencomal
 
 
