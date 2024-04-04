@@ -305,33 +305,34 @@ PRIVATE void check_extra_spaces(char *s) {
 }
 
 PRIVATE void my_val(void **result, enum VAL_TYPE *type) {
-		struct string **str = result;
-		char *s = (*str)->s;
+    struct string **str = result;
+    char *s = (*str)->s;
+    char *endptr;
+    long l;
+    double d;
 
-		/* Skip initial spaces */
+    /* Skip initial spaces */
     while (*s == ' ') s++;
 
 		/* Empty string not allowed */
     if (!*s) 
         run_error(VAL_ERR, "Empty string on VAL");
 
-    char *endptr;
 
-		/* Try to convert an integer */
-    long l = strtol(s, &endptr, 10);
+    /* Try to convert an integer */
+    l = strtol(s, &endptr, 10);
 
-		/* Is this potentially a floating point number? */
+    /* Is this potentially a floating point number? */
     if (*endptr == '.' || *endptr == 'e' || *endptr == 'E') {
-    	double d = strtod(s, &endptr);
-
-			check_extra_spaces(endptr);
+        d = strtod(s, &endptr);
+        check_extra_spaces(endptr);
     	mem_free(*result);
     	*result = cell_alloc(FLOAT_CPOOL);
 			*((double *)*result) = d;
     	*type = V_FLOAT;
 
-			return;
-		}
+        return;
+    }
 
 		/* Probably an integer */
 		check_extra_spaces(endptr);

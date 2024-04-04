@@ -87,6 +87,12 @@ pdcpars.tab.c:	pdcpars.y
 lex.yy.c:	pdclex.l
 		flex pdclex.l
 
+# Run this target before compiling the DOS binary in a dosbox.
+dosprep:	pdcpars.tab.c lex.yy.c
+		cp pdcpars.tab.c pdcpars.c
+		cp pdcpars.tab.h pdcpars.h
+		cp lex.yy.c pdclex.c
+
 almostclean:	
 		-rm *.o *.obj *.map *.OBJ *~ *.d
 		-rm lex.yy.c pdcpars.tab.* pdcpars.output
