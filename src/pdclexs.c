@@ -441,7 +441,6 @@ PUBLIC int lex_floatnum() {
 
     yylval.dubbel.val = strtod(yytext, &endptr);
     yylval.dubbel.text = yytext;
-    my_printf(MSG_DEBUG, 1, "lex_floatnum %s %f", yytext, yylval.dubbel.val);
 
     if (*endptr)
         pars_error("Error converting numeric value %s", yytext);

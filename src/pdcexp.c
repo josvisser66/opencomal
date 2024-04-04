@@ -297,38 +297,49 @@ PRIVATE double my_int(double x) {
     return -floor(fabs(x));
 }
 
-
-PRIVATE double my_atof(char *s) {
+PRIVATE void check_extra_spaces(char *s) {
     while (*s == ' ') s++;
 
-    if (!*s)
-        return -1;
-
-    char *endptr;
-    double d = strtol(s, &endptr, 10);
-
-    if (*endptr == '.' || *endptr == 'e' || *endptr == 'E')
-        d = strtod(s, &endptr);
-
-    while (*endptr == ' ') endptr++;
-
-    if (*endptr)
-        run_error(VAL_ERR, "Conversion error when taking string VALue");
-
-    return d;
+		if (*s)
+    	run_error(VAL_ERR, "Invalid additional data");
 }
 
-PRIVATE double *my_val(struct string **result, enum VAL_TYPE *type) {
-    double *d = (double *) cell_alloc(FLOAT_CPOOL);
+PRIVATE void my_val(void **result, enum VAL_TYPE *type) {
+		struct string **str = result;
+		char *s = (*str)->s;
+
+		/* Skip initial spaces */
+    while (*s == ' ') s++;
+
+		/* Empty string not allowed */
+    if (!*s) 
+        run_error(VAL_ERR, "Empty string on VAL");
+
     char *endptr;
 
-    *d = my_atof((*result)->s);
+		/* Try to convert an integer */
+    long l = strtol(s, &endptr, 10);
+
+		/* Is this potentially a floating point number? */
+    if (*endptr == '.' || *endptr == 'e' || *endptr == 'E') {
+    	double d = strtod(s, &endptr);
+
+			check_extra_spaces(endptr);
+    	mem_free(*result);
+    	*result = cell_alloc(FLOAT_CPOOL);
+			*((double *)*result) = d;
+    	*type = V_FLOAT;
+
+			return;
+		}
+
+		/* Probably an integer */
+		check_extra_spaces(endptr);
     mem_free(*result);
-    *type = V_FLOAT;
-
-    return d;
+		*result = cell_alloc(INT_CPOOL);
+		*((long *)*result) = l;
+		*type = V_INT;
 }
-
 
 PRIVATE struct string *my_chr(void **result, enum VAL_TYPE *type) {
     struct string *s = STR_ALLOC(RUN_POOL, 1);
@@ -418,7 +429,7 @@ PRIVATE void exp_unary(struct expression *expr, void **result,
             break;
 
         case _VAL:
-            *result = my_val((struct string **) result, type);
+            my_val(result, type);
             break;
 
         case _INKEY:
