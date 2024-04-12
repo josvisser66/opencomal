@@ -28,10 +28,10 @@ extern int ext_sys_stat(struct exp_list *exproot);
 
 extern int ext_get(int stream, char *line, int maxlen, char *prompt);
 
-extern int ext_nl(void);
+extern void ext_nl(void);
 
-extern int ext_page(void);
+extern void ext_page(void);
 
-extern int ext_cursor(int x, int y);
+extern void ext_cursor(int x, int y);
 
-extern int ext_put(int stream, char *buf, long len);
+extern void ext_put(int stream, char *buf, long len);

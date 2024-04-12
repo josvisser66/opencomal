@@ -63,13 +63,11 @@ PUBLIC int main(int argc, char *argv[]) {
     if (setjmp(RESTART) == 0) {
         if (sel_infile)
             if (fclose(sel_infile))
-                perror
-                        ("Error when closing SELECT INPUT file");
+                perror("Error when closing SELECT INPUT file");
 
         if (sel_outfile)
             if (fclose(sel_outfile))
-                perror
-                        ("Error when closing SELECT OUTPUT file");
+                perror("Error when closing SELECT OUTPUT file");
 
         clear_env(curenv);
         mem_tini();

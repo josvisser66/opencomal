@@ -20,5 +20,3 @@
 #define HUGE_POINTER
 #define HAS_STRLWR
 #define HAS_STRUPR
-
-#include <emscripten.h>

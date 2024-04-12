@@ -33,23 +33,25 @@ DSYS=pdcdsys.o pdcposix.o
 # Choose OS below
 
 # MacOS
-OS=pdcmac.o pdcposix.o
-COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg
-OSLIB=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline
+# OS=pdcmac.o pdcposix.o
+# CC=gcc
+# COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg
+# OSLDOPTS=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline
 
 # Linux
-#OS=pdclinux.o
-#COPTS=-c -ggdb -pedantic -Wall -DOS_LINUX $(PROFILE)
-#COPTS=-c -pedantic -Wall -DOS_LINUX $(PROFILE)
+# OS=pdclinux.o
+# CC=gcc
+# COPTS=-c -ggdb -pedantic -Wall -DOS_LINUX $(PROFILE)
+# COPTS=-c -pedantic -Wall -DOS_LINUX $(PROFILE)
 
-STATIC=
-#PROFILE=-pg
-PROFILE=
+# Webasm
+OS=pdcwasm.c
+CC=emcc
+COPTS=-c
+OSLDOPTS=-sEXPORTED_RUNTIME_METHODS=stringToNewUTF8 -sASYNCIFY --preload-file ../samples@/
 
 # C compiler
-CC=gcc
-LIBS=-lm $(OSLIB)
-LDOPTS=$(STATIC) $(LIBS)
+LDOPTS=-lm $(OSLDOPTS)
 
 %.o: %.c
 		$(CC) $(COPTS) -o $@ $*.c
@@ -100,7 +102,7 @@ almostclean:
 		
 clean:		almostclean
 		-rm $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
-		-rm ../bin/*.exe ../bin/*.EXE ../bin/*.wasm
+		-rm ../bin/*.exe ../bin/*.EXE ../bin/*.wasm ../bin/*.data
 
 .c.o:
 		gcc $(COPTS) $*.c 

@@ -12,183 +12,132 @@
 
 /********** LEXICAL ANALYSIS for OpenComal **********/
 
-#include <string.h>
-
 #include "pdcglob.h"
 #include "pdclexs.h"
 #include "pdcparss.h"
 #include "pdcmisc.h"
 
+#include <string.h>
+
 /* #define PDCLEX_DEBUG 1 */
 
-PRIVATE int pdc_input();	/* Definition for FLEX */
+PRIVATE char *curline;
+PRIVATE int curline_len;
+PRIVATE int curline_ptr;
 
-#ifdef FLEX
+PRIVATE void my_yyinput(char *buf, yy_size_t *result, yy_size_t maxsize) {
+    int size = maxsize > curline_len - curline_ptr ? curline_len - curline_ptr : maxsize;
+
+    if (curline_len == curline_ptr) {
+        *result = YY_NULL;
+        return;
+    }
+
+    strncpy(buf, curline + curline_ptr, size);
+    curline_ptr += size;
+    *result = size;
+}
+
 #undef YY_INPUT
-#define YY_INPUT(buf,result,maxsize) { *buf=pdc_input(); result=1; }
-#endif
-
-#ifdef PC_LEX
-#undef input
-#define input() pdc_input()
-#endif
-
-#undef unput
-#define YY_NO_UNPUT
-
-#define UNPUTMAXSTACKSIZE 	(MAX_LINELEN)
-
-PRIVATE char curline[MAX_LINELEN];
-PRIVATE int lineptr=0;
-
-PRIVATE char unputstack[UNPUTMAXSTACKSIZE];
-PRIVATE int unputsp=0;
+#define YY_INPUT(buf, result, maxsize) my_yyinput(buf, &result, maxsize)
 
 #ifdef PDCLEX_DEBUG
 #define RETURN(x) { int i=x; printf("FLEX RETURNS:%d (%s)\n",i,yytext); return i; }
+/* #define RETURN(x) { extern void sys_log(char *); sys_log(yytext); return x; } */
 #else
-#define RETURN(x) return x;
+#define RETURN(x) return x
 #endif
 
 %}
 
-A			[Aa]
-B			[Bb]
-C			[Cc]
-D			[Dd]
-E			[Ee]
-F			[Ff]
-G			[Gg]
-H			[Hh]
-I			[Ii]
-J			[Jj]
-K			[Kk]
-L			[Ll]
-M			[Mm]
-N			[Nn]
-O			[Oo]
-P			[Pp]
-Q			[Qq]
-R			[Rr]
-S			[Ss]
-T			[Tt]
-U			[Uu]
-V			[Vv]
-W			[Ww]
-X			[Xx]
-Y			[Yy]
+A                       [Aa]
+B                       [Bb]
+C                       [Cc]
+D                       [Dd]
+E                       [Ee]
+F                       [Ff]
+G                       [Gg]
+H                       [Hh]
+I                       [Ii]
+J                       [Jj]
+K                       [Kk]
+L                       [Ll]
+M                       [Mm]
+N                       [Nn]
+O                       [Oo]
+P                       [Pp]
+Q                       [Qq]
+R                       [Rr]
+S                       [Ss]
+T                       [Tt]
+U                       [Uu]
+V                       [Vv]
+W                       [Ww]
+X                       [Xx]
+Y                       [Yy]
 
-number			[0-9]
-letter			[A-Za-z'_]
-netter			[A-Za-z'_0-9]
-exp			[Ee][\-\+]?{number}+
+number                  [0-9]
+letter                  [A-Za-z'_]
+netter                  [A-Za-z'_0-9]
+exp                     [Ee][\-\+]?{number}+
 
 %%
-[ \t]+						;
-\r?\n						RETURN(eolnSYM);
-{R}{E}{A}{D}[ \t]+{O}{N}{L}{Y}			RETURN(read_onlySYM);
-{S}{E}{L}{E}{C}{T}[ \t]+{O}{U}{T}{P}{U}{T}	RETURN(select_outputSYM);
-{S}{E}{L}{E}{C}{T}[ \t]+{I}{N}{P}{U}{T}		RETURN(select_inputSYM);
-{A}{N}{D}[ \t]+{T}{H}{E}{N}			RETURN(andthenSYM);
-{O}{R}[ \t]+{T}{H}{E}{N}			RETURN(orthenSYM);
-\-						RETURN(minusSYM);
-\*						RETURN(timesSYM);
-\+						RETURN(plusSYM);
-\/						RETURN(divideSYM);
-\^						RETURN(powerSYM);
-\(						RETURN(lparenSYM);
-\)						RETURN(rparenSYM);
-\?						RETURN(printSYM);
-\=						RETURN(eqlSYM);
-\:=						RETURN(becomesSYM);
-\:\+						RETURN(becplusSYM);
-\:\-						RETURN(becminusSYM);
-\<						RETURN(lssSYM);
-\<=						RETURN(leqSYM);
-\<>						RETURN(neqSYM);
-!=						RETURN(neqSYM);
-\>						RETURN(gtrSYM);
-\>=						RETURN(geqSYM);
-\:						RETURN(colonSYM);
-\;						RETURN(semicolonSYM);
-\,						RETURN(commaSYM);
-\#						RETURN(fileSYM);
-\/\/[^\r?\n]*					RETURN(lex_rem());
-\"(\"\"|\\\"|[^\"\n])*\"?			RETURN(lex_string_flatten());
-{letter}{netter}*				RETURN(lex_id(idSYM));
-{letter}{netter}*\#				RETURN(lex_id(intidSYM));
-{letter}{netter}*\$				RETURN(lex_id(stringidSYM));
-{number}+					RETURN(lex_intnum());
-{number}+{exp}					RETURN(lex_floatnum());
-{number}+\.{number}+({exp})?			RETURN(lex_floatnum());
-.						pars_error("Unexpected character 0x%02x",*yytext);
+[ \t]+                                          ;
+<<EOF>>                                         RETURN(eolnSYM);
+\r?\n                                           RETURN(eolnSYM);
+{R}{E}{A}{D}[ \t]+{O}{N}{L}{Y}                  RETURN(read_onlySYM);
+{S}{E}{L}{E}{C}{T}[ \t]+{O}{U}{T}{P}{U}{T}      RETURN(select_outputSYM);
+{S}{E}{L}{E}{C}{T}[ \t]+{I}{N}{P}{U}{T}         RETURN(select_inputSYM);
+{A}{N}{D}[ \t]+{T}{H}{E}{N}                     RETURN(andthenSYM);
+{O}{R}[ \t]+{T}{H}{E}{N}                        RETURN(orthenSYM);
+\-                                              RETURN(minusSYM);
+\*                                              RETURN(timesSYM);
+\+                                              RETURN(plusSYM);
+\/                                              RETURN(divideSYM);
+\^                                              RETURN(powerSYM);
+\(                                              RETURN(lparenSYM);
+\)                                              RETURN(rparenSYM);
+\?                                              RETURN(printSYM);
+\=                                              RETURN(eqlSYM);
+\:=                                             RETURN(becomesSYM);
+\:\+                                            RETURN(becplusSYM);
+\:\-                                            RETURN(becminusSYM);
+\<                                              RETURN(lssSYM);
+\<=                                             RETURN(leqSYM);
+\<>                                             RETURN(neqSYM);
+!=                                              RETURN(neqSYM);
+\>                                              RETURN(gtrSYM);
+\>=                                             RETURN(geqSYM);
+\:                                              RETURN(colonSYM);
+\;                                              RETURN(semicolonSYM);
+\,                                              RETURN(commaSYM);
+\#                                              RETURN(fileSYM);
+\/\/[^\r?\n]*                                   RETURN(lex_rem());
+\"(\"\"|\\\"|[^\"\n])*\"?                       RETURN(lex_string_flatten());
+{letter}{netter}*                               RETURN(lex_id(idSYM));
+{letter}{netter}*\#                             RETURN(lex_id(intidSYM));
+{letter}{netter}*\$                             RETURN(lex_id(stringidSYM));
+{number}+                                       RETURN(lex_intnum());
+{number}+{exp}                                  RETURN(lex_floatnum());
+{number}+\.{number}+({exp})?                    RETURN(lex_floatnum());
+.                                               pars_error("Unexpected character 0x%02x",*yytext);
 %%
 
-PUBLIC int yywrap()
-	{
-		return 1;
-	}
+/* Always returns 1 to indicate that there is not other file to read from */
+PUBLIC int yywrap() {
+    return 1;
+}
 
-PRIVATE void pdc_unput(char c)
-	{
+PUBLIC int lex_pos() {
+    return curline_ptr + yyleng;
+}
 
-		#ifdef PDCLEX_DEBUG
-			printf("PDCLEX UNPUT:%c\n",c);
-		#endif
+PUBLIC void lex_setinput(char *line) {
+    yyrestart(NULL);
 
-		if (unputsp==UNPUTMAXSTACKSIZE)
-			fatal("UNPUT buffer overflow");
-			
-		unputstack[unputsp++]=c;
-	}
+    if (curline) free(curline);
 
-
-PRIVATE int pdc_input2()
-	{
-		if (unputsp>0) return unputstack[--unputsp];
-	
-		if (curline[lineptr]=='\0') return '\n';
-		
-		return curline[lineptr++];
-	}
-
-
-PRIVATE int pdc_input()
-	{
-		char c=pdc_input2();
-
-		#ifdef PDCLEX_DEBUG
-			printf("PDCLEX INPUT:%c(%d)\n",c,(int)c);
-		#endif
-
-		return c;
-	}
-
-PUBLIC int lex_pos()
-	{
-		return lineptr-unputsp-1+3-yyleng;
-	}
-
-
-PUBLIC void lex_setinput(char *line)
-	{
-		#ifdef FLEX
-			yyrestart(NULL);
-		#endif
-
-		strcpy(curline,line);
-		lineptr=0;
-	}
-		
-	
-PUBLIC void lex_unput(char c)
-	{
-		pdc_unput(c);
-	}
-
-
-PUBLIC int lex_leng()
-	{
-		return yyleng;
-	}
-
+    curline = strdup(line);
+    curline_ptr = 0;
+    curline_len = strlen(line);
+}

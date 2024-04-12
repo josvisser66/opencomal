@@ -323,7 +323,7 @@ PUBLIC int ext_sys_stat(struct exp_list *exproot) {
         if (type != V_INT)
             run_error(TYPE_ERR, "Integer expected");
 
-        mem_debug((int)(*(long *) result));
+        mem_debug((int) (*(long *) result));
         val_free((void *) result, type);
 
         return 0;

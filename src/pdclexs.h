@@ -25,9 +25,6 @@ extern char *lex_sym(int sym);
 extern char *lex_opsym(int sym);
 
 /* These are defined in pdclex.l */
-extern int lex_leng();
-
-extern void lex_unput(char c);
 
 extern int yylex();
 

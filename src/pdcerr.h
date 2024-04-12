@@ -61,7 +61,7 @@
 #define EXT2_ERR    47    /* Error in call of extension proc/func */
 #define DIRS_ERR    48    /* Error determining current working dir */
 #define SPC_ERR        49    /* Error in parameter to SPC$ */
-#define DIR_ERR        50    /* Error in MKDIR, CHDIR of RMDIR */
+#define DIR_ERR        50    /* Error in MKDIR, CHDIR, RMDIR, or DIR */
 #define RND_ERR        51    /* Error in the arguments for RND */
 #define COMPILE_ERR    52    /* Error when copiling */
 #define GETS_ERR    53    /* Error in GET$ arguments */

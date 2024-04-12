@@ -136,7 +136,7 @@ PUBLIC void sys_dir(char *pattern) {
 PUBLIC void sys_setpaged(int n) {}
 
 PUBLIC char *sys_key(long delay) {
-    return "";
+    return strdup("");
 }
 
 PUBLIC int sys_call_scan(struct id_rec *id, struct exp_list *exproot, char *errtext) {
