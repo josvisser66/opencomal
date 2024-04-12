@@ -159,8 +159,12 @@ PUBLIC void sys_tini() {
 
 
 PUBLIC int sys_escape() {
-    emscripten_sleep(0);
-    return js_escape();
+    if (curenv->escallowed) {
+        emscripten_sleep(0);
+        return js_escape();
+    }
+
+    return 0;
 }
 
 

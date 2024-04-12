@@ -1,2 +1,2 @@
 #define OPENCOMAL_VERSION ""
-#define OPENCOMAL_BUILD "121"
+#define OPENCOMAL_BUILD "122"
