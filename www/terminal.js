@@ -120,27 +120,26 @@ var comal_kb = document.getElementById("comal_kb")
 var comal_prompt = document.getElementById("comal_prompt")
 
 async function term_read(line, prompt) {
-    comal_kb.disabled = false
-    comal_kb.value = line
-    comal_prompt.innerText = prompt
-    comal_kb.focus()
-    var s = ""
     const promise = new Promise(function (resolve, reject) {
         function handleChange(event) {
             comal_kb.removeEventListener("change", handleChange)
             comal_escape.removeEventListener("change", handleChange)
-            s = comal_kb.value
+            const s = comal_kb.value
             comal_kb.value = ""
             comal_kb.disabled = true
             comal_prompt.innerText = ""
-            resolve(event)
+            resolve(s)
         }
 
+        comal_kb.disabled = false
+        comal_kb.focus()
+        comal_kb.value = line
+        comal_prompt.innerText = prompt
         comal_kb.addEventListener("change", handleChange)
         comal_escape.addEventListener("click", handleChange)
     })
 
-    await promise
+    const s = await promise;
 
     if (term_escape()) {
         return ""
@@ -151,4 +150,37 @@ async function term_read(line, prompt) {
     term_print("\n")
 
     return s
+}
+
+var comal_inkey = document.getElementById("comal_inkey")
+
+async function term_inkey(delay) {
+    const s = comal_inkey.value
+
+    if (s || delay === 0) {
+        comal_inkey.value = ""
+        return s
+    }
+
+    const promise = new Promise(function (resolve, reject) {
+        function handleInput(event) {
+            comal_inkey.removeEventListener("input", handleInput)
+            const s = comal_inkey.value
+
+            if (s) {
+                comal_inkey.value = ""
+            }
+
+            resolve(s)
+        }
+
+        comal_inkey.addEventListener("input", handleInput)
+        comal_inkey.focus()
+
+        if (delay > 0) {
+            setTimeout(handleInput, delay * 1000)
+        }
+    })
+
+    return await promise
 }

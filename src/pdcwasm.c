@@ -43,9 +43,11 @@ EM_JS(char *, js_prompt, (char *msg), {
 })
 
 EM_ASYNC_JS(char *, js_read, (char *line, char *prompt), {
-    const s = await term_read(UTF8ToString(line), UTF8ToString(prompt)) + '\n';
-    console.log(s);
-    return stringToNewUTF8(s);
+    return stringToNewUTF8(await term_read(UTF8ToString(line), UTF8ToString(prompt)) + '\n');
+})
+
+EM_ASYNC_JS(char *, js_key, (int delay), {
+    return stringToNewUTF8(await term_inkey(delay));
 })
 
 EM_JS(void, js_log, (char *msg), {
@@ -278,7 +280,7 @@ PUBLIC void sys_dir(char *pattern) {
 PUBLIC void sys_setpaged(int n) {}
 
 PUBLIC char *sys_key(long delay) {
-    return strdup("");
+    return js_key(delay);
 }
 
 PUBLIC int sys_call_scan(struct id_rec *id, struct exp_list *exproot, char *errtext) {
