@@ -1,6 +1,8 @@
 CVS/
 bin/opencomal
+bin/opencomal_defsys
 bin/opencomalrun
+bin/opencomalrun_defsys
 *.exe
 *.EXE
 *.o
@@ -9,4 +11,5 @@ bin/opencomalrun
 .idea
 *.map
 *.MAP
-*.wasm
+bin/*.wasm
+bin/*.data

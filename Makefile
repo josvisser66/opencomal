@@ -14,6 +14,9 @@ msg:
 all:
 	@cd src; make
 
+almostclean:
+	cd src; make almostclean
+
 clean:
 	cd src; make clean
 
