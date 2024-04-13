@@ -120,6 +120,8 @@ var comal_kb = document.getElementById("comal_kb")
 var comal_prompt = document.getElementById("comal_prompt")
 
 async function term_read(line, prompt) {
+    term_print(prompt)
+
     const promise = new Promise(function (resolve, reject) {
         function handleChange(event) {
             comal_kb.removeEventListener("change", handleChange)
@@ -145,7 +147,6 @@ async function term_read(line, prompt) {
         return ""
     }
 
-    term_print(prompt)
     term_print(s)
     term_print("\n")
 
