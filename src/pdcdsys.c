@@ -139,6 +139,10 @@ PUBLIC char *sys_key(long delay) {
     return strdup("");
 }
 
+PUBLIC int sys_quit_allowed() {
+    return 1;
+}
+
 PUBLIC int sys_call_scan(struct id_rec *id, struct exp_list *exproot, char *errtext) {
     int rc = ext_call_scan(id, exproot, errtext);
 

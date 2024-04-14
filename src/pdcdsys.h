@@ -67,6 +67,8 @@ extern void sys_mkdir(char *dir);
 
 extern char *sys_key(long delay);
 
+extern int sys_quit_allowed();
+
 extern int sys_call_scan(struct id_rec *id, struct exp_list *exproot,
                          char *errtext);
 

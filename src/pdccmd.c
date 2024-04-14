@@ -370,6 +370,10 @@ PRIVATE int cmd_renumber(struct comal_line *line) {
 
 
 PRIVATE int cmd_quit(struct comal_line *line) {
+    if (!sys_quit_allowed()) {
+        run_error(CMD_ERR, "Quitting is for losers!");
+    }
+
     if (check_changed_any())
         longjmp(RESTART, QUIT);
 

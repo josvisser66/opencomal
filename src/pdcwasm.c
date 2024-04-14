@@ -283,6 +283,10 @@ PUBLIC char *sys_key(long delay) {
     return js_key(delay);
 }
 
+PUBLIC int sys_quit_allowed() {
+    return 0;
+}
+
 PUBLIC int sys_call_scan(struct id_rec *id, struct exp_list *exproot, char *errtext) {
     int rc = ext_call_scan(id, exproot, errtext);
 
