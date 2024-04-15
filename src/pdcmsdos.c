@@ -740,3 +740,7 @@ PUBLIC void sys_opencomalrc() {
     if (access("c:\\OCOMALRC", 0) == 0)
         do_enter("C:\\OCOMALRC");
 }
+
+PUBLIC int sys_quit_allowed() {
+    return 1;
+}

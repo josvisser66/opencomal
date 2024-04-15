@@ -732,3 +732,7 @@ PUBLIC void sys_opencomalrc() {
 
     if (attr == FILE_ATTRIBUTE_NORMAL) do_enter(filename);
 }
+
+PUBLIC int sys_quit_allowed() {
+    return 1;
+}

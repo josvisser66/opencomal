@@ -48,7 +48,7 @@ DSYS=pdcdsys.o pdcposix.o
 OS=pdcwasm.c
 CC=emcc
 COPTS=-c
-OSLDOPTS=-sEXPORTED_RUNTIME_METHODS=stringToNewUTF8 -sASYNCIFY --preload-file ../samples@/
+OSLDOPTS=-sEXPORTED_RUNTIME_METHODS=stringToNewUTF8 -sASYNCIFY --preload-file ../samples@/ -sSTACK_SIZE=131072
 
 # C compiler
 LDOPTS=-lm $(OSLDOPTS)

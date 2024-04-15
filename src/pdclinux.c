@@ -419,6 +419,10 @@ PUBLIC char *sys_key(long delay) {
     return result;
 }
 
+PUBLIC int sys_quit_allowed() {
+    return 1;
+}
+
 
 PUBLIC int sys_call(struct id_rec *id, struct exp_list *exproot, int
 calltype, void **result, enum VAL_TYPE *type) {
