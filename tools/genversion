@@ -1,6 +1,4 @@
 #!/bin/bash
 
 VERSION=$(<VERSION)
-BUILD=$(<BUILD)
 echo "#define OPENCOMAL_VERSION \"$VERSION\"" >version.h
-echo "#define OPENCOMAL_BUILD \"$BUILD\"" >>version.h

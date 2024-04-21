@@ -35,8 +35,8 @@ PUBLIC int main(int argc, char *argv[]) {
           OPENCOMAL_VERSION,HOST_OS);
 #else
     my_printf(MSG_DIALOG, 1,
-              "OpenComal -- A free Comal implementation (version %s; %s; build %s)",
-              OPENCOMAL_VERSION, HOST_OS, OPENCOMAL_BUILD);
+              "OpenComal -- A free Comal implementation (version %s; %s)",
+              OPENCOMAL_VERSION, HOST_OS);
 #endif
 
     my_printf(MSG_DIALOG, 1, "             %s", copyright);

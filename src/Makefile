@@ -33,10 +33,10 @@ DSYS=pdcdsys.o pdcposix.o
 # Choose OS below
 
 # MacOS
-# OS=pdcmac.o pdcposix.o
-# CC=gcc
-# COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg
-# OSLDOPTS=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline
+OS=pdcmac.o pdcposix.o
+CC=gcc
+COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg
+OSLDOPTS=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline
 
 # Linux
 # OS=pdclinux.o
@@ -45,10 +45,10 @@ DSYS=pdcdsys.o pdcposix.o
 # COPTS=-c -pedantic -Wall -DOS_LINUX $(PROFILE)
 
 # Webasm
-OS=pdcwasm.c
-CC=emcc
-COPTS=-c
-OSLDOPTS=-sEXPORTED_RUNTIME_METHODS=stringToNewUTF8 -sASYNCIFY --preload-file ../samples@/ -sSTACK_SIZE=131072
+# OS=pdcwasm.c
+# CC=emcc
+# COPTS=-c
+# OSLDOPTS=-sEXPORTED_RUNTIME_METHODS=stringToNewUTF8 -sASYNCIFY --preload-file ../samples@/ -sSTACK_SIZE=131072
 
 # C compiler
 LDOPTS=-lm $(OSLDOPTS)
@@ -80,7 +80,6 @@ $(TARG2D):	 $(OBJ2) $(DSYS)
 		$(CC) $(PROFILE) -o $(TARG2D) $(OBJ2) $(DSYS) $(LDOPTS)
 
 buildinfo:		
-		../tools/bumpbuild BUILD
 		../tools/genversion
 
 pdcpars.tab.c:	pdcpars.y
