@@ -290,6 +290,25 @@ PRIVATE int sys_autolist(struct exp_list *exproot) {
     return 0;
 }
 
+PRIVATE int sys_assert(struct exp_list *exproot) {
+  void *result;
+  enum VAL_TYPE type;
+  int val;
+
+  for (exproot = exproot->next; exproot; exproot = exproot->next) {
+    calc_exp(exproot->exp, &result, &type);
+
+    if (type != V_INT || !*(long *)result) {
+      cell_free(result);
+      run_error(SYS_ERR, "Assertion failed");
+    }
+
+    cell_free(result);
+  }
+
+  return 0;
+}
+
 PUBLIC int ext_sys_stat(struct exp_list *exproot) {
     const char *cmd;
     long result;
@@ -308,6 +327,9 @@ PUBLIC int ext_sys_stat(struct exp_list *exproot) {
 
     if (strcmp(cmd, "autolist") == 0)
         return sys_autolist(exproot);
+
+    if (strcmp(cmd, "assert") == 0)
+        return sys_assert(exproot);
 
     if (strcmp(cmd, "memdump") == 0) {
         if (!exproot->next)
