@@ -3,7 +3,7 @@
        30 a:=1
        40 aap
        50 PRINT a
-       60 IF a<>1 THEN STOP
+       60 IF a<>1 THEN SYS assert,FALSE
        70 //
        80 PRINT "All ok"
        90 //
@@ -14,5 +14,5 @@
       140 //
       150 PROC olifant  // Not CLOSED == OPEN!
       160   PRINT a
-      170   IF a<>1 THEN STOP
+      170   IF a<>1 THEN SYS assert,FALSE
       180 ENDPROC

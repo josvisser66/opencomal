@@ -10,9 +10,9 @@
       100 //
       110 TRAP
       120   PRINT FILE 1: a$  // PRINT FILE  of array() not allowed
-      130   STOP
+      130   SYS assert,FALSE
       140 HANDLER
-      150   IF ERR<>16 THEN STOP
+      150   IF ERR<>16 THEN SYS assert,FALSE
       160   PRINT "Expected error occurred: ";ERRTEXT$
       170 ENDTRAP
       180 //
@@ -26,7 +26,7 @@
       260 CLOSE
       270 //
       280 FOR f:=10 DOWNTO 1 DO
-      290   IF a$(f)<>"Number "+STR$(f) THEN STOP
+      290   IF a$(f)<>"Number "+STR$(f) THEN SYS assert,FALSE
       300 ENDFOR
       310 //
       320 PRINT "All ok"

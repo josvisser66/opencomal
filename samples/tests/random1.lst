@@ -12,8 +12,8 @@
       120 FOR f#:=100 DOWNTO 1 DO
       130   READ FILE 1,f#: g#
       140   PRINT USING "####": g#;
-      150   IF g#<>f#+1 THEN STOP
-      160   IF g#<>f#+1 THEN STOP
+      150   IF g#<>f#+1 THEN SYS assert,FALSE
+      160   IF g#<>f#+1 THEN SYS assert,FALSE
       170 ENDFOR
       180 CLOSE FILE 1
       190 //

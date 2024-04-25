@@ -14,7 +14,7 @@
       140 WHILE NOT(EOF(1)) DO
       150   READ FILE 1: a#
       160   READ b#
-      170   IF a#<>b# THEN STOP
+      170   SYS assert, a#=b#
       180 ENDWHILE
       190 //
       200 CLOSE

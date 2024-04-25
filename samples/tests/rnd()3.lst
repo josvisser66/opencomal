@@ -14,7 +14,7 @@
       130   IF error# THEN
       140     PRINT ">>> Unexpected value for RND(",end#,")"
       150     PRINT "    Value = ",k#,
-      155     STOP "Not ok"
+      155     SYS assert,FALSE 
       160   ELSE
       170     PRINT "No errors",
       180   ENDIF

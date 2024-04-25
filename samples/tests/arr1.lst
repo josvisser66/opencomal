@@ -53,7 +53,7 @@
       530 ENDPROC check3
       540 //
       550 PROC error
-      560   STOP "*not ok*"
+      560   SYS assert, false
       570 ENDPROC error
       580 //
       590 PRINT "All ok"

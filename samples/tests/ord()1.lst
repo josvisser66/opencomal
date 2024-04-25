@@ -4,7 +4,7 @@
        40 WHILE NOT(EOD) DO
        50   READ a$, o
        60   PRINT ORD(a$)
-       70   IF ORD(a$)<>o THEN STOP
+       70   IF ORD(a$)<>o THEN SYS assert,FALSE
        80 ENDWHILE
        90 //
       100 PRINT "All ok"

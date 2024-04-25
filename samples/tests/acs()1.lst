@@ -1,12 +1,14 @@
        10 // ACS() sample program
        20 //
-       30 PAGE
+       25 PROC safe_page EXTERNAL "page.prc"
+       26 PROC safe_cursor EXTERNAL "cursor.prc"
+       30 safe_page
        40 PRINT "Please stand by for arc cosinus check"
        50 FOR f:=-1 TO 1 STEP 0.010000 DO
-       60   CURSOR 1,4
+       60   safe_cursor(1,4)
        70   PRINT USING "#.#####": f;
        80   d:=ABS(f-COS(ACS(f)))
-       90   IF d>0.000000 THEN STOP
+       90   SYS assert, d<0.0000001
       100 ENDFOR
       110 PRINT 
       120 PRINT "No abnormal differences encountered"

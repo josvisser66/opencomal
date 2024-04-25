@@ -11,7 +11,7 @@
       110 OPEN FILE 1, "ofile7", RANDOM 10 READ ONLY
       120 TRAP
       130   PRINT FILE 1,1: 8
-      140   STOP
+      140   SYS assert,FALSE
       150 HANDLER
       160   PRINT "Expected error occurred: ";ERRTEXT$
       170 ENDTRAP

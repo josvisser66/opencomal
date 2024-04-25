@@ -30,6 +30,12 @@ OBJ2=pdcmain.o pdcmisc.o \
 
 DSYS=pdcdsys.o pdcposix.o
 
+TARG3=../bin/opencomal_tests
+OBJ3=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o  \
+	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
+	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
+	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdccomp.o pdccexp.o
+
 # Choose OS below
 
 # MacOS
@@ -63,6 +69,11 @@ LDOPTS=-lm $(OSLDOPTS)
 
 all:		buildinfo $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
 
+tests:		test_build
+		cd ../samples/tests && ../../bin/$(TARG3)
+
+test_build:		$(TARG3)
+
 .depend:	
 		makedepend -f .depend *.c *.y *.l
 
@@ -78,6 +89,10 @@ $(TARG2):	 $(OBJ2) $(OS)
 
 $(TARG2D):	 $(OBJ2) $(DSYS)
 		$(CC) $(PROFILE) -o $(TARG2D) $(OBJ2) $(DSYS) $(LDOPTS)
+
+$(TARG3):	 $(OBJ3) $(DSYS)
+		$(CC) $(PROFILE) -o $(TARG3) $(OBJ3) $(DSYS) $(LDOPTS)
+
 
 buildinfo:		
 		../tools/genversion
@@ -100,7 +115,7 @@ almostclean:
 		-rm pdcpars.c pdclex.c pdcpars.h
 		
 clean:		almostclean
-		-rm $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
+		-rm $(TARG1) $(TARG2) $(TARG1D) $(TARG2D) $(TARG3)
 		-rm ../bin/*.exe ../bin/*.EXE ../bin/*.wasm ../bin/*.data
 
 .c.o:

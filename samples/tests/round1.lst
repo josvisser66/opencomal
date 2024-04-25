@@ -8,6 +8,6 @@
        80 
        90 FUNC rand(x, y)
       100   d:=RND
-      110   IF d<>FRAC(d) THEN STOP "Arfle barfle gloop?"
+      110   IF d<>FRAC(d) THEN SYS assert,FALSE
       120   RETURN ROUND((y-x)*d+x)
       130 ENDFUNC rand

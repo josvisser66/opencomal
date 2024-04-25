@@ -5,7 +5,7 @@
        50 aap
        60 PRINT a
        70 PRINT b
-       80 IF a<>b OR a<>6 THEN STOP
+       80 IF a<>b OR a<>6 THEN SYS assert,FALSE
        90 //
       100 PRINT "All ok"
       110 //

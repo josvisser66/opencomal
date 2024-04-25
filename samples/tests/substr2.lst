@@ -5,5 +5,5 @@
        50   a$(:char#:):=letter$(char#)
        60 ENDFOR char#
        70 PRINT a$
-       80 IF a$<>"ABCDEFGHIJKLMNOPQRSTUVWXYZ" THEN STOP "Not OK!"
+       80 IF a$<>"ABCDEFGHIJKLMNOPQRSTUVWXYZ" THEN SYS assert,FALSE
        90 PRINT "All ok"

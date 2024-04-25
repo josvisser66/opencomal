@@ -8,7 +8,7 @@
        80   PRINT l
        90 ENDWHILE
       100 //
-      110 IF LEN(a$)<>l THEN STOP
+      110 IF LEN(a$)<>l THEN SYS assert,FALSE
       120 //
       130 FOR f:=1 TO l DO
       140   IF f MOD 20000=0 THEN PRINT "Setting ";f
@@ -17,7 +17,7 @@
       170 //
       180 FOR f:=1 TO l DO
       190   IF f MOD 20000=0 THEN PRINT "Checking ";f
-      200   IF a$(f:f)<>CHR$(f MOD 26+ORD("A")) THEN STOP
+      200   IF a$(f:f)<>CHR$(f MOD 26+ORD("A")) THEN SYS assert,FALSE
       210 ENDFOR
       220 //
       230 PRINT "All ok"

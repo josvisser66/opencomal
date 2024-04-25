@@ -43,17 +43,20 @@ PUBLIC int sys_escape() {
 
 
 PUBLIC void sys_put(int stream, char *buf, long len) {
+    ext_put(stream, buf, len);
     fputs(buf, stdout);
 }
 
 
 PUBLIC void sys_page(FILE *f) {
-    run_error(NIMP_ERR, "PAGE not implemented");
+    if (!comal_testing)
+        run_error(NIMP_ERR, "PAGE not implemented");
 }
 
 
 PUBLIC void sys_cursor(FILE *f, long x, long y) {
-    run_error(NIMP_ERR, "CURSOR not implemented");
+    if (!comal_testing)
+        run_error(NIMP_ERR, "CURSOR not implemented");
 }
 
 
@@ -105,7 +108,10 @@ PRIVATE int do_get(int stream, char *line, int maxlen, char *prompt) {
 
 
 PUBLIC int sys_get(int stream, char *line, int maxlen, char *prompt) {
-    return do_get(stream, line, maxlen, prompt);
+    if (ext_get(stream, line, maxlen, prompt))
+        return 0;
+    else
+        return do_get(stream, line, maxlen, prompt);
 }
 
 

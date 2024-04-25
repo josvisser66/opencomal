@@ -13,7 +13,7 @@
       130 OPEN FILE 1, "ofile12", READ 
       140 FOR f:=1 TO 10 DO
       150   INPUT FILE 1: b$
-      160   IF b$<>"Number "+STR$(f) THEN STOP
+      160   IF b$<>"Number "+STR$(f) THEN SYS assert,FALSE
       170 ENDFOR
       180 CLOSE FILE 1
       190 //
@@ -24,7 +24,7 @@
       240 CLOSE
       250 //
       260 FOR f:=1 TO 10 DO
-      270   IF a$(f)<>"Number 1" THEN STOP
+      270   IF a$(f)<>"Number 1" THEN SYS assert,FALSE
       280 ENDFOR
       290 //
       300 PRINT "All ok"

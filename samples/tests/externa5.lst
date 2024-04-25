@@ -4,7 +4,7 @@
        40 //
        50 FOR f:=1 TO 10 DO olifant
        60 //
-       70 IF olifant<>tijger OR olifant<>10 THEN STOP
+       70 IF olifant<>tijger OR olifant<>10 THEN SYS assert,FALSE
        80 //
        90 PRINT "All ok"
       100 //

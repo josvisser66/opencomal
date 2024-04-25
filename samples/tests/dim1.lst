@@ -20,12 +20,12 @@
       200 trep(b(2, 2))
       210 //
       220 FOR f:=4 DOWNTO 1 DO
-      230   IF a(f)<>f THEN STOP
+      230   IF a(f)<>f THEN SYS assert,FALSE
       240 ENDFOR
       250 //
       260 FOR f:=1 DOWNTO -1 DO
       270   FOR g:=-1 TO 1 DO
-      280     IF b(f, g)<>f*g THEN STOP
+      280     IF b(f, g)<>f*g THEN SYS assert,FALSE
       290   ENDFOR
       300 ENDFOR
       310 //
@@ -34,6 +34,6 @@
       340 PROC trep(NAME x)
       350   TRAP
       360     dummy:=x
-      370     STOP
+      370     SYS assert,FALSE
       380   ENDTRAP
       390 ENDPROC

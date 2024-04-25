@@ -9,11 +9,11 @@
        90 CASE SYS$(host) OF
       100 WHEN "MsDos"
       110   OS "dir sel.out >temp"
-      120 WHEN "Linux"
+      120 WHEN "Linux", "MacOS"
       130   OS "ls -l sel.out >temp"
       140 OTHERWISE
       150   PRINT "Unknown host"
-      160   STOP
+      160   SYS assert,FALSE
       170 ENDCASE
       180 //
       190 OS "echo '*** finito ***' >>temp"
@@ -21,7 +21,7 @@
       210 SELECT INPUT "temp"
       220 REPEAT
       230   INPUT a$
-      240   IF "sel.out" IN a$ THEN STOP
+      240   IF "sel.out" IN a$ THEN SYS assert,FALSE
       250 UNTIL "*** finito ***" IN a$
       260 SELECT INPUT ""
       270 //

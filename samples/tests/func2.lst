@@ -1,9 +1,9 @@
        10 // FUNC sample program
        20 //
        30 f#:=0; g:=0
-       40 IF aap<>1 THEN STOP
-       50 IF aap#<>2 THEN STOP
-       60 IF f#<>0 OR g<>0 THEN STOP
+       40 IF aap<>1 THEN SYS assert,FALSE
+       50 IF aap#<>2 THEN SYS assert,FALSE
+       60 IF f#<>0 OR g<>0 THEN SYS assert,FALSE
        70 //
        80 PRINT "All ok"
        90 //

@@ -6,9 +6,9 @@
        50 //
        60 PROC aap(a#, b, c$)
        70   PRINT a#
-       80   IF a#<>1 THEN STOP
+       80   IF a#<>1 THEN SYS assert,FALSE
        90   PRINT b
-      100   IF b<>2.500000 THEN STOP
+      100   IF b<>2.500000 THEN SYS assert,FALSE
       110   PRINT c$
-      120   IF c$<>"Hallo" THEN STOP
+      120   IF c$<>"Hallo" THEN SYS assert,FALSE
       130 ENDPROC

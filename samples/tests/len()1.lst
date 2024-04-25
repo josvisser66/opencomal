@@ -3,7 +3,7 @@
        30 WHILE NOT(EOD) DO
        40   READ a$, b
        50   PRINT ">";a$;"< Length = ";LEN(a$)
-       60   IF LEN(a$)<>b THEN STOP
+       60   IF LEN(a$)<>b THEN SYS assert,FALSE
        70 ENDWHILE
        80 //
        90 PRINT "All ok"

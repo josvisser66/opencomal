@@ -2,13 +2,13 @@
        20 //
        30 a$:="abcdefghijklmnopqrstuvwxyz"
        40 //
-       50 IF a$(4:8)<>"defgh" THEN STOP
+       50 IF a$(4:8)<>"defgh" THEN SYS assert,FALSE
        60 a$(4:8):="X"
-       70 IF a$<>"abcX    ijklmnopqrstuvwxyz" THEN STOP
+       70 IF a$<>"abcX    ijklmnopqrstuvwxyz" THEN SYS assert,FALSE
        80 //
-       90 IF "Hallo"(1:2)<>"Ha" THEN STOP
-      100 IF aap$(1:2)<>"aa" THEN STOP
-      110 IF aap2$("AB")(2:3)<>"BA" THEN STOP
+       90 IF "Hallo"(1:2)<>"Ha" THEN SYS assert,FALSE
+      100 IF aap$(1:2)<>"aa" THEN SYS assert,FALSE
+      110 IF aap2$("AB")(2:3)<>"BA" THEN SYS assert,FALSE
       120 //
       130 PRINT "All ok"
       140 //

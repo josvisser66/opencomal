@@ -6,10 +6,10 @@
        60 aap(a$, b$)
        70 PRINT "----"
        80 FOR f:=1 TO 5 DO
-       90   IF a$(f)<>"String a" THEN STOP
+       90   IF a$(f)<>"String a" THEN SYS assert,FALSE
       100 ENDFOR
       110 FOR f:=1 TO 5 DO
-      120   IF b$(f)<>"A$" THEN STOP
+      120   IF b$(f)<>"A$" THEN SYS assert,FALSE
       130 ENDFOR
       140 //
       150 PRINT "All ok"

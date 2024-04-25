@@ -13,13 +13,13 @@
       130 //
       140 OPEN FILE 1, "ofile8", READ 
       150 READ FILE 1: g
-      160 IF g<>20 THEN STOP
+      160 IF g<>20 THEN SYS assert,FALSE
       170 DIM b$(g)
       180 READ FILE 1: b$
       190 CLOSE
       200 //
       210 FOR f:=1 TO g DO
-      220   IF b$(f)<>"Number "+STR$(f) THEN STOP
+      220   IF b$(f)<>"Number "+STR$(f) THEN SYS assert,FALSE
       230 ENDFOR
       240 //
       250 PRINT "All ok"

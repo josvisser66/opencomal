@@ -8,4 +8,4 @@
        80 PRINT "CON won't help now"
        90 END
       100 PRINT "See, no continuation possible"
-      110 STOP
+      110 SYS assert,FALSE

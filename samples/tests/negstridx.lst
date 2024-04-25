@@ -1,16 +1,16 @@
        10 // Negative string indexing sample program
        20 //
        30 x$:="1234"
-       40 IF x$(:-1)<>"1234" THEN STOP
-       50 IF x$(:-2)<>"123" THEN STOP
-       60 IF x$(-1:)<>"4" THEN STOP
-       70 IF x$(3:-2)<>"3" THEN STOP
+       40 IF x$(:-1)<>"1234" THEN SYS assert,FALSE
+       50 IF x$(:-2)<>"123" THEN SYS assert,FALSE
+       60 IF x$(-1:)<>"4" THEN SYS assert,FALSE
+       70 IF x$(3:-2)<>"3" THEN SYS assert,FALSE
        80 x$(-1:):="a"
-       90 IF x$<>"123a" THEN STOP
+       90 IF x$<>"123a" THEN SYS assert,FALSE
       100 x$(-1:):="bcd"
-      110 IF x$<>"123b" THEN STOP
+      110 IF x$<>"123b" THEN SYS assert,FALSE
       120 x$(-1:LEN(x$)+1):="xy"
-      130 IF x$<>"123xy" THEN STOP
+      130 IF x$<>"123xy" THEN SYS assert,FALSE
       140 x$(1:2):="ABC"
-      150 IF x$<>"AB3xy" THEN STOP
+      150 IF x$<>"AB3xy" THEN SYS assert,FALSE
       160 PRINT "All ok"

@@ -6,13 +6,13 @@
        60   EXIT WHEN i=10
        70 ENDLOOP
        80 //
-       90 IF i<>10 THEN STOP
+       90 IF i<>10 THEN SYS assert,FALSE
       100 //
       110 LOOP
       120   i:-1
       130   IF i=0 THEN EXIT
       140 ENDLOOP
       150 //
-      160 IF i<>0 THEN STOP
+      160 IF i<>0 THEN SYS assert,FALSE
       170 //
       180 PRINT "All ok"

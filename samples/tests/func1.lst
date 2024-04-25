@@ -1,8 +1,8 @@
        10 // FUNC sample program
        20 //
-       30 IF aap(2)<>4 THEN STOP
-       40 IF aap#(3)<>9 THEN STOP
-       50 IF aap$(4)<>"16" THEN STOP
+       30 IF aap(2)<>4 THEN SYS assert,FALSE
+       40 IF aap#(3)<>9 THEN SYS assert,FALSE
+       50 IF aap$(4)<>"16" THEN SYS assert,FALSE
        60 //
        70 PRINT "All ok"
        80 //

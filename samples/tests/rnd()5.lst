@@ -1,6 +1,8 @@
        10 // Random number test program
        20 //
-       30 PAGE
+       25 TRAP
+       30   PAGE
+       35 ENDTRAP
        40 samples#:=100000
        50 DIM a#(0:19)
        60 FOR f#:=1 TO samples# DO
@@ -12,11 +14,15 @@
       120 PROC update
       130   LOCAL n#, k#
       140   FOR n#:=1 TO 19 DO
-      150     CURSOR 1,n#
+      141     TRAP
+      150       CURSOR 1,n#
+      151     ENDTRAP
       160     PRINT USING "######": a#(n#);
       170     PRINT "  ";
       180     FOR k#:=1 TO a#(n#) DIV 250 DO PRINT "*";
       190   ENDFOR n#
-      200   CURSOR 1,22
+      191   TRAP
+      200     CURSOR 1,22
+      201   ENDTRAP
       210   PRINT "Samples so far: ";f#;
       220 ENDPROC update

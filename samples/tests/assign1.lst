@@ -13,7 +13,7 @@
       130 PRINT b$
       140 PRINT c$
       150 //
-      160 IF a<>1 THEN STOP
-      170 IF b$<>"ab" THEN STOP
-      180 IF c$<>"ABC efghijklmnopqrstuvwxyz" THEN STOP
+      160 IF a<>1 THEN SYS assert, FALSE
+      170 IF b$<>"ab" THEN SYS assert, FALSE
+      180 IF c$<>"ABC efghijklmnopqrstuvwxyz" THEN SYS assert, FALSE
       190 PRINT "All ok"

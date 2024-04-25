@@ -4,5 +4,5 @@
        40   PRINT a$
        50   IF LEN(a$)>1 THEN a$:=a$(2:)
        60 UNTIL LEN(a$)=1
-       70 IF a$<>"X" THEN STOP "Not ok!"
+       70 IF a$<>"X" THEN SYS assert,FALSE
        80 PRINT "All ok"

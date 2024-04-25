@@ -7,7 +7,7 @@
        70   PRINT USING "###": d;
        80   PRINT " degrees"
        90   READ e
-      100   IF d<>e THEN STOP
+      100   IF d<>e THEN SYS assert,FALSE
       110 ENDFOR
       120 //
       130 PRINT "All ok"

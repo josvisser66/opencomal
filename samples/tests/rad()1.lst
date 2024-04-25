@@ -5,7 +5,7 @@
        50   PRINT " degrees = ";
        60   r:=RAD(f)/PI
        70   READ q
-       80   IF (r-q>0.000000) THEN STOP
+       80   IF (r-q>0.000000) THEN SYS assert,FALSE
        90   PRINT USING "#.################": r;
       100   PRINT " PI radians"
       110 ENDFOR

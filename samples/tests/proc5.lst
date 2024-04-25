@@ -3,7 +3,7 @@
        30 aap'olifant:=0
        40 tijger'olifant:=0
        50 aap
-       60 IF aap'olifant<>tijger'olifant OR aap'olifant<>1 THEN STOP
+       60 IF aap'olifant<>tijger'olifant OR aap'olifant<>1 THEN SYS assert,FALSE
        70 PRINT "All ok"
        80 //
        90 PROC aap
@@ -30,5 +30,5 @@
       300 //
       310 PROC olifant
       320   PRINT "In olifant"
-      330   STOP
+      330   SYS assert,FALSE
       340 ENDPROC

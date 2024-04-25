@@ -2,7 +2,7 @@
        20 //
        30 a:=0
        40 hallo
-       50 IF a<>2 THEN STOP
+       50 IF a<>2 THEN SYS assert,FALSE
        60 PRINT "All ok"
        70 //
        80 PROC hallo

@@ -187,6 +187,10 @@ PUBLIC struct string *str_partcpy2(struct string *s1, struct string *s2,
     while (from <= to && *w2)
         *w1 = *w2, w1++, w2++, from++;
 
+    /* Add spaces if the from string is too short */
+    while (from <= to)
+        *w1 = ' ', w1++, from++;
+
     return s1;
 }
 

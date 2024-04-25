@@ -742,7 +742,7 @@ PRIVATE void do_str_assign(struct string **lval, struct two_exp *twoexp,
          * we just switch the pointers. Otherwise we must make
          * a copy
          */
-        if (must_free_mem) {
+        if (must_free_mem && rval->len <= strl) {
             *lval = rval;
             must_free_mem = 0;
         } else
@@ -949,7 +949,7 @@ PUBLIC int exec_trap(struct comal_line *line) {
         return 0;
     }
 
-    save_err[0] = ERRBUF[0];
+    memcpy(save_err, ERRBUF, sizeof(ERRBUF));
     seg_marker = curenv->segroot;
     curenv->nrtraps++;
 
@@ -961,7 +961,7 @@ PUBLIC int exec_trap(struct comal_line *line) {
     }
 
     curenv->nrtraps--;
-    ERRBUF[0] = save_err[0];
+    memcpy(ERRBUF, save_err, sizeof(ERRBUF));
 
     if (curenv->error) {
         curenv->error = 0;
@@ -2354,8 +2354,7 @@ PRIVATE int exec_seq2() {
     jmp_buf save_err;
     int ret = 0;
 
-    save_err[0] = ERRBUF[0];
-
+    memcpy(save_err, ERRBUF, sizeof(ERRBUF));
     setjmp(ERRBUF);
 
     while (ret == 0) {
@@ -2375,7 +2374,7 @@ PRIVATE int exec_seq2() {
         ret = exec_seq3();
     }
 
-    ERRBUF[0] = save_err[0];
+    memcpy(ERRBUF, save_err, sizeof(ERRBUF));
 
     return ret;
 }

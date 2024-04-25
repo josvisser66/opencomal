@@ -14,7 +14,7 @@
       140   PRINT LEN(b$)
       150   PRINT ">";b$(1:10);"< "
       160   FOR f#:=1 TO LEN(b$) DO
-      170     IF b$(f#:f#)<>" " THEN STOP "Not ok!"
+      170     IF b$(f#:f#)<>" " THEN SYS assert,FALSE
       180     IF f# MOD 256=0 THEN PRINT ".";
       190   ENDFOR f#
       200   PRINT 

@@ -237,6 +237,31 @@ PRIVATE struct string *string_arg(struct exp_list *exproot) {
     return name;
 }
 
+PRIVATE long int_arg(struct exp_list *exproot) {
+    void *result;
+    enum VAL_TYPE type;
+    long val;
+
+    if (!exproot->next)
+        run_error(SYS_ERR,
+                  "Too few parameters");
+
+    if (exproot->next->next)
+        run_error(SYS_ERR,
+                  "Too many parameters");
+
+    calc_exp(exproot->next->exp, &result, &type);
+
+    if (type != V_INT)
+        run_error(TYPE_ERR,
+                  "Parameter should be an integer");
+
+    val = *(long *)result;
+    cell_free(result);
+
+    return val;
+}
+
 PRIVATE int sys_sysin(struct exp_list *exproot) {
     struct string *name = string_arg(exproot);
 
@@ -293,7 +318,6 @@ PRIVATE int sys_autolist(struct exp_list *exproot) {
 PRIVATE int sys_assert(struct exp_list *exproot) {
   void *result;
   enum VAL_TYPE type;
-  int val;
 
   for (exproot = exproot->next; exproot; exproot = exproot->next) {
     calc_exp(exproot->exp, &result, &type);
@@ -307,6 +331,11 @@ PRIVATE int sys_assert(struct exp_list *exproot) {
   }
 
   return 0;
+}
+
+PRIVATE int sys_env_changed(struct exp_list *exproot) {
+    curenv->changed = int_arg(exproot);
+    return 0;
 }
 
 PUBLIC int ext_sys_stat(struct exp_list *exproot) {
@@ -330,6 +359,9 @@ PUBLIC int ext_sys_stat(struct exp_list *exproot) {
 
     if (strcmp(cmd, "assert") == 0)
         return sys_assert(exproot);
+
+    if (strcmp(cmd, "env_changed") == 0)
+        return sys_env_changed(exproot);
 
     if (strcmp(cmd, "memdump") == 0) {
         if (!exproot->next)

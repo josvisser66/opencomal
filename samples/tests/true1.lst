@@ -2,5 +2,5 @@
        20 //
        30 PRINT TRUE
        40 PRINT 1=1
-       50 IF (1=1)<>TRUE THEN STOP
+       50 IF (1=1)<>TRUE THEN SYS assert,FALSE
        60 PRINT "All ok"

@@ -1,0 +1,7 @@
+       10 // External PROCedure
+       20 //
+       30 PROC safe_cursor(x#, y#)
+       40   TRAP
+       45     CURSOR x#, y#
+       50   ENDTRAP
+       60 ENDPROC

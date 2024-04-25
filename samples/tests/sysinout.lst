@@ -8,6 +8,6 @@
        80 INPUT b
        90 SYS sysin, ""
       100 c:=a+b
-      110 IF c<>9 THEN STOP
+      110 IF c<>9 THEN SYS assert,FALSE
       120 DELETE "aap"
       130 PRINT "All ok"

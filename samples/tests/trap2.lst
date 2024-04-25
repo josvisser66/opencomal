@@ -7,13 +7,13 @@
        70 TRAP
        80   PRINT "2. Hello"
        90   PRINT 1/0
-      100   STOP
+      100   SYS assert,FALSE
       110 ENDTRAP
       120 //
       130 TRAP
       140   PRINT "3. Hello"
       150 HANDLER
-      160   STOP
+      160   SYS assert,FALSE
       170 ENDTRAP
       180 //
       190 TRAP

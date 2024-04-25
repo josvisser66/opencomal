@@ -64,6 +64,7 @@ EXTERN jmp_buf ERRBUF;        /* Continue point after run_error */
 EXTERN struct comal_env *curenv;    /* Current COMAL environment */
 EXTERN int entering;        /* ENTER in progress */
 EXTERN int comal_debug;        /* Internal debugging switch */
+EXTERN int comal_testing;      /* Are we running tests? */
 
 EXTERN FILE *sel_outfile;    /* For select output */
 EXTERN FILE *sel_infile;    /* For select input */

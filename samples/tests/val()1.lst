@@ -2,7 +2,7 @@
        20 //
        30 WHILE NOT(EOD) DO
        40   READ a$, b
-       50   IF VAL(a$)<>b THEN STOP
+       50   IF VAL(a$)<>b THEN SYS assert,FALSE
        60 ENDWHILE
        70 //
        80 PRINT "All ok"

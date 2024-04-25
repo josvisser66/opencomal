@@ -5,10 +5,10 @@
        50 a$:="a$"
        60 aap(reeks, a$)
        70 FOR f:=1 TO 3 DO
-       80   IF reeks(f)<>1 THEN STOP
+       80   IF reeks(f)<>1 THEN SYS assert,FALSE
        90 ENDFOR
       100 //
-      110 IF a$<>"b$" THEN STOP
+      110 IF a$<>"b$" THEN SYS assert,FALSE
       120 //
       130 PRINT "All ok"
       140 //

@@ -1,0 +1,7 @@
+       10 // External PROCedure
+       20 //
+       30 PROC safe_page
+       40   TRAP
+       45     PAGE
+       50   ENDTRAP
+       60 ENDPROC

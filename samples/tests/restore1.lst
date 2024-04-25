@@ -19,7 +19,7 @@
       190   WHILE NOT(EOD) DO
       200     READ a
       210     PRINT a
-      220     IF a<>base THEN STOP
+      220     IF a<>base THEN SYS assert,FALSE
       230     base:+1
       240   ENDWHILE
       250   PRINT "--------"

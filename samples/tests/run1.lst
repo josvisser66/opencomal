@@ -1,4 +1,5 @@
        10 // RUN sample program
        20 //
        30 PRINT "Hello from run1"
+       35 SYS env_changed,0
        40 RUN "run1a.sq"
