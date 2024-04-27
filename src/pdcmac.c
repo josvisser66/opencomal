@@ -308,13 +308,11 @@ PUBLIC void sys_put(int stream, char *buf, long len) {
 
 
 PUBLIC void sys_page(FILE *f) {
-    ext_page();
     erase();
 }
 
 
 PUBLIC void sys_cursor(FILE *f, long x, long y) {
-    ext_cursor(x, y);
     move(y, x);
     refresh();
 }

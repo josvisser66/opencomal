@@ -209,9 +209,10 @@ PUBLIC void cell_free(void *m) {
 
 PUBLIC void *mem_free(void *m) {
     struct mem_block *memblock = (struct mem_block *) m;
-    void *result = memblock->next;
+    void *result;
 
     --memblock;
+    result = memblock->next;
 
     if (comal_debug)
         my_printf(MSG_DEBUG, 1, "Memfree block at %p (pool %d)",

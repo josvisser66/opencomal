@@ -23,10 +23,13 @@ PRIVATE void free_exp(struct expression *exp);
 PRIVATE void free_horse(struct comal_line *line);
 
 
-PRIVATE void free_explist(struct exp_list *exproot) {
-    while (exproot) {
-        free_exp(exproot->exp);
-        exproot = (struct exp_list *) mem_free(exproot);
+PRIVATE void free_explist(struct exp_list *root) {
+    struct exp_list *walk, *next;
+
+    for (walk = root; walk; walk = next) {
+        free_exp(walk->exp);
+        next = walk->next;
+        mem_free(walk);
     }
 }
 
@@ -112,23 +115,25 @@ PRIVATE void free_ifwhile(struct comal_line *line) {
 }
 
 
+PRIVATE void free_dim_ensions(struct dim_ension *root) {
+    struct dim_ension *walk, *next;
+
+    for (walk = root; walk; walk = next) {
+        free_exp(walk->bottom);
+        free_exp(walk->top);
+        next = walk->next;
+        mem_free(walk);
+    }
+}
+
 PRIVATE void free_dim(struct comal_line *line) {
-    struct dim_list *work = line->lc.dimroot;
+    struct dim_list *walk, *next;
 
-    while (work) {
-        if (work->dimensionroot) {
-            struct dim_ension *work2 = work->dimensionroot;
-
-            while (work2) {
-                free_exp(work2->bottom);
-                free_exp(work2->top);
-                work2 = (struct dim_ension *) mem_free(work2);
-            }
-        }
-
-        free_exp(work->strlen);
-
-        work = (struct dim_list *) mem_free(work);
+    for (walk = line->lc.dimroot; walk; walk = next) {
+        free_dim_ensions(walk->dimensionroot);
+        free_exp(walk->strlen);
+        next = walk->next;
+        mem_free(walk);
     }
 }
 
@@ -171,10 +176,13 @@ PRIVATE void free_input(struct comal_line *line) {
 }
 
 
-PRIVATE void free_printlist(struct print_list *printroot) {
-    while (printroot) {
-        free_exp(printroot->exp);
-        printroot = (struct print_list *) mem_free(printroot);
+PRIVATE void free_printlist(struct print_list *root) {
+    struct print_list *walk, *next;
+
+    for (walk = root; walk; walk = next) {
+        free_exp(walk->exp);
+        next = walk->next;
+        mem_free(walk);
     }
 }
 
@@ -203,19 +211,25 @@ PRIVATE void free_print(struct comal_line *line) {
 }
 
 
-PRIVATE void free_assign(struct assign_list *assignroot) {
-    while (assignroot) {
-        free_exp(assignroot->lval);
-        free_exp(assignroot->exp);
-        assignroot = (struct assign_list *) mem_free(assignroot);
+PRIVATE void free_assign(struct assign_list *root) {
+    struct assign_list *walk, *next;
+
+    for (walk = root; walk; walk = next) {
+        free_exp(walk->lval);
+        free_exp(walk->exp);
+        next = walk->next;
+        mem_free(walk);
     }
 }
 
 
-PRIVATE void free_whenlist(struct when_list *whenroot) {
-    while (whenroot) {
-        free_exp(whenroot->exp);
-        whenroot = (struct when_list *) mem_free(whenroot);
+PRIVATE void free_whenlist(struct when_list *root) {
+    struct when_list *walk, *next;
+
+    for (walk = root; walk; walk = next) {
+        free_exp(walk->exp);
+        next = walk->next;
+        mem_free(walk);
     }
 }
 

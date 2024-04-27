@@ -30,8 +30,4 @@ extern int ext_get(int stream, char *line, int maxlen, char *prompt);
 
 extern void ext_nl(void);
 
-extern void ext_page(void);
-
-extern void ext_cursor(int x, int y);
-
 extern void ext_put(int stream, char *buf, long len);

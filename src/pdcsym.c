@@ -182,7 +182,7 @@ PRIVATE void free_var(struct var_item *var) {
     if (!var->ref) {
         if (var->array) {
             nritems = var->array->nritems;
-            free_list((struct my_list *) var->array);
+            free_list((struct my_list *) var->array->dimroot);
         } else
             nritems = 1;
 

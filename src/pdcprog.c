@@ -60,8 +60,7 @@ PUBLIC void prog_addline(struct comal_line *line) {
         prog_structure_scan();
 }
 
-PUBLIC int prog_del(struct comal_line **root, long from, long to, int
-mainprog) {
+PUBLIC int prog_del(struct comal_line **root, long from, long to, int mainprog) {
     struct comal_line *work = *root;
     struct comal_line *last = NULL;
     struct comal_line *next;

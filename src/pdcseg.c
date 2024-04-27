@@ -116,10 +116,13 @@ PUBLIC struct seg_des *seg_dynamic_load(struct comal_line *line) {
 }
 
 PUBLIC struct seg_des *seg_static_free(struct seg_des *seg) {
+    struct seg_des *prev = seg->prev;
+
     prog_del(&seg->lineroot, 0, LONG_MAX, 0);
     seg->extdef->lc.pfrec.localproc = seg->save_localproc;
+    mem_free(seg);
 
-    return (struct seg_des *) mem_free(seg);
+    return prev;
 }
 
 

@@ -176,12 +176,10 @@ PUBLIC void sys_put(int stream, char *buf, long len) {
 
 
 PUBLIC void sys_page(FILE *f) {
-    ext_page();
     js_page();
 }
 
 PUBLIC void sys_cursor(FILE *f, long x, long y) {
-    ext_cursor(x, y);
     js_cursor(x, y);
 }
 

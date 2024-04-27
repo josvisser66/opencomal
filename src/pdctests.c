@@ -58,8 +58,11 @@ PRIVATE void remove_testdir(char *testdir) {
     DIR *dir = opendir(testdir);
 
     while ((de = readdir(dir)) != NULL) {
+        if (de->d_name[0] == '.')
+            continue;
+
         sprintf(buf, "%s/%s", testdir, de->d_name);
-        puts(buf);
+        unlink(buf);
     }
 
     closedir(dir);
@@ -117,12 +120,16 @@ PUBLIC int main(int argc, char *argv[]) {
     char testdir_template[] = "/tmp/tmpdir.XXXXXXXX";
     char *test_dir = mkdtemp(testdir_template);
 
-    comal_testing = 1;
     sys_init();
     mem_init();
     copyright = "(c) Copyright 1992-2024  Jos Visser <josvisser66@gmail.com>";
     curenv = env_new("tests");
-    curenv->trace = 1;
+
+    comal_testing = 1;
+    /*
+        curenv->trace = 1;
+        comal_debug = 1;
+    */
 
     save_all(test_dir);
 

@@ -23,7 +23,9 @@
 #include <errno.h>
 
 #ifndef OS_MSDOS
+
 #include <unistd.h>
+
 #else
 #include <io.h>
 #endif
@@ -104,11 +106,13 @@ PUBLIC void *my_reverse(void *root) {
 
 
 PUBLIC void free_list(struct my_list *root) {
-    if (!root)
-        return;
+    struct my_list *next;
+    struct my_list *walk = root;
 
-    while (root)
-        root = (struct my_list *) mem_free(root);
+    for (walk = root; walk; walk = next) {
+        next = walk->next;
+        mem_free(walk);
+    }
 }
 
 
@@ -265,9 +269,9 @@ PUBLIC long my_write(int h, char *data, long size) {
         data += MAXUNSIGNED;
         worksize -= MAXUNSIGNED;
     }
-                               
-  	/* TODO: Figure out how MAXUNSIGNED relates to max size_t */
-    if (write(h, data, (size_t)worksize) < 0)
+
+    /* TODO: Figure out how MAXUNSIGNED relates to max size_t */
+    if (write(h, data, (size_t) worksize) < 0)
         return -1;
 
     return size;
@@ -284,9 +288,9 @@ PUBLIC long my_read(int h, char *data, long size) {
         data += MAXUNSIGNED;
         worksize -= MAXUNSIGNED;
     }
-    
+
     /* TODO: Figure out how MAXUNSIGNED relates to max size_t */
-    if (read(h, data, (size_t)worksize) < 0)
+    if (read(h, data, (size_t) worksize) < 0)
         return -1;
 
     return size;
@@ -715,15 +719,13 @@ PUBLIC void strlwr(char *s) {
 
 #ifndef MSDOS
 
-PUBLIC char *ltoa(long num, char *buf, int len)
-{
+PUBLIC char *ltoa(long num, char *buf, int len) {
     sprintf(buf, "%ld", num);
 
     return buf;
 }
 
-PUBLIC int eof(int f)
-{
+PUBLIC int eof(int f) {
     char dummy;
 
     if (read(f, &dummy, 1) == 0)

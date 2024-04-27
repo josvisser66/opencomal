@@ -44,8 +44,8 @@ PUBLIC void sys_free(void *p) {
 }
 
 PUBLIC char *sys_dir_string() {
-    static int buf_size = 1024;
-    static char *buf = 0;
+    int buf_size = 256;
+    char *buf = 0;
 
     while (1 == 1) {
         if (!buf) buf = (char *) malloc(buf_size);
@@ -53,7 +53,7 @@ PUBLIC char *sys_dir_string() {
         if (getcwd(buf, buf_size) != NULL) return buf;
 
         if (errno == ERANGE) { /* buffer too small */
-            buf_size += 1024;
+            buf_size += 256;
             free(buf);
             buf = 0;
         } else

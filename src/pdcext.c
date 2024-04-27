@@ -434,14 +434,6 @@ PUBLIC void ext_nl() {
 }
 
 
-PUBLIC void ext_page() {
-}
-
-
-PUBLIC void ext_cursor(int x, int y) {
-}
-
-
 PUBLIC void ext_put(int stream, char *buf, long len) {
     if (sys_outfile)
         fputs(buf, sys_outfile);

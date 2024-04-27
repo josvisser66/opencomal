@@ -61,6 +61,7 @@ PUBLIC void sys_cursor(FILE *f, long x, long y) {
 
 
 PUBLIC void sys_nl(int stream) {
+    ext_nl();
     putchar('\n');
 }
 
