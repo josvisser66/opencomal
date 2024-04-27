@@ -22,4 +22,4 @@
       220 DATA "      Dit is een test       "
       230 DATA "\"deze string bevat een , zie je wel\" , 99, aapje"
       240 //
-      250 PROC deliet EXTERNAL "deliet.prc"
+      250 PROC deliet EXTERNAL "deliet.sq"

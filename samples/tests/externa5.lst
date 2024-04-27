@@ -8,7 +8,7 @@
        80 //
        90 PRINT "All ok"
       100 //
-      110 PROC olifant EXTERNAL "aap3.prc"
+      110 PROC olifant EXTERNAL "aap3.sq"
       120 //
       130 PROC tijger
       140   PRINT "In tijger"

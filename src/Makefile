@@ -41,8 +41,8 @@ OBJ3=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o  \
 # MacOS
 OS=pdcmac.o pdcposix.o
 CC=gcc
-COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg
-OSLDOPTS=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline
+COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg -fsanitize=address -fno-omit-frame-pointer
+OSLDOPTS=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline -fsanitize=address
 
 # Linux
 # OS=pdclinux.o

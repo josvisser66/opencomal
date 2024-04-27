@@ -1,7 +1,7 @@
        10 // ACS() sample program
        20 //
-       25 PROC safe_page EXTERNAL "page.prc"
-       26 PROC safe_cursor EXTERNAL "cursor.prc"
+       25 PROC safe_page EXTERNAL "page.sq"
+       26 PROC safe_cursor EXTERNAL "cursor.sq"
        30 safe_page
        40 PRINT "Please stand by for arc cosinus check"
        50 FOR f:=-1 TO 1 STEP 0.010000 DO

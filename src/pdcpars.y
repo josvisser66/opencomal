@@ -1278,6 +1278,7 @@ repeat_stat	:	repeatSYM simple_stat untilSYM numexp
 				$$.cmd=repeatSYM;
 				$$.lc.ifwhilerec.exp=$4;
 				$$.lc.ifwhilerec.stat=stat_dup(&$2);
+				$$.lc.ifwhilerec.stat->ld=NULL;
 			}
 		;
 
@@ -1909,8 +1910,7 @@ optsimple_stat	:	simple_stat
 			{
 				if ($1.cmd<0)
 					$$=NULL;
-				else
-				{
+				else {
 					$$=stat_dup(&$1);
 					$$->ld=NULL;
 				}

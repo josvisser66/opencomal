@@ -17,28 +17,32 @@
 #include "pdcsqash.h"
 
 #include <dirent.h>
+#include <unistd.h>
 
-#define TEST_DIR "."
+#define INPUT_DIR "."
 
-PRIVATE void save_all_prc() {
+PRIVATE void save_all(char *testdir) {
     struct dirent *de;
     char *dot;
     char buf[256];
-    DIR *dir = opendir(TEST_DIR);
+    DIR *dir = opendir(INPUT_DIR);
+
+    puts("Entering and saving all programs");
 
     while ((de = readdir(dir)) != NULL) {
         dot = strrchr(de->d_name, '.');
 
-        if (dot == NULL || strcmp(dot, ".prl") != 0)
+        if (dot == NULL || (strcmp(dot, ".prl") != 0 && strcmp(dot, ".lst") != 0))
             continue;
 
-        sprintf(buf, "%s/%s", TEST_DIR, de->d_name);
+        sprintf(buf, "%s/%s", INPUT_DIR, de->d_name);
         puts(buf);
         do_enter(buf);
         do_list(NULL, 1, LONG_MAX);
 
+        sprintf(buf, "%s/%s", testdir, de->d_name);
         dot = strrchr(buf, '.');
-        strcpy(dot, ".prc");
+        strcpy(dot, ".sq");
         puts(buf);
         sqash_2file(buf);
         prog_new();
@@ -48,14 +52,31 @@ PRIVATE void save_all_prc() {
     closedir(dir);
 }
 
+PRIVATE void remove_testdir(char *testdir) {
+    struct dirent *de;
+    char buf[256];
+    DIR *dir = opendir(testdir);
+
+    while ((de = readdir(dir)) != NULL) {
+        sprintf(buf, "%s/%s", testdir, de->d_name);
+        puts(buf);
+    }
+
+    closedir(dir);
+    rmdir(testdir);
+}
+
 PRIVATE int run_test(char *filename) {
     int restart_code;
     int fail = 0;
 
-    do_enter(filename);
+    printf("Running %s\n", filename);
+    prog_load(filename);
     do_list(NULL, 1, LONG_MAX);
 
-    if ((restart_code = setjmp(RESTART)) == 0)
+    restart_code = setjmp(RESTART);
+
+    if (restart_code == 0 || restart_code == RUN)
         prog_run();
     else if (restart_code != PROG_END) {
         fprintf(stderr, "Unexpected restart code: %d\n", restart_code);
@@ -68,14 +89,33 @@ PRIVATE int run_test(char *filename) {
     return fail;
 }
 
-PUBLIC int main(int argc, char *argv[]) {
+PRIVATE int run_all(char *testdir) {
+    DIR *dir = opendir(testdir);
     struct dirent *de;
-    const char *dot;
-    char buf[256];
-    int restart_code;
+    char *dot;
+    char buf[128];
     int fail = 0;
-    DIR *dir;
+
+    while ((de = readdir(dir)) != NULL) {
+        dot = strrchr(de->d_name, '.');
+
+        if (dot == NULL || strcmp(dot, ".sq") != 0)
+            continue;
+
+        sprintf(buf, "%s/%s", testdir, de->d_name);
+        fail |= run_test(buf);
+    }
+
+    closedir(dir);
+
+    return fail;
+}
+
+PUBLIC int main(int argc, char *argv[]) {
+    int fail = 0;
     int i;
+    char testdir_template[] = "/tmp/tmpdir.XXXXXXXX";
+    char *test_dir = mkdtemp(testdir_template);
 
     comal_testing = 1;
     sys_init();
@@ -83,29 +123,24 @@ PUBLIC int main(int argc, char *argv[]) {
     copyright = "(c) Copyright 1992-2024  Jos Visser <josvisser66@gmail.com>";
     curenv = env_new("tests");
     curenv->trace = 1;
-    save_all_prc();
+
+    save_all(test_dir);
 
     if (argc > 1) {
         for (i = 1; i < argc; i++)
             fail |= run_test(argv[i]);
 
+        remove_testdir(test_dir);
         return fail;
     }
 
-    dir = opendir(TEST_DIR);
-
-    while ((de = readdir(dir)) != NULL) {
-        dot = strrchr(de->d_name, '.');
-
-        if (dot == NULL || strcmp(dot, ".lst") != 0)
-            continue;
-
-        sprintf(buf, "%s/%s", TEST_DIR, de->d_name);
-        puts(buf);
-        fail |= run_test(buf);
+    if (chdir(test_dir) < 0) {
+        perror("chdir");
+        exit(1);
     }
 
-    closedir(dir);
+    fail = run_all(test_dir);
+    remove_testdir(test_dir);
 
     return fail;
 }

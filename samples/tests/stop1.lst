@@ -9,4 +9,4 @@
        90 PRINT "Resumed"
       100 PRINT "All ok"
       110 //
-      120 PROC deliet EXTERNAL "deliet.prc"
+      120 PROC deliet EXTERNAL "deliet.sq"

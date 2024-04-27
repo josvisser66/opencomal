@@ -23,4 +23,4 @@
       230 ENDFOR
       240 PRINT "All ok"
       250 //
-      260 PROC deliet EXTERNAL "deliet.prc"
+      260 PROC deliet EXTERNAL "deliet.sq"

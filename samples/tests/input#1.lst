@@ -29,4 +29,4 @@
       290 //
       300 PRINT "All ok"
       310 //
-      320 PROC deliet EXTERNAL "deliet.prc"
+      320 PROC deliet EXTERNAL "deliet.sq"

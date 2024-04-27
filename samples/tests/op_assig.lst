@@ -1,7 +1,7 @@
        10 // op_assign
        20 // Test assignment operators
        30 //
-       40 PROC check EXTERNAL "check.prc"
+       40 PROC check EXTERNAL "check.sq"
        50 //
        60 a:=1
        70 check(a=1)

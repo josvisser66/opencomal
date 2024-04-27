@@ -1,6 +1,6 @@
        10 // A recursive definition of SPC$
        20 //
-       30 FUNC hex$ EXTERNAL "hex.prc"
+       30 FUNC hex$ EXTERNAL "hex.sq"
        40 //
        50 FUNC my_spc$(n#) CLOSED
        90   IF n#=0 THEN RETURN ""
