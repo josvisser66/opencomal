@@ -25,21 +25,18 @@ PRIVATE char *curline;
 PRIVATE int curline_len;
 PRIVATE int curline_ptr;
 
-PRIVATE void my_yyinput(char *buf, yy_size_t *result, yy_size_t maxsize) {
-    int size = maxsize > curline_len - curline_ptr ? curline_len - curline_ptr : maxsize;
-
-    if (curline_len == curline_ptr) {
-        *result = YY_NULL;
-        return;
-    }
-
-    strncpy(buf, curline + curline_ptr, size);
-    curline_ptr += size;
-    *result = size;
+#undef YY_INPUT
+#define YY_INPUT(buf, result, maxsize) { \
+    int size = maxsize > curline_len - curline_ptr ? curline_len - curline_ptr : maxsize; \
+    if (curline_len == curline_ptr) { \
+        result = YY_NULL; \
+    } else { \
+      strncpy(buf, curline + curline_ptr, size); \
+      curline_ptr += size; \
+      result = size; \
+		} \
 }
 
-#undef YY_INPUT
-#define YY_INPUT(buf, result, maxsize) my_yyinput(buf, &result, maxsize)
 
 #ifdef PDCLEX_DEBUG
 #define RETURN(x) { int i=x; printf("FLEX RETURNS:%d (%s)\n",i,yytext); return i; }

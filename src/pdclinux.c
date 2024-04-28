@@ -17,8 +17,10 @@
 #include "pdccmd.h"
 
 #include <signal.h>
+#include <unistd.h>
 #include <curses.h>
 #include <time.h>
+#include <errno.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 

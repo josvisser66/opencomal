@@ -40,16 +40,17 @@ OBJ3=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o  \
 ASAN=-fsanitize=address -fno-omit-frame-pointer
 
 # MacOS
-OS=pdcmac.o pdcposix.o
-CC=gcc
-COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg 
-OSLDOPTS=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline
+# OS=pdcmac.o pdcposix.o
+# CC=gcc
+# COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg 
+# OSLDOPTS=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline
 
 # Linux
-# OS=pdclinux.o
-# CC=gcc
-# COPTS=-c -ggdb -pedantic -Wall -DOS_LINUX $(PROFILE)
+OS=pdclinux.o pdcposix.o
+CC=gcc
+COPTS=-c -ggdb -pedantic -Wall -DOS_LINUX $(PROFILE) $(ASAN)
 # COPTS=-c -pedantic -Wall -DOS_LINUX $(PROFILE)
+OSLDOPTS=$(ASAN) -lncurses -lreadline
 
 # Webasm
 # OS=pdcwasm.c
