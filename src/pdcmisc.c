@@ -207,7 +207,7 @@ PUBLIC int type_match1(struct id_rec *id, struct expression *exp) {
 
 
 PUBLIC struct id_rec *exp_of_id(struct expression *exp) {
-    struct id_rec *id;
+    struct id_rec *id = NULL;
 
     if (exp->optype != T_EXP_IS_NUM && exp->optype != T_EXP_IS_STRING)
         fatal("Exp_id() internal error #1");
@@ -414,6 +414,8 @@ PRIVATE struct {
                 chdirSYM,         sizeof(c_line.lc.exp)},
         {
                 closeSYM,         sizeof(c_line.lc.exproot)},
+        {
+                copySYM,          sizeof(c_line.lc.twoexp)},
         {
                 cursorSYM,        sizeof(c_line.lc.twoexp)},
         {

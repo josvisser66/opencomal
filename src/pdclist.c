@@ -651,6 +651,7 @@ PRIVATE void list_horse(char **buf, struct comal_line *line) {
             list_sym(buf, ofSYM);
             break;
 
+        case copySYM:
         case cursorSYM:
             list_symsp(buf, line->cmd);
             list_twoexp(buf, &line->lc.twoexp, ",", 1);

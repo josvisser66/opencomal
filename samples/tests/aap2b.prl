@@ -1,0 +1,5 @@
+       10 // aap2 external PROCedure version b
+       20 //
+       30 PROC aap2(a$)
+       40   aap:+VAL(a$)
+       50 ENDPROC aap2

@@ -77,6 +77,7 @@ extern int yylex();
 %token	commaSYM 
 %token	compileSYM 
 %token	contSYM 
+%token	copySYM
 %token	cursorSYM
 %token	dataSYM 
 %token	delSYM 
@@ -230,7 +231,7 @@ extern int yylex();
 %type	<cl>		exec_stat import_stat input_stat open_stat os_stat
 %type	<cl>		print_stat read_stat restore_stat return_stat run_stat
 %type	<cl>		select_out_stat stop_stat sys_stat write_stat assign_stat
-%type	<cl>		select_in_stat exit_stat trace_stat cursor_stat chdir_stat
+%type	<cl>		select_in_stat exit_stat trace_stat copy_stat cursor_stat chdir_stat
 %type	<cl>		rmdir_stat mkdir_stat repeat_stat
 %type	<cl>		local_stat trap_stat dir_stat unit_stat static_stat
 %type	<cl>		module_stat export_stat use_stat
@@ -479,6 +480,7 @@ complex_stat	:	case_stat
 		
 simple_stat	:	close_stat
 		|	chdir_stat
+		|	copy_stat
 		|	cursor_stat
 		|	del_stat
 		|	dim_stat
@@ -644,6 +646,14 @@ close_stat	:	closeSYM
 			{
 				$$.cmd=closeSYM;
 				$$.lc.exproot=(struct exp_list *)my_reverse($3);
+			}
+		;
+
+copy_stat	:	copySYM stringexp commaSYM stringexp
+			{
+				$$.cmd=copySYM;
+				$$.lc.twoexp.exp1=$2;
+				$$.lc.twoexp.exp2=$4;
 			}
 		;
 

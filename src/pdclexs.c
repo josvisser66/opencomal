@@ -42,335 +42,337 @@ PRIVATE struct {
     char *txt;
 } lexemetab[] = {
         {
-                minusSYM,         0, "-"},
+                minusSYM,         0,    "-"},
         {
-                timesSYM,         0, "*"},
+                timesSYM,         0,    "*"},
         {
-                plusSYM,          0, "+"},
+                plusSYM,          0,    "+"},
         {
-                divideSYM,        0, "/"},
+                divideSYM,        0,    "/"},
         {
-                powerSYM,         0, "^"},
+                powerSYM,         0,    "^"},
         {
-                lparenSYM,        0, "("},
+                lparenSYM,        0,    "("},
         {
-                rparenSYM,        0, ")"},
+                rparenSYM,        0,    ")"},
         {
-                eqlSYM,           0, "="},
+                eqlSYM,           0,    "="},
         {
-                becomesSYM,       0, ":="},
+                becomesSYM,       0,    ":="},
         {
-                becplusSYM,       0, ":+"},
+                becplusSYM,       0,    ":+"},
         {
-                becminusSYM,      0, ":-"},
+                becminusSYM,      0,    ":-"},
         {
-                lssSYM,           0, "<"},
+                lssSYM,           0,    "<"},
         {
-                leqSYM,           0, "<="},
+                leqSYM,           0,    "<="},
         {
-                neqSYM,           0, "<>"},
+                neqSYM,           0,    "<>"},
         {
-                gtrSYM,           0, ">"},
+                gtrSYM,           0,    ">"},
         {
-                geqSYM,           0, ">="},
+                geqSYM,           0,    ">="},
         {
-                colonSYM,         0, ":"},
+                colonSYM,         0,    ":"},
         {
-                semicolonSYM,     0, ";"},
+                semicolonSYM,     0,    ";"},
         {
-                commaSYM,         0, ","},
+                commaSYM,         0,    ","},
         {
-                tnrnSYM,  _ABS,      "ABS"},
+                tnrnSYM,  _ABS,         "ABS"},
         {
-                tnrnSYM,  _ACS,      "ACS"},
+                tnrnSYM,  _ACS,         "ACS"},
         {
-                andSYM,           0, "AND"},
+                andSYM,           0,    "AND"},
         {
-                andthenSYM,       0, "AND THEN"},
+                andthenSYM,       0,    "AND THEN"},
         {
-                appendSYM,        0, "APPEND"},
+                appendSYM,        0,    "APPEND"},
         {
-                tnrnSYM,  _ASN,      "ASN"},
+                tnrnSYM,  _ASN,         "ASN"},
         {
-                tnrnSYM,  _ATN,      "ATN"},
+                tnrnSYM,  _ATN,         "ATN"},
         {
-                autoSYM,          0, "AUTO"},
+                autoSYM,          0,    "AUTO"},
         {
-                caseSYM,          0, "CASE"},
+                caseSYM,          0,    "CASE"},
         {
-                chdirSYM,         0, "CHDIR"},
+                chdirSYM,         0,    "CHDIR"},
         {
-                tnrsSYM,  _CHR,      "CHR$"},
+                tnrsSYM,  _CHR,         "CHR$"},
         {
-                closeSYM,         0, "CLOSE"},
+                closeSYM,         0,    "CLOSE"},
         {
-                closedSYM,        0, "CLOSED"},
+                closedSYM,        0,    "CLOSED"},
         {
-                compileSYM,       0, "COMPILE"},
+                compileSYM,       0,    "COMPILE"},
         {
-                contSYM,          0, "CON"},
+                copySYM,          0,    "COPY"},
         {
-                cursorSYM,        0, "CURSOR"},
+                contSYM,          0,    "CON"},
         {
-                tnrnSYM,  _COS,      "COS"},
+                cursorSYM,        0,    "CURSOR"},
         {
-                dataSYM,          0, "DATA"},
+                tnrnSYM,  _COS,         "COS"},
         {
-                tnrnSYM,  _DEG,      "DEG"},
+                dataSYM,          0,    "DATA"},
         {
-                delSYM,           0, "DELETE"},
+                tnrnSYM,  _DEG,         "DEG"},
         {
-                delSYM,           0, "DEL"},
+                delSYM,           0,    "DELETE"},
         {
-                dimSYM,           0, "DIM"},
+                delSYM,           0,    "DEL"},
         {
-                dirSYM,           0, "DIR"},
+                dimSYM,           0,    "DIM"},
         {
-                rsSYM,    _DIR,      "DIR$"},
+                dirSYM,           0,    "DIR"},
         {
-                divSYM,           0, "DIV"},
+                rsSYM,    _DIR,         "DIR$"},
         {
-                doSYM,            0, "DO"},
+                divSYM,           0,    "DIV"},
         {
-                downtoSYM,        0, "DOWNTO"},
+                doSYM,            0,    "DO"},
         {
-                dynamicSYM,       0, "DYNAMIC"},
+                downtoSYM,        0,    "DOWNTO"},
         {
-                editSYM,          0, "EDIT"},
+                dynamicSYM,       0,    "DYNAMIC"},
         {
-                elifSYM,          0, "ELIF"},
+                editSYM,          0,    "EDIT"},
         {
-                elseSYM,          0, "ELSE"},
+                elifSYM,          0,    "ELIF"},
         {
-                endSYM,           0, "END"},
+                elseSYM,          0,    "ELSE"},
         {
-                endcaseSYM,       0, "ENDCASE"},
+                endSYM,           0,    "END"},
         {
-                endforSYM,        0, "ENDFOR"},
+                endcaseSYM,       0,    "ENDCASE"},
         {
-                endforSYM,        0, "NEXT"},
+                endforSYM,        0,    "ENDFOR"},
         {
-                endfuncSYM,       0, "ENDFUNC"},
+                endforSYM,        0,    "NEXT"},
         {
-                endifSYM,         0, "ENDIF"},
+                endfuncSYM,       0,    "ENDFUNC"},
         {
-                endloopSYM,       0, "ENDLOOP"},
+                endifSYM,         0,    "ENDIF"},
         {
-                endprocSYM,       0, "ENDPROC"},
+                endloopSYM,       0,    "ENDLOOP"},
         {
-                endtrapSYM,       0, "ENDTRAP"},
+                endprocSYM,       0,    "ENDPROC"},
         {
-                enterSYM,         0, "ENTER"},
+                endtrapSYM,       0,    "ENDTRAP"},
         {
-                endwhileSYM,      0, "ENDWHILE"},
+                enterSYM,         0,    "ENTER"},
         {
-                envSYM,           0, "ENV"},
+                endwhileSYM,      0,    "ENDWHILE"},
         {
-                rnSYM,    _EOD,      "EOD"},
+                envSYM,           0,    "ENV"},
         {
-                tnrnSYM,  _EOF,      "EOF"},
+                rnSYM,    _EOD,         "EOD"},
         {
-                eorSYM,           0, "EOR"},
+                tnrnSYM,  _EOF,         "EOF"},
         {
-                endmoduleSYM,     0, "ENDMODULE"},
+                eorSYM,           0,    "EOR"},
         {
-                rnSYM,    _ERR,      "ERR"},
+                endmoduleSYM,     0,    "ENDMODULE"},
         {
-                rnSYM,    _ERRLINE,  "ERRLINE"},
+                rnSYM,    _ERR,         "ERR"},
         {
-                rsSYM,    _ERRTEXT,  "ERRTEXT$"},
+                rnSYM,    _ERRLINE,     "ERRLINE"},
         {
-                escSYM,           0, "ESC"},
+                rsSYM,    _ERRTEXT,     "ERRTEXT$"},
         {
-                execSYM,          0, "EXEC"},
+                escSYM,           0,    "ESC"},
         {
-                exitSYM,          0, "EXIT"},
+                execSYM,          0,    "EXEC"},
         {
-                exportSYM,        0, "EXPORT"},
+                exitSYM,          0,    "EXIT"},
         {
-                externalSYM,      0, "EXTERNAL"},
+                exportSYM,        0,    "EXPORT"},
         {
-                tnrnSYM,  _EXP,      "EXP"},
+                externalSYM,      0,    "EXTERNAL"},
         {
-                rnSYM,    _FALSE,    "FALSE"},
+                tnrnSYM,  _EXP,         "EXP"},
         {
-                fileSYM,          0, "FILE"},
+                rnSYM,    _FALSE,       "FALSE"},
         {
-                forSYM,           0, "FOR"},
+                fileSYM,          0,    "FILE"},
         {
-                tnrnSYM,  _FRAC,     "FRAC"},
+                forSYM,           0,    "FOR"},
         {
-                funcSYM,          0, "FUNC"},
+                tnrnSYM,  _FRAC,        "FRAC"},
         {
-                importSYM,        0, "IMPORT"},
+                funcSYM,          0,    "FUNC"},
         {
-                getSYM,           0, "GET$"},
+                importSYM,        0,    "IMPORT"},
         {
-                importSYM,        0, "GLOBAL"},
+                getSYM,           0,    "GET$"},
         {
-                handlerSYM,       0, "HANDLER"},
+                importSYM,        0,    "GLOBAL"},
         {
-                ifSYM,            0, "IF"},
+                handlerSYM,       0,    "HANDLER"},
         {
-                tonrsSYM, _INKEY,    "INKEY$"},
+                ifSYM,            0,    "IF"},
         {
-                inSYM,            0, "IN"},
+                tonrsSYM, _INKEY,       "INKEY$"},
         {
-                inputSYM,         0, "INPUT"},
+                inSYM,            0,    "IN"},
         {
-                tnrnSYM,  _INT,      "INT"},
+                inputSYM,         0,    "INPUT"},
         {
-                rsSYM,    _KEY,      "KEY$"},
+                tnrnSYM,  _INT,         "INT"},
         {
-                tsrnSYM,  _LEN,      "LEN"},
+                rsSYM,    _KEY,         "KEY$"},
         {
-                listSYM,          0, "LIST"},
+                tsrnSYM,  _LEN,         "LEN"},
         {
-                tnrnSYM,  _LN,       "LN"},
+                listSYM,          0,    "LIST"},
         {
-                localSYM,         0, "LOCAL"},
+                tnrnSYM,  _LN,          "LN"},
         {
-                tsrsSYM,  _COMAL_LOWER,    "LOWER$"},
+                localSYM,         0,    "LOCAL"},
         {
-                loadSYM,          0, "LOAD"},
+                tsrsSYM,  _COMAL_LOWER, "LOWER$"},
         {
-                tnrnSYM,  _LOG,      "LOG"},
+                loadSYM,          0,    "LOAD"},
         {
-                loopSYM,          0, "LOOP"},
+                tnrnSYM,  _LOG,         "LOG"},
         {
-                mkdirSYM,         0, "MKDIR"},
+                loopSYM,          0,    "LOOP"},
         {
-                modSYM,           0, "MOD"},
+                mkdirSYM,         0,    "MKDIR"},
         {
-                moduleSYM,        0, "MODULE"},
+                modSYM,           0,    "MOD"},
         {
-                nameSYM,          0, "NAME"},
+                moduleSYM,        0,    "MODULE"},
         {
-                newSYM,           0, "NEW"},
+                nameSYM,          0,    "NAME"},
         {
-                tnrnSYM,  _NOT,      "NOT"},
+                newSYM,           0,    "NEW"},
         {
-                nullSYM,          0, "NULL"},
+                tnrnSYM,  _NOT,         "NOT"},
         {
-                ofSYM,            0, "OF"},
+                nullSYM,          0,    "NULL"},
         {
-                openSYM,          0, "OPEN"},
+                ofSYM,            0,    "OF"},
         {
-                orSYM,            0, "OR"},
+                openSYM,          0,    "OPEN"},
         {
-                orthenSYM,        0, "OR THEN"},
+                orSYM,            0,    "OR"},
         {
-                tsrnSYM,  _ORD,      "ORD"},
+                orthenSYM,        0,    "OR THEN"},
         {
-                osSYM,            0, "OS"},
+                tsrnSYM,  _ORD,         "ORD"},
         {
-                otherwiseSYM,     0, "OTHERWISE"},
+                osSYM,            0,    "OS"},
         {
-                pageSYM,          0, "PAGE"},
+                otherwiseSYM,     0,    "OTHERWISE"},
         {
-                osSYM,            0, "PASS"},
+                pageSYM,          0,    "PAGE"},
         {
-                rnSYM,    _PI,       "PI"},
+                osSYM,            0,    "PASS"},
         {
-                printSYM,         0, "PRINT"},
+                rnSYM,    _PI,          "PI"},
         {
-                procSYM,          0, "PROC"},
+                printSYM,         0,    "PRINT"},
         {
-                quitSYM,          0, "QUIT"},
+                procSYM,          0,    "PROC"},
         {
-                quitSYM,          0, "BYE"},
+                quitSYM,          0,    "QUIT"},
         {
-                tnrnSYM,  _RAD,      "RAD"},
+                quitSYM,          0,    "BYE"},
         {
-                randomSYM,        0, "RANDOM"},
+                tnrnSYM,  _RAD,         "RAD"},
         {
-                readSYM,          0, "READ"},
+                randomSYM,        0,    "RANDOM"},
         {
-                read_onlySYM,     0, "READ ONLY"},
+                readSYM,          0,    "READ"},
         {
-                refSYM,           0, "REF"},
+                read_onlySYM,     0,    "READ ONLY"},
         {
-                renumberSYM,      0, "RENUMBER"},
+                refSYM,           0,    "REF"},
         {
-                renumberSYM,      0, "RENUM"},
+                renumberSYM,      0,    "RENUMBER"},
         {
-                repeatSYM,        0, "REPEAT"},
+                renumberSYM,      0,    "RENUM"},
         {
-                restoreSYM,       0, "RESTORE"},
+                repeatSYM,        0,    "REPEAT"},
         {
-                retrySYM,         0, "RETRY"},
+                restoreSYM,       0,    "RESTORE"},
         {
-                returnSYM,        0, "RETURN"},
+                retrySYM,         0,    "RETRY"},
         {
-                rmdirSYM,         0, "RMDIR"},
+                returnSYM,        0,    "RETURN"},
         {
-                tnrnSYM,  _ROUND,    "ROUND"},
+                rmdirSYM,         0,    "RMDIR"},
         {
-                rndSYM,   _RND,      "RND"},
+                tnrnSYM,  _ROUND,       "ROUND"},
         {
-                runSYM,           0, "RUN"},
+                rndSYM,   _RND,         "RND"},
         {
-                saveSYM,          0, "SAVE"},
+                runSYM,           0,    "RUN"},
         {
-                select_outputSYM, 0, "SELECT OUTPUT"},
+                saveSYM,          0,    "SAVE"},
         {
-                select_inputSYM,  0, "SELECT INPUT"},
+                select_outputSYM, 0,    "SELECT OUTPUT"},
         {
-                scanSYM,          0, "SCAN"},
+                select_inputSYM,  0,    "SELECT INPUT"},
         {
-                staticSYM,        0, "STATIC"},
+                scanSYM,          0,    "SCAN"},
         {
-                sysSYM,           0, "SYS"},
+                staticSYM,        0,    "STATIC"},
         {
-                syssSYM,          0, "SYS$"},
+                sysSYM,           0,    "SYS"},
         {
-                tnrsSYM,  _SPC,      "SPC$"},
+                syssSYM,          0,    "SYS$"},
         {
-                tnrnSYM,  _SGN,      "SGN"},
+                tnrsSYM,  _SPC,         "SPC$"},
         {
-                tnrnSYM,  _SIN,      "SIN"},
+                tnrnSYM,  _SGN,         "SGN"},
         {
-                tnrnSYM,  _SQR,      "SQR"},
+                tnrnSYM,  _SIN,         "SIN"},
         {
-                stepSYM,          0, "STEP"},
+                tnrnSYM,  _SQR,         "SQR"},
         {
-                stopSYM,          0, "STOP"},
+                stepSYM,          0,    "STEP"},
         {
-                tnrsSYM,  _STR,      "STR$"},
+                stopSYM,          0,    "STOP"},
         {
-                tnrnSYM,  _TAN,      "TAN"},
+                tnrsSYM,  _STR,         "STR$"},
         {
-                thenSYM,          0, "THEN"},
+                tnrnSYM,  _TAN,         "TAN"},
         {
-                toSYM,            0, "TO"},
+                thenSYM,          0,    "THEN"},
         {
-                traceSYM,         0, "TRACE"},
+                toSYM,            0,    "TO"},
         {
-                trapSYM,          0, "TRAP"},
+                traceSYM,         0,    "TRACE"},
         {
-                rnSYM,    _TRUE,     "TRUE"},
+                trapSYM,          0,    "TRAP"},
         {
-                unitSYM,          0, "UNIT"},
+                rnSYM,    _TRUE,        "TRUE"},
         {
-                rsSYM,    _UNIT,     "UNIT$"},
+                unitSYM,          0,    "UNIT"},
         {
-                untilSYM,         0, "UNTIL"},
+                rsSYM,    _UNIT,        "UNIT$"},
         {
-                tsrsSYM,  _COMAL_UPPER,    "UPPER$"},
+                untilSYM,         0,    "UNTIL"},
         {
-                useSYM,           0, "USE"},
+                tsrsSYM,  _COMAL_UPPER, "UPPER$"},
         {
-                usingSYM,         0, "USING"},
+                useSYM,           0,    "USE"},
         {
-                tsrnSYM,  _VAL,      "VAL"},
+                usingSYM,         0,    "USING"},
         {
-                whenSYM,          0, "WHEN"},
+                tsrnSYM,  _VAL,         "VAL"},
         {
-                whileSYM,         0, "WHILE"},
+                whenSYM,          0,    "WHEN"},
         {
-                writeSYM,         0, "WRITE"},
+                whileSYM,         0,    "WHILE"},
         {
-                0,                0, "<undefined>"}
+                writeSYM,         0,    "WRITE"},
+        {
+                0,                0,    "<undefined>"}
 };
 
 PUBLIC int lex_string_flatten() {

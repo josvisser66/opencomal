@@ -466,6 +466,7 @@ PRIVATE void sqash_horse(struct comal_line *line) {
             break;
 
         case cursorSYM:
+        case copySYM:
             sqash_twoexp(&line->lc.twoexp);
             break;
 
@@ -1186,6 +1187,7 @@ PRIVATE struct comal_line *expand_horse() {
             line->lc.exproot = expand_explist();
             break;
 
+        case copySYM:
         case cursorSYM:
             expand_twoexp(&line->lc.twoexp);
             break;

@@ -2086,6 +2086,40 @@ PRIVATE int exec_return(struct comal_line *line) {
     return returnSYM;
 }
 
+PRIVATE void exec_copy(struct two_exp *exp) {
+    struct string *from;
+    struct string *to;
+    enum VAL_TYPE type;
+    int fin, fout;
+    char buf[1024];
+    size_t n;
+
+    calc_exp(exp->exp1, &from, &type);
+    calc_exp(exp->exp2, &to, &type);
+
+    if ((fin = open(from->s, O_RDONLY, 0644)) < 0)
+        run_error(OPEN_ERR, "Input file does not exist");
+
+    mem_free(from);
+
+    if ((fout = open(to->s, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) {
+        close(fin);
+        run_error(OPEN_ERR, "Cannot create output file");
+    }
+
+    mem_free(to);
+
+    while ((n = read(fin, buf, 1024)) > 0) {
+        if (write(fout, buf, n) != n)
+            run_error(WRITE_ERR, "Write error");
+    }
+
+    if (n < 0)
+        run_error(READ_ERR, "Read error");
+
+    close(fin);
+    close(fout);
+}
 
 PUBLIC int exec_line(struct comal_line *line) {
     enum VAL_TYPE type;
@@ -2195,6 +2229,10 @@ PUBLIC int exec_line(struct comal_line *line) {
 
         case pageSYM:
             sys_page(sel_outfile);
+            break;
+
+        case copySYM:
+            exec_copy(&line->lc.twoexp);
             break;
 
         case cursorSYM:

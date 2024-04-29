@@ -298,6 +298,7 @@ PRIVATE void free_horse(struct comal_line *line) {
             free_explist(line->lc.exproot);
             break;
 
+        case copySYM:
         case cursorSYM:
             free_twoexp(&line->lc.twoexp);
             break;

@@ -15,8 +15,9 @@ TODO
 ----
 - Document the array rvalue stuff that changed in 0.2.5-pre3
 - Document CHDIR, MKDIR, RMDIR, KEY$ and INKEY$
-- Document UPPER$ and LOWER$
-- Document GET$
+- Document UPPER$ and LOWER$ functions
+- Document GET$ function
+- Document COPY statement
 
 
 1. Intro Info
