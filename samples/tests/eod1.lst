@@ -1,11 +1,13 @@
        10 // EOD sample program
        20 //
-       30 WHILE NOT(EOD) DO
-       40   READ a
-       50   PRINT a
-       60 ENDWHILE
-       70 //
-       80 IF a<>25 THEN SYS assert,FALSE
-       90 PRINT "All ok"
-      100 // 
-      110 DATA 1, 4, 9, 16, 25
+       30 i:=0
+       40 WHILE NOT(EOD) DO
+       50   READ a
+       60   i:+1
+       70 ENDWHILE
+       80 //
+       90 SYS assert, a=25
+      100 SYS assert, i=5
+      110 PRINT "Ok"
+      120 // 
+      130 DATA 1, 4, 9, 16, 25

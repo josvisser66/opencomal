@@ -1,12 +1,6 @@
        10 // ATN() sample program
        20 //
-       30 PAGE
-       40 PRINT "Please stand by for arc tangent check"
-       50 FOR f:=0 TO 2*PI STEP 0.050000 DO
-       60   CURSOR 1,4
-       70   PRINT USING "#.####": f;
-       80   d:=(ABS(f-ATN(TAN(f)))) MOD PI
-       90   IF d>0.0000001 THEN SYS assert, FALSE
-      100 ENDFOR
-      110 PRINT 
-      120 PRINT "No abnormal differences found"
+       30 FOR f:=0 TO 2*PI STEP 0.05 DO
+       40   SYS assert, (ABS(f-ATN(TAN(f)))) MOD PI<0.0000001
+       50 ENDFOR f
+       60 PRINT "Ok"

@@ -7,33 +7,34 @@
        70 FOR f:=-1 TO 1 DO
        80   FOR g:=-1 TO 1 DO
        90     b(f, g):=f*g
-      100   ENDFOR
-      110 ENDFOR
+      100   ENDFOR g
+      110 ENDFOR f
       120 //
-      130 trep(a(0))
-      140 trep(a(5))
-      150 trep(b(-2, 0))
-      160 trep(b(0, -2))
-      170 trep(b(-2, -2))
-      180 trep(b(2, 0))
-      190 trep(b(0, 2))
-      200 trep(b(2, 2))
-      210 //
-      220 FOR f:=4 DOWNTO 1 DO
-      230   IF a(f)<>f THEN SYS assert,FALSE
-      240 ENDFOR
-      250 //
-      260 FOR f:=1 DOWNTO -1 DO
-      270   FOR g:=-1 TO 1 DO
-      280     IF b(f, g)<>f*g THEN SYS assert,FALSE
-      290   ENDFOR
-      300 ENDFOR
-      310 //
-      320 PRINT "All ok"
-      330 //
-      340 PROC trep(NAME x)
-      350   TRAP
-      360     dummy:=x
-      370     SYS assert,FALSE
-      380   ENDTRAP
-      390 ENDPROC
+      130 // The following all reference non existing elements in the arrays.
+      140 trep(a(0))
+      150 trep(a(5))
+      160 trep(b(-2, 0))
+      170 trep(b(0, -2))
+      180 trep(b(-2, -2))
+      190 trep(b(2, 0))
+      200 trep(b(0, 2))
+      210 trep(b(2, 2))
+      220 //
+      230 FOR f:=4 DOWNTO 1 DO
+      240   SYS assert, a(f)=f
+      250 ENDFOR f
+      260 //
+      270 FOR f:=1 DOWNTO -1 DO
+      280   FOR g:=-1 TO 1 DO
+      290     SYS assert, b(f, g)=f*g
+      300   ENDFOR g
+      310 ENDFOR f
+      320 //
+      330 PRINT "Ok"
+      340 //
+      350 PROC trep(NAME x) CLOSED
+      360   TRAP
+      370     dummy:=x  // Must generate an error.
+      380     SYS assert, FALSE
+      390   ENDTRAP
+      400 ENDPROC trep

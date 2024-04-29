@@ -2,14 +2,14 @@
        20 //
        30 n#:=99
        40 DIM a(100), b#(100), c$(10, 10), d(100), e#(100), f$(100)
-       50 a():=n#
+       50 a():=n#  // Assign all elements the value of n#.
        60 check(a(), n#, TRUE)
        70 check(a(), n#-1, FALSE)
-       80 a:=n#-2
+       80 a:=n#-2  // Assign all elements
        90 check(a(), n#-2, FALSE)
       100 TRAP
-      110   a():=b#()
-      120   error
+      110   a():=b#()  // We expect this to throw an error
+      120   SYS assert, FALSE
       130 HANDLER
       140   NULL
       150 ENDTRAP
@@ -26,34 +26,27 @@
       260 //
       270 PROC check(REF a(), value, change#) CLOSED
       280   FOR f#:=1 TO 100 DO
-      290     IF a(f#)<>value THEN error
+      290     SYS assert, a(f#)=value
       300     IF change# THEN a(f#):-1
       310   ENDFOR f#
-      320   PRINT "Passed"
-      330 ENDPROC check
-      340 //
-      350 PROC check2(g#(), value#, change#) CLOSED
-      360   FOR f#:=1 TO 100 DO
-      370     IF g#(f#)<>value# THEN error
-      380     IF change# THEN g#(f#):-1
-      390   ENDFOR f#
-      400   PRINT "Passed"
-      410 ENDPROC check2
-      420 //
-      430 PROC check3(h$(), value$, indices#)
-      440   FOR f#:=0 TO 99 DO
-      450     IF indices#=1 THEN
-      460       a$:=h$(f#+1)
-      470     ELSE
-      480       a$:=h$(f# DIV 10+1, f# MOD 10+1)
-      490     ENDIF
-      500     IF a$<>value$ THEN error
-      510   ENDFOR f#
-      520   PRINT "Passed"
-      530 ENDPROC check3
-      540 //
-      550 PROC error
-      560   SYS assert, false
-      570 ENDPROC error
-      580 //
-      590 PRINT "All ok"
+      320 ENDPROC check
+      330 //
+      340 PROC check2(g#(), value#, change#) CLOSED
+      350   FOR f#:=1 TO 100 DO
+      360     SYS assert, g#(f#)=value#
+      370     IF change# THEN g#(f#):-1
+      380   ENDFOR f#
+      390 ENDPROC check2
+      400 //
+      410 PROC check3(h$(), value$, indices#)
+      420   FOR f#:=0 TO 99 DO
+      430     IF indices#=1 THEN
+      440       a$:=h$(f#+1)
+      450     ELSE
+      460       a$:=h$(f# DIV 10+1, f# MOD 10+1)
+      470     ENDIF
+      480     SYS assert, a$=value$
+      490   ENDFOR f#
+      500 ENDPROC check3
+      510 //
+      520 PRINT "Ok"

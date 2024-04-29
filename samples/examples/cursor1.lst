@@ -9,7 +9,7 @@
        90   CURSOR x#,23-y#
       100   PRINT "XX";
       110   x#:+2
-      120 ENDFOR
+      120 ENDFOR y#
       130 //
       140 CURSOR 1,23
       150 PRINT "If the above looks like a big X, all is ok"

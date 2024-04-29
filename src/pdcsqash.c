@@ -575,15 +575,6 @@ PUBLIC void sqash_2file(char *fname) {
     sqash_putstr2(SQ_CONTROL, SQ_COPYRIGHT_MSG);
 
     while (work) {
-        // ---------- DEBUG
-        char buf[256];
-        char *buf2 = buf;
-        extern void line_list(char **, struct comal_line *);
-
-        line_list(&buf2, work);
-        puts(buf);
-        // ----------
-
         sqash_horse(work);
         work = work->ld->next;
     }

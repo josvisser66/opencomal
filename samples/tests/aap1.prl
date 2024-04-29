@@ -1,6 +1,5 @@
-       10 // External PROCedure
+       10 // aap external PROCedure
        20 //
-       30 PROC aap
+       30 PROC aap // Note: External and open (not CLOSED)!
        40   aap:+1
-       50   PRINT "Inside aap"
-       60 ENDPROC
+       50 ENDPROC aap
