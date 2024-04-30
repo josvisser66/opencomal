@@ -1,5 +1,5 @@
        10 // aap2 external PROCedure version a
        20 //
        30 PROC aap2(n#)
-       40   aap:+n#
+       40   aap2:+n#
        50 ENDPROC aap2

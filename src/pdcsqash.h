@@ -10,8 +10,8 @@
 
 /* OpenComal line squashing functions for save/load purposes header file */
 
-#define SQ_COPYRIGHT_MSG    "OpenComal/Sqash (c) 1992-2024 Muppet Lab"
-#define SQ_VERSION        0x1255
+#define SQ_COPYRIGHT_MSG    "OpenComal (c) Copyright 1992-2024 Jos Visser"
+#define SQ_VERSION        0x1256
 #define SQ_MARKER        "SqAsH"
 
 /* The sqash items */

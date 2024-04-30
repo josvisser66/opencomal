@@ -1,6 +1,5 @@
-       10 // FALSE sample program
+       10 // FALSE test program
        20 //
-       30 PRINT FALSE
-       40 PRINT 1=0
-       50 IF (1=0)<>FALSE THEN SYS assert,FALSE
-       60 PRINT "All ok"
+       30 x:=FALSE
+       40 SYS assert, NOT(x)
+       50 PRINT "Ok"
