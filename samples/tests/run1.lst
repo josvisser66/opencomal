@@ -1,5 +1,5 @@
-       10 // RUN sample program
+       10 // RUN test program
        20 //
-       30 PRINT "Hello from run1"
-       35 SYS env_changed,0
+       30 SYS env_changed, 0
        40 RUN "run1a.sq"
+       50 SYS assert, FALSE

@@ -1,12 +1,12 @@
-       10 // STOP sample program
+       10 // STOP test program
        20 //
-       30 deliet("temp")
-       40 SELECT OUTPUT "temp"
-       50 PRINT "con"
-       60 SELECT OUTPUT ""
-       70 SYS sysin, "temp"
-       80 STOP
-       90 PRINT "Resumed"
-      100 PRINT "All ok"
-      110 //
-      120 PROC deliet EXTERNAL "deliet.sq"
+       30 PROC deliet EXTERNAL "deliet.sq"
+       40 deliet("temp")
+       50 //
+       60 SELECT OUTPUT "temp"
+       70 PRINT "con"
+       80 SELECT OUTPUT ""
+       90 SYS sysin, "temp"
+      100 STOP
+      110 deliet("temp")
+      120 PRINT "Ok"

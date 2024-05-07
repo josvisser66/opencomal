@@ -780,7 +780,7 @@ PRIVATE void do_str_array_assign(struct var_item *lvar, void *rval, enum VAL_TYP
     struct string **from, **to;
     long nr;
 
-    to = &lvar->data.str[0];
+    to = var_data(lvar);
 
     if (rtype == V_STRING) {
         str = (struct string *) rval;

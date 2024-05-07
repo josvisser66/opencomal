@@ -1,11 +1,11 @@
        10 // FUNC sample program
        20 //
        30 f#:=0; g:=0
-       40 IF aap<>1 THEN SYS assert,FALSE
-       50 IF aap#<>2 THEN SYS assert,FALSE
-       60 IF f#<>0 OR g<>0 THEN SYS assert,FALSE
+       40 sys assert, aap=1
+       50 sys assert, aap#=2
+       60 sys assert, f#=0 and g=0
        70 //
-       80 PRINT "All ok"
+       80 PRINT "Ok"
        90 //
       100 FUNC aap CLOSED
       110   f#:=1

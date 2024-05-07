@@ -1,0 +1,14 @@
+       10 // String multiplication test program
+       20 //
+       30 DIM a$(3)
+       40 drawbox(5, 3, a$)
+       50 SYS assert, a$(1)="+---+"
+       60 SYS assert, a$(2)="|   |"
+       70 SYS assert, a$(3)="+---+"
+       80 PRINT "Ok"
+       90 //
+      100 PROC drawbox(x#, y#, REF a$()) CLOSED
+      110   a$(1):="+"+("-"*(x#-2))+"+"
+      120   FOR i#:=1 TO y#-2 DO a$(i#+1):="|"+(" "*(x#-2))+"|"
+      130   a$(y#):="+"+("-"*(x#-2))+"+"
+      140 ENDPROC drawbox

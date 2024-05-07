@@ -1,20 +1,28 @@
-       10 // NAME sample program
+       10 // NAME test program
        20 //
        30 a$:="Visser"
        40 aap(naam$+" "+a$)
-       50 //
-       60 PROC aap(NAME fullname$)
-       70   naam$:="Jos"
-       80   PRINT fullname$
-       90   naam$:="Patrick"
-      100   PRINT fullname$
-      110   naam$:="Piet"
-      120   PRINT fullname$
-      130   naam$:="Yvonne"
-      140   olifant("The name is "+fullname$)
-      150 ENDPROC
-      160 //
-      170 PROC olifant(NAME f$) CLOSED
-      180   naam$:="Tosca"
-      190   PRINT f$  // Remember, NAMEs are evaluated IN THEIR CALLING ENVIRONMENT!
-      200 ENDPROC
+       50 PRINT "Ok"
+       60 //
+       70 PROC aap(NAME fullname$)
+       80   naam$:="Jos"
+       90   SYS assert, fullname$=r$
+      100   naam$:="Patrick"
+      110   SYS assert, fullname$=r$
+      120   naam$:="Piet"
+      130   SYS assert, fullname$=r$
+      140   naam$:="Yvonne"
+      150   olifant("The name is "+fullname$)
+      160 ENDPROC aap
+      170 //
+      180 PROC olifant(NAME f$) CLOSED
+      190   naam$:="Tosca"
+      200   SYS assert, f$=r$  // Remember, NAMEs are evaluated IN THEIR CALLING ENVIRONMENT!
+      210 ENDPROC olifant
+      220 //
+      230 FUNC r$
+      240   READ x$
+      250   RETURN x$
+      260 ENDFUNC r$
+      270 //
+      280 DATA "Jos Visser", "Patrick Visser", "Piet Visser", "The name is Yvonne Visser"

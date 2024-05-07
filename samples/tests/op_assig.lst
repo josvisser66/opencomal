@@ -1,33 +1,30 @@
-       10 // op_assign
-       20 // Test assignment operators
-       30 //
-       40 PROC check EXTERNAL "check.sq"
-       50 //
-       60 a:=1
-       70 check(a=1)
-       80 a:+4
-       90 check(a=5)
-      100 a:-8
-      110 check(a=-3)
-      120 //
-      130 b#:=2
-      140 check(b#=2)
-      150 b#:+8
-      160 check(b#=10)
-      170 b#:-10
-      180 check(b#=0)
-      190 //
-      200 c$:="jos"
-      210 check(c$="jos")
-      220 c$:+" visser"
-      230 check(c$="jos visser")
-      240 //
-      250 DIM d$ OF 3
-      260 d$:="jos visser"
-      270 check(d$="jos")
-      280 d$:="j"
-      290 check(d$="j")
-      300 d$:+"os visser"
-      310 check(d$="jos")
-      320 //
-      330 PRINT "All ok"
+       10 // Assignment operator test program
+       20 //
+       30 a:=1
+       40 SYS assert, a=1
+       50 a:+4
+       60 SYS assert, a=5
+       70 a:-8
+       80 SYS assert, a=-3
+       90 //
+      100 b#:=2
+      110 SYS assert, b#=2
+      120 b#:+8.5
+      130 SYS assert, b#=10
+      140 b#:-10
+      150 SYS assert, b#=0
+      160 //
+      170 c$:="jos"
+      180 SYS assert, c$="jos"
+      190 c$:+" visser"
+      200 SYS assert, c$="jos visser"
+      210 //
+      220 DIM d$ OF 3
+      230 d$:="jos visser"
+      240 SYS assert, d$="jos"
+      250 d$:="j"
+      260 SYS assert, d$="j"
+      270 d$:+"os visser"
+      280 SYS assert, d$="jos"
+      290 //
+      300 PRINT "Ok"

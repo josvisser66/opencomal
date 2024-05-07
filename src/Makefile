@@ -42,8 +42,8 @@ ASAN=-fsanitize=address -fno-omit-frame-pointer
 # MacOS
 OS=pdcmac.o pdcposix.o
 CC=gcc
-COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg 
-OSLDOPTS=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline
+COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg $(ASAN)
+OSLDOPTS=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline $(ASAN)
 
 # Linux
 # OS=pdclinux.o pdcposix.o

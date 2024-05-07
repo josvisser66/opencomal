@@ -1,6 +1,4 @@
-       10 // PI sample program
+       10 // PI test program
        20 //
-       30 PRINT "Pi = ";
-       40 PRINT USING "#.################": PI
-       50 IF INT(PI*100)<>314 THEN SYS assert,FALSE
-       60 PRINT "All ok"
+       30 SYS assert, INT(PI*10000)=31415
+       40 PRINT "Ok"

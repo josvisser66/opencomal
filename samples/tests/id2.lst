@@ -1,15 +1,28 @@
-       10 // Identifier sample program
+       10 // Identifier test program
        20 //
        30 aap:=1
-       40 aap_aap:=1
-       50 aap'aap:=1
+       40 aap_aap:=2
+       50 aap'aap:=3
        60 //
        70 // Now for some weird consequences
        80 //
-       90 'aap':=2
-      100 _aap_:=3
-      110 _:=1
-      120 ':=1
-      130 ''_'':=9
-      140 '$:="hallo"
-      150 _$:="hello"
+       90 'aap'#:=4
+      100 _aap_:=5
+      110 _:=6
+      120 ':=7
+      130 ''_'':=8
+      140 '$:="9"
+      150 _$:="10"
+      160 //
+      170 SYS assert, aap=1
+      180 SYS assert, aap_aap=2
+      190 SYS assert, aap'aap=3
+      200 SYS assert, 'aap'#=4
+      210 SYS assert, _aap_=5
+      220 SYS assert, _=6
+      230 SYS assert, '=7
+      240 SYS assert, ''_''=8
+      250 SYS assert, '$="9"
+      260 SYS assert, _$="10"
+      270 //
+      280 PRINT "Ok"

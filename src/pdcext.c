@@ -82,6 +82,7 @@ PUBLIC int ext_sys_exp(struct exp_list *exproot, void **result, enum
         VAL_TYPE *type) {
     char *cmd;
     int *flag;
+    struct var_item *var;
 
     cmd = exp_cmd(exproot->exp);
     exproot = exproot->next;
@@ -256,7 +257,7 @@ PRIVATE long int_arg(struct exp_list *exproot) {
         run_error(TYPE_ERR,
                   "Parameter should be an integer");
 
-    val = *(long *)result;
+    val = *(long *) result;
     cell_free(result);
 
     return val;
@@ -316,21 +317,21 @@ PRIVATE int sys_autolist(struct exp_list *exproot) {
 }
 
 PRIVATE int sys_assert(struct exp_list *exproot) {
-  void *result;
-  enum VAL_TYPE type;
+    void *result;
+    enum VAL_TYPE type;
 
-  for (exproot = exproot->next; exproot; exproot = exproot->next) {
-    calc_exp(exproot->exp, &result, &type);
+    for (exproot = exproot->next; exproot; exproot = exproot->next) {
+        calc_exp(exproot->exp, &result, &type);
 
-    if (type != V_INT || !*(long *)result) {
-      cell_free(result);
-      run_error(SYS_ERR, "Assertion failed");
+        if (type != V_INT || !*(long *) result) {
+            cell_free(result);
+            run_error(SYS_ERR, "Assertion failed");
+        }
+
+        cell_free(result);
     }
 
-    cell_free(result);
-  }
-
-  return 0;
+    return 0;
 }
 
 PRIVATE int sys_env_changed(struct exp_list *exproot) {

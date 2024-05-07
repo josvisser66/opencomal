@@ -1,0 +1,20 @@
+       10 // SPC# test program
+       20 //
+       30 FUNC my_spc$(n#) CLOSED
+       40   a$(n#:n#):=" "
+       50   RETURN a$
+       60 ENDFUNC my_spc$
+       70 //
+       80 b$:=SPC$(163840)
+       90 check(b$, 163840)
+      100 b$:=my_spc$(163840)
+      110 check(b$, 163840)
+      120 //
+      130 PROC check(b$, l#) CLOSED
+      140   SYS assert, LEN(b$)=l#
+      150   FOR f#:=1 TO l# DO
+      160     SYS assert, b$(f#:f#)=" "
+      170   ENDFOR f#
+      180 ENDPROC check
+      190 //
+      200 PRINT "Ok"

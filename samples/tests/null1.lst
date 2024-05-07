@@ -1,4 +1,5 @@
-       10 // NULL sample program
+       10 // NULL test program
        20 //
        30 FOR f:=1 TO 100 DO NULL
-       40 PRINT "All ok"
+       40 NULL
+       50 PRINT "Ok"

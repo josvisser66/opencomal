@@ -24,7 +24,9 @@
 #include <errno.h>
 
 #ifndef OS_MSDOS
-#include <unistd.h>    
+
+#include <unistd.h>
+
 #else
 #include <io.h>
 #endif
@@ -54,9 +56,9 @@ PUBLIC void *exp_lval(struct expression *exp, enum VAL_TYPE *type,
     struct exp_list *walke;
     struct arr_dim *walkd;
     union var_data HUGE_POINTER
-            *vdata;
+    *vdata;
     void HUGE_POINTER
-            *lval = NULL;
+    *lval = NULL;
 
     if (exp->optype == T_EXP_IS_NUM || exp->optype == T_EXP_IS_STRING)
         exp = exp->e.exp;
@@ -123,9 +125,9 @@ PUBLIC void *exp_lval(struct expression *exp, enum VAL_TYPE *type,
 
             vdata = (union var_data *) var_data(*varp);
             lval =
-                    (char HUGE_POINTER
-                    *) vdata +
-                    index * type_size(*type);
+            (char HUGE_POINTER
+            *) vdata +
+               index * type_size(*type);
         }
     }
 
@@ -297,11 +299,18 @@ PRIVATE double my_int(double x) {
     return -floor(fabs(x));
 }
 
+PRIVATE double my_sqrt(double x) {
+    if (x < 0)
+        run_error(VAL_ERR, "Complex numbers not supported");
+
+    return sqrt(x);
+}
+
 PRIVATE void check_extra_spaces(char *s) {
     while (*s == ' ') s++;
 
-		if (*s)
-    	run_error(VAL_ERR, "Invalid additional data");
+    if (*s)
+        run_error(VAL_ERR, "Invalid additional data");
 }
 
 PRIVATE void my_val(void **result, enum VAL_TYPE *type) {
@@ -314,8 +323,8 @@ PRIVATE void my_val(void **result, enum VAL_TYPE *type) {
     /* Skip initial spaces */
     while (*s == ' ') s++;
 
-		/* Empty string not allowed */
-    if (!*s) 
+    /* Empty string not allowed */
+    if (!*s)
         run_error(VAL_ERR, "Empty string on VAL");
 
 
@@ -326,20 +335,20 @@ PRIVATE void my_val(void **result, enum VAL_TYPE *type) {
     if (*endptr == '.' || *endptr == 'e' || *endptr == 'E') {
         d = strtod(s, &endptr);
         check_extra_spaces(endptr);
-    	mem_free(*result);
-    	*result = cell_alloc(FLOAT_CPOOL);
-			*((double *)*result) = d;
-    	*type = V_FLOAT;
+        mem_free(*result);
+        *result = cell_alloc(FLOAT_CPOOL);
+        *((double *) *result) = d;
+        *type = V_FLOAT;
 
         return;
     }
 
-		/* Probably an integer */
-		check_extra_spaces(endptr);
+    /* Probably an integer */
+    check_extra_spaces(endptr);
     mem_free(*result);
-		*result = cell_alloc(INT_CPOOL);
-		*((long *)*result) = l;
-		*type = V_INT;
+    *result = cell_alloc(INT_CPOOL);
+    *((long *) *result) = l;
+    *type = V_INT;
 }
 
 PRIVATE struct string *my_chr(void **result, enum VAL_TYPE *type) {
@@ -378,7 +387,7 @@ PRIVATE struct string *my_spc(void **result, enum VAL_TYPE *type) {
     s = STR_ALLOC(RUN_POOL, num);
     s->len = num;
     /* TODO: fix memset for a long argument */
-    memset(s->s, ' ', (size_t)num);
+    memset(s->s, ' ', (size_t) num);
     s->s[num] = 0;
     *type = V_STRING;
     cell_free(*result);
@@ -538,7 +547,7 @@ PRIVATE void exp_unary(struct expression *expr, void **result,
             dfunc = sin;
             break;
         case _SQR:
-            dfunc = sqrt;
+            dfunc = my_sqrt;
             break;
         case _TAN:
             dfunc = tan;
@@ -583,62 +592,38 @@ PRIVATE void check0(int zero) {
     run_error(DIV0_ERR, "Division by Zero (0)");
 }
 
+/* @formatter:off */
 
 PRIVATE void exp_binary_s(int op, void **result, enum VAL_TYPE *type,
-                          struct string HUGE_POINTER
-
-                          *s1,
-                          void *result2,
-                          enum VAL_TYPE type2
-) {
-    struct string HUGE_POINTER
-            *
-            s2;
+                          struct string HUGE_POINTER *s1, void *result2, enum VAL_TYPE type2 ) {
+    struct string HUGE_POINTER * s2;
     long n;
-    char HUGE_POINTER
-            *
-            t;
+    char HUGE_POINTER * t;
 
     if (op == plusSYM) {
-        s2 =
-                (
-                        struct string HUGE_POINTER
-                        *)
-                        result2;
+        s2 = ( struct string HUGE_POINTER *) result2;
         s1 = STR_REALLOC(s1, s1->len + s2->len);
-        *
-                result = str_cat(s1, s2);
-        *
-                type = V_STRING;
+        *result = str_cat(s1, s2);
+        *type = V_STRING;
         mem_free(s2);
     } else if (op == inSYM) {
-        s2 =
-                (
-                        struct string HUGE_POINTER
-                        *)
-                        result2;
-        *
-                result = val_int(str_search(s1, s2), NULL, type);
+        s2 = ( struct string HUGE_POINTER *) result2;
+        *result = val_int(str_search(s1, s2), NULL, type);
         mem_free(s1);
         mem_free(s2);
     } else if (op == timesSYM) {
         n = val_mustbelong(result2, type2, 1);
-        s2 = str_make2(RUN_POOL, n);
+        s2 = str_make3(RUN_POOL, n*s1->len);
 
-        for (
-                t = s2->s;
-                n;
-                n--, t += s1->len)
-            my_strcpy(t, s1
-                    ->s);
+        for ( t = s2->s; n; n--, t += s1->len) my_strcpy(t, s1 ->s);
 
-        *
-                result = s2;
-        *
-                type = V_STRING;
+        *result = s2;
+        *type = V_STRING;
     } else
         fatal("exp_binary_s illegal non-relop");
 }
+
+/* @formatter:on */
 
 PRIVATE void exp_binary_i(int op, void **result, enum VAL_TYPE *type,
                           long *i1, long *i2) {
@@ -805,18 +790,24 @@ PRIVATE void exp_rnd(struct expression *exp, double **result,
 
     sys_rand(&n, &max);
     d = (double) n / (double) max;
+    // my_printf(MSG_DEBUG, 0, "sys_rand: %d %d, %lf, ", n, max, d);
 
-    if (exp1 == NULL && exp2 == NULL); /* Do nothing, d has the right value */
-    else if (exp1 == NULL && exp2 != NULL) {
-        d2 = floor(val_double(exp2));
-        d = ROUND(d * d2);
-    } else if (exp1 != NULL && exp2 != NULL) {
+    if (exp1 == NULL && exp2 == NULL) /* Nothing to do,d has the right value */
+        ;
+    else if (exp1 == NULL && exp2 != NULL)
+        d = floor(d * (1 + val_double(exp2)));
+    else if (exp1 != NULL && exp2 != NULL) {
         d1 = floor(val_double(exp1));
         d2 = floor(val_double(exp2));
 
-        if (d1 >= d2) run_error(RND_ERR, "RND(x,y) argument error (x>=y)");
-
-        d = ROUND((d2 - d1) * d + d1);
+        if (d1 == d2)
+            d = d1;
+        else if (d1 > d2)
+            run_error(RND_ERR, "RND(x,y) argument error (x>=y)");
+        else {
+            d = floor((d2 - d1 + 1) * d + d1);
+            // my_printf(MSG_DEBUG, 1, "%lf", d);
+        }
     } else
         fatal("exp_rnd internal error #1");
 
@@ -854,9 +845,9 @@ PRIVATE void exp_gets(void **result, enum VAL_TYPE *type,
     } else if (f->mode != readSYM)
         run_error(GETS_ERR, "File not open for READ");
 
-    s = str_make3(RUN_POOL, l2);  
+    s = str_make3(RUN_POOL, l2);
     /* TODO: Fix long/size_t */
-    n = read(f->hfno, s->s, (size_t)l2);
+    n = read(f->hfno, s->s, (size_t) l2);
 
     if (n < 0)
         run_error(GETS_ERR, "Error reading file");

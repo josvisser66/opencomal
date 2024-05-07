@@ -1,25 +1,22 @@
-       10 // WRITE sample program
+       10 // WRITE test program
        20 //
-       30 TRAP
-       40   DELETE "ofile8"
-       50 ENDTRAP
-       60 //
-       70 DIM a$(20)
-       80 FOR f:=1 TO 20 DO a$(f):="Number "+STR$(f)
-       90 f:-1
-      100 OPEN FILE 1, "ofile8", WRITE 
-      110 WRITE FILE 1: f, a$()
-      120 CLOSE
-      130 //
-      140 OPEN FILE 1, "ofile8", READ 
-      150 READ FILE 1: g
-      160 IF g<>20 THEN SYS assert,FALSE
-      170 DIM b$(g)
-      180 READ FILE 1: b$
-      190 CLOSE
-      200 //
-      210 FOR f:=1 TO g DO
-      220   IF b$(f)<>"Number "+STR$(f) THEN SYS assert,FALSE
-      230 ENDFOR
-      240 //
-      250 PRINT "All ok"
+       30 PROC deliet EXTERNAL "deliet.sq"
+       40 deliet("ofile8")
+       50 //
+       60 DIM a$(20)
+       70 FOR f:=1 TO 20 DO a$(f):="Number "+STR$(f)
+       80 f:-1
+       90 OPEN FILE 1, "ofile8", WRITE 
+      100 WRITE FILE 1: f, a$()
+      110 CLOSE
+      120 //
+      130 OPEN FILE 1, "ofile8", READ 
+      140 READ FILE 1: g
+      150 SYS assert, g=20
+      160 DIM b$(g)
+      170 READ FILE 1: b$
+      180 CLOSE
+      190 //
+      200 FOR f:=1 TO g DO SYS assert, b$(f)="Number "+STR$(f)
+      210 //
+      220 PRINT "Ok"

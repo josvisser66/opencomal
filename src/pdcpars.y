@@ -1552,10 +1552,6 @@ stringexp2	:	stringexp2 plusSYM string_factor
 				$$=pars_exp_binary(plusSYM,$1,$3);
 			}
 		|	string_factor
-		|	stringexp2 timesSYM numexp2
-			{
-				$$=pars_exp_binary(timesSYM,$1,$3);
-			}
 		;
 
 opt_stringexp	:	stringexp
@@ -1569,6 +1565,10 @@ string_factor	:	strlvalue2
 		|	string_factor substr_spec
 			{
 				$$=pars_exp_substr($1,&$2);
+			}
+		|	string_factor timesSYM numexp2
+			{
+				$$=pars_exp_binary(timesSYM,$1,$3);
 			}
 		|	tnrsSYM lparenSYM numexp2 rparenSYM
 			{

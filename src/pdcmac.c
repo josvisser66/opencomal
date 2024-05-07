@@ -351,6 +351,7 @@ PUBLIC int sys_yn(int stream, char *prompt) {
 PRIVATE int do_get(int stream, char *line, int maxlen, char *prompt,
                    int cursor) {
     int escape = 0;
+    char *rl;
 
     rl_num_chars_to_read = maxlen - 1;
     edit_line = line;
@@ -358,9 +359,14 @@ PRIVATE int do_get(int stream, char *line, int maxlen, char *prompt,
     getyx(win, gety, getx);
     addstr(line);
     refresh();
-    strcpy(line, readline(""));
-    move(gety + rl_end / width, getx + rl_end % width);
-    addch('\n');
+    rl = readline("");
+
+    if (rl) {
+        strcpy(line, rl);
+        move(gety + rl_end / width, getx + rl_end % width);
+        addch('\n');
+    } else
+            *line = '\n';
 
     escape = sys_escape();
     refresh();

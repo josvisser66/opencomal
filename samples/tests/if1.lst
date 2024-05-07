@@ -1,30 +1,30 @@
-       10 // IF sample program
+       10 // IF test program
        20 //
        30 a:=4
        40 b:=8
        50 //
-       60 IF a=b THEN PRINT "4=8, something is wrong"
+       60 IF a=b THEN SYS assert, FALSE
        70 //
        80 IF a<>b THEN
-       90   PRINT "4<>8"
-      100 ENDIF
-      110 //
-      120 IF a=b THEN
-      130   PRINT "4=8?"
-      140 ELSE
-      150   PRINT "4<>8"
+       90   NULL
+      100 ELSE
+      110   SYS assert, FALSE
+      120 ENDIF
+      130 //
+      140 IF a=b THEN
+      150   SYS assert, FALSE
       160 ENDIF
       170 //
       180 IF a=b THEN
-      190   PRINT "4=8?"
+      190   SYS assert, FALSE
       200 ELIF a>b
-      210   PRINT "4>8?"
+      210   SYS assert, FALSE
       220 ELIF a<b
-      230   PRINT "4<8"
+      230   NULL
       240 ELIF a<=b
-      250   PRINT "This will not be processed"
+      250   SYS asser, FALSE  // Should be caught earlier
       260 ELSE
-      270   PRINT "This will not be processed"
+      270   SYS asser, FALSE  // Should be caught earlier
       280 ENDIF
-      290 
-      300 PRINT "If the above makes sense, it might be ok"
+      290 //
+      300 PRINT "Ok"

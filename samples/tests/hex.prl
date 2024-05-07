@@ -1,4 +1,5 @@
        10 // A function for converting a number to hex
+       15 //
        20 FUNC hex$(n#) CLOSED
        30   FUNC hexdigit$(n#)
        40     RETURN "0123456789ABCDEF"(n#+1:n#+1)

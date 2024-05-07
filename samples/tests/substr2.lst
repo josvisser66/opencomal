@@ -1,9 +1,10 @@
-       10 DIM a$ OF 26
-       20 DIM letter$(26) OF 1
-       30 FOR char#:=1 TO 26 DO
-       40   letter$(char#):=CHR$(char#+ORD("A")-1)
-       50   a$(:char#:):=letter$(char#)
-       60 ENDFOR char#
-       70 PRINT a$
-       80 IF a$<>"ABCDEFGHIJKLMNOPQRSTUVWXYZ" THEN SYS assert,FALSE
-       90 PRINT "All ok"
+       10 // Substring test program
+       20 //
+       30 DIM a$ OF 26
+       40 DIM letter$(26) OF 1
+       50 FOR char#:=1 TO 26 DO
+       60   letter$(char#):=CHR$(char#+ORD("A")-1)
+       70   a$(:char#:):=letter$(char#)
+       80 ENDFOR char#
+       90 SYS assert, a$="ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+      100 PRINT "Ok"

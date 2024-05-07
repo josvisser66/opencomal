@@ -1,6 +1,4 @@
-       10 // NOT() sample program
+       10 // NOT() test program
        20 //
-       30 a:=TRUE=NOT(FALSE)
-       40 b:=FALSE=NOT(TRUE)
-       50 IF a<>b OR a<>1 THEN SYS assert,FALSE
-       60 PRINT "All ok"
+       30 SYS assert, NOT(FALSE) AND NOT(NOT(TRUE))
+       40 PRINT "Ok"

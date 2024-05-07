@@ -1,18 +1,8 @@
-       10 // RND() sample program
+       10 // RND() test program
        20 //
        30 DIM count#(0:1)
-       40 PAGE
-       50 PRINT "Count number of heads and tails"
-       60 //
-       70 FOR f#:=1 TO 1000000 DO
-       80   a#:=RND(1)
-       90   count#(a#):+1
-      100   IF f# MOD 10000=0 THEN
-      110     CURSOR 1,a#+4
-      120     PRINT count#(a#);
-      130   ENDIF
-      140 ENDFOR f#
-      150 PRINT 
-      160 PRINT count#()
-      170 SYS assert, ABS(count#(0)-count#(1))<2000
-      180 PRINT "All ok"
+       40 n#:=1000000
+       50 FOR f#:=1 TO n# DO a#:=RND(1); count#(a#):+1  // Done this way because of the :+ bug.
+       60 SYS assert, count#(0)+count#(1)=n#
+       70 SYS assert, ABS(count#(0)-count#(1))<2000
+       80 PRINT "Ok"

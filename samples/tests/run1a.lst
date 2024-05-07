@@ -1,4 +1,3 @@
-       10 // RUN sample program
+       10 // RUN test program
        20 //
-       30 PRINT "Hello from run1a"
-       40 PRINT "All ok"
+       40 PRINT "Ok"

@@ -1,13 +1,9 @@
-       10 // READ/DATA sample program
+       10 // READ/DATA test program
        20 //
        30 a:=1
        40 a$:="Jos "
        50 READ b, b$
-       60 PRINT b
-       70 IF b<>2 THEN SYS assert,FALSE
-       80 PRINT b$
-       90 IF b$<>"Jos Visser" THEN SYS assert,FALSE
-      100 //
-      110 PRINT "All ok"
-      120 //
-      130 DATA a+1, a$+"Visser"
+       60 SYS assert, b=2 AND b$="Jos Visser"
+       70 PRINT "Ok"
+       80 //
+       90 DATA a+1, a$+"Visser"

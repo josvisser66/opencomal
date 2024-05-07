@@ -1,6 +1,6 @@
        10 // SGN() sample program
        20 //
-       30 IF SGN(-4.500000)<>-1 THEN SYS assert,FALSE
-       40 IF SGN(4.600000)<>1 THEN SYS assert,FALSE
-       50 IF SGN(0)<>0 THEN SYS assert,FALSE
-       60 PRINT "All ok"
+       30 sys assert, SGN(-4.5)=-1
+       40 sys assert, SGN(4.6)=1
+       50 sys assert, SGN(0)=0
+       60 PRINT "Ok"

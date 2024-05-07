@@ -1,14 +1,9 @@
-       10 // SELECT OUTPUT sample program
+       10 // SELECT OUTPUT test program
        20 //
-       30 TRAP
-       40   DELETE "ofile"
-       50 ENDTRAP
-       60 //
-       70 SELECT OUTPUT "ofile"
-       80 FOR f:=1 TO 10 DO
-       90   PRINT "Output line ";f
-      100 ENDFOR
-      110 SELECT OUTPUT ""
-      120 //
-      130 PRINT "Output written"
-      140 RUN "selin1.sq"
+       30 PROC deliet EXTERNAL "deliet.sq"
+       40 deliet("ofile")
+       50 SELECT OUTPUT "ofile"
+       60 FOR f:=1 TO 10 DO PRINT "Output line ";f
+       70 SELECT OUTPUT ""
+       80 //
+       90 RUN "selin1.sq"

@@ -1,9 +1,11 @@
-       10 i:=1
-       20 REPEAT NULL UNTIL fun
-       30 IF i<>21 THEN SYS assert,FALSE
-       40 PRINT "all ok"
-       50 //
-       60 FUNC fun
-       70   i:=i+1
-       80   RETURN i>20
-       90 ENDFUNC fun
+       10 // REPEAT/UNTIL test program
+       20 //
+       30 i:=1
+       40 REPEAT NULL UNTIL done
+       50 SYS assert, i=21
+       60 PRINT "Ok"
+       70 //
+       80 FUNC done
+       90   i:+1
+      100   RETURN i>20
+      110 ENDFUNC done

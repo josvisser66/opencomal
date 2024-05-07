@@ -1,10 +1,10 @@
-       10 // PROC sample program
+       10 // PROC test program
        20 //
        30 aap'olifant:=0
        40 tijger'olifant:=0
        50 aap
-       60 IF aap'olifant<>tijger'olifant OR aap'olifant<>1 THEN SYS assert,FALSE
-       70 PRINT "All ok"
+       60 SYS assert, aap'olifant=tijger'olifant AND aap'olifant=1
+       70 PRINT "Ok"
        80 //
        90 PROC aap
       100   olifant
@@ -12,23 +12,19 @@
       120   //
       130   PROC olifant
       140     aap'olifant:+1
-      150     PRINT "In aap.olifant"
-      160   ENDPROC
-      170   //
-      180 ENDPROC
-      190 //
-      200 PROC tijger
-      210   PRINT "In tijger"
-      220   olifant
-      230   //      
-      240   PROC olifant
-      250     tijger'olifant:+1
-      260     PRINT "In tijger.olifant"
-      270   ENDPROC
-      280   //
-      290 ENDPROC
-      300 //
-      310 PROC olifant
-      320   PRINT "In olifant"
-      330   SYS assert,FALSE
-      340 ENDPROC
+      150   ENDPROC olifant
+      160   //
+      170 ENDPROC aap
+      180 //
+      190 PROC tijger
+      200   olifant
+      210   //      
+      220   PROC olifant
+      230     tijger'olifant:+1
+      240   ENDPROC olifant
+      250   //
+      260 ENDPROC tijger
+      270 //
+      280 PROC olifant
+      290   SYS assert, FALSE  // This one should never be called.
+      300 ENDPROC olifant

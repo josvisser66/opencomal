@@ -1,13 +1,11 @@
-       10 // PROC sample program
+       10 // PROC test program
        20 //
-       30 aap(1, 2.500000, "Hallo")
-       40 PRINT "All ok"
-       50 //
-       60 PROC aap(a#, b, c$)
-       70   PRINT a#
-       80   IF a#<>1 THEN SYS assert,FALSE
-       90   PRINT b
-      100   IF b<>2.500000 THEN SYS assert,FALSE
-      110   PRINT c$
-      120   IF c$<>"Hallo" THEN SYS assert,FALSE
-      130 ENDPROC
+       30 aa#:=1; bb:=2.5; cc$:="Hallo"
+       40 aap(aa#, bb, cc$)
+       50 SYS assert, aa#=1 AND bb=2.5 AND cc$="Hallo"
+       60 PRINT "Ok"
+       70 //
+       80 PROC aap(a#, b, c$)
+       90   SYS assert, a#=1 AND b=2.5 AND c$="Hallo"
+      100   a#:=2; b:=5.2; c$:="Hello"
+      110 ENDPROC aap

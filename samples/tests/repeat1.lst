@@ -1,9 +1,11 @@
-       10 // REPEAT/UNTIL sample program
+       10 // REPEAT/UNTIL test program
        20 //
        30 i:=0
        40 REPEAT
        50   i:+1
        60 UNTIL i>10
        70 //
-       80 IF i<>11 THEN SYS assert,FALSE
-       90 PRINT "All ok"
+       80 REPEAT i:+1 UNTIL i>20
+       90 //
+      100 SYS assert, i=21
+      110 PRINT "Ok"

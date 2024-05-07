@@ -1,17 +1,6 @@
-       10 // SIN() sample program
+       10 // SIN() and COS() sample program
        20 //
-       30 PAGE
-       40 PRINT "Sinus"
-       50 FOR f:=0 TO 2*PI STEP PI/32 DO
-       60   plot(f, SIN(f))
-       70 ENDFOR
-       80 //
-       90 CURSOR 1,23
-      100 PRINT "If the above looks like a sine wave, all might be ok"
-      110 //
-      120 PROC plot(x, y)
-      130   x#:=1+INT(x*10)
-      140   y#:=11+10*y
-      150   CURSOR x#,y#
-      160   PRINT "*";
-      170 ENDPROC
+       30 FOR f:=0 TO 2*PI STEP PI/32 DO
+       40   SYS assert, COS(f)-SIN(f+PI/2)<0.0000001
+       50 ENDFOR f
+       60 PRINT "Ok"

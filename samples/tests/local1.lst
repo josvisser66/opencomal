@@ -6,20 +6,18 @@
        60 reeks:=9
        70 aap
        80 //
-       90 PRINT a
-      100 IF a<>1 THEN SYS assert,FALSE
-      110 PRINT b$
-      120 IF b$<>"Jos Visser" THEN SYS assert,FALSE
-      130 FOR f:=1 TO 3 DO
-      140   PRINT reeks(f)
-      150   IF reeks(f)<>9 THEN SYS assert,FALSE
-      160 ENDFOR
-      170 //
-      180 PRINT "All ok"
-      190 //
-      200 PROC aap
-      210   LOCAL a, b$, c$ OF 1, reeks(-10:-3)
-      220   a:=99
-      230   b$:="visser, jos"
-      240   reeks:=-100
-      250 ENDPROC
+       90 SYS assert, a=1 AND b$="Jos Visser"
+      100 FOR f:=1 TO 3 DO
+      110   SYS assert, reeks(f)=9
+      120 ENDFOR f
+      130 //
+      140 PRINT "Ok"
+      150 //
+      160 PROC aap
+      170   LOCAL a, b$, c$ OF 1, reeks(-10:-3)
+      180   a:=99
+      190   b$:="visser, jos"
+      200   reeks:=-100
+      210   SYS assert, a=99 AND b$="visser, jos"
+      220   FOR f#:=-10 TO -3 DO SYS assert, reeks(f#)=-100
+      230 ENDPROC aap

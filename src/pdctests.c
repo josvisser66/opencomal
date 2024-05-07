@@ -38,7 +38,7 @@ PRIVATE void save_all(char *testdir) {
         sprintf(buf, "%s/%s", INPUT_DIR, de->d_name);
         puts(buf);
         do_enter(buf);
-        do_list(NULL, 1, LONG_MAX);
+        // do_list(NULL, 1, LONG_MAX);
 
         sprintf(buf, "%s/%s", testdir, de->d_name);
         dot = strrchr(buf, '.');
@@ -75,7 +75,7 @@ PRIVATE int run_test(char *filename) {
 
     printf("Running %s\n", filename);
     prog_load(filename);
-    do_list(NULL, 1, LONG_MAX);
+    // do_list(NULL, 1, LONG_MAX);
 
     restart_code = setjmp(RESTART);
 

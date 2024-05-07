@@ -3,15 +3,15 @@
        30 TRAP
        40   aap
        50 HANDLER
-       60   PRINT "Expected error occurred ";ERRTEXT$
+       60   SYS assert, ERRLINE=160
        70 ENDTRAP
        80 //
-       90 PRINT "All ok"
+       90 PRINT "Ok"
       100 //
       110 PROC aap CLOSED
       120   olifant
-      130 ENDPROC
+      130 ENDPROC aap
       140 //
       150 PROC olifant
       160   PRINT 1/0
-      170 ENDPROC
+      170 ENDPROC olifant

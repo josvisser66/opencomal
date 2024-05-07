@@ -1,10 +1,15 @@
-       10 // SQR() sample program
+       10 // SQR() test program
        20 //
        30 WHILE NOT(EOD) DO
        40   READ a, b
-       50   IF SQR(a)-b>0.000010 THEN SYS assert,FALSE
+       50   SYS assert, SQR(a)-b<0.000001
        60 ENDWHILE
        70 //
-       80 PRINT "All ok"
-       90 //
-      100 DATA 1, 1, 2, 1.414210, 3, 1.732050, 4, 2, 9, 3, 16, 4, 25, 5, 625, 25, 100, 10
+       80 TRAP
+       90   a:=SQR(-1)
+      100   SYS assert, FALSE
+      110 ENDTRAP
+      120 //
+      130 PRINT "Ok"
+      140 //
+      150 DATA 1, 1, 2, 1.414213562373095, 3, 1.732050807568877, 4, 2, 9, 3, 16, 4, 25, 5, 625, 25, 100, 10

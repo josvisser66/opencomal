@@ -1,11 +1,10 @@
-       10 // INT() sample program
+       10 // INT() test program
        20 //
        30 WHILE NOT(EOD) DO
        40   READ a, b#
-       50   PRINT INT(a)
-       60   IF INT(a)<>b# THEN SYS assert,FALSE
-       70 ENDWHILE
-       80 //
-       90 PRINT "All ok"
-      100 //
-      110 DATA 1, 1, -1, -1, 2.500000, 2, -2.500000, -2, 0.001000, 0, -0.001000, 0
+       50   SYS assert, INT(a)=b#
+       60 ENDWHILE
+       70 //
+       80 PRINT "Ok"
+       90 //
+      100 DATA 1, 1, -1, -1, 2.5, 2, -2.5, -2, 0.001, 0, -0.001, 0

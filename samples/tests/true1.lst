@@ -1,6 +1,5 @@
-       10 // TRUE sample program
+       10 // TRUE test program
        20 //
-       30 PRINT TRUE
-       40 PRINT 1=1
-       50 IF (1=1)<>TRUE THEN SYS assert,FALSE
-       60 PRINT "All ok"
+       30 SYS assert, TRUE
+       40 SYS assert, (1=1)=TRUE
+       50 PRINT "Ok"

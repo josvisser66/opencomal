@@ -1,26 +1,22 @@
        10 // READ FILE sample program
        20 //
-       30 deliet("ofile11")
-       40 //
-       50 DIM a$(10)
-       60 //
+       30 PROC deliet EXTERNAL "deliet.sq"
+       40 deliet("ofile11")
+       50 //
+       60 DIM a$(10)
        70 FOR f:=1 TO 10 DO a$(f):="Number "+STR$(f)
        80 //
        90 OPEN FILE 1, "ofile11", WRITE 
       100 WRITE FILE 1: a$()
-      110 //
-      120 CLOSE FILE 1
-      130 //
-      140 a$:=""  // Assignment of array
-      150 //
-      160 OPEN FILE 1, "ofile11", READ 
-      170 READ FILE 1: a$  // READ FILE of array()
-      180 CLOSE
-      190 //
-      200 FOR f:=1 TO 10 DO
-      210   PRINT a$(f)
-      220   IF a$(f)<>"Number "+STR$(f) THEN SYS assert,FALSE
-      230 ENDFOR
-      240 PRINT "All ok"
-      250 //
-      260 PROC deliet EXTERNAL "deliet.sq"
+      110 CLOSE FILE 1
+      120 //
+      130 a$:=""  // Assignment of array
+      140 //
+      150 OPEN FILE 1, "ofile11", READ 
+      160 READ FILE 1: a$  // READ FILE of array()
+      170 CLOSE
+      180 //
+      190 FOR f:=1 TO 10 DO SYS assert, a$(f)="Number "+STR$(f)
+      200 //
+      210 deliet("ofile11")
+      220 PRINT "Ok"
