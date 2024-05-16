@@ -1,0 +1,5 @@
+# Output of make -f Makefile.dos dosprep
+pdclex.c
+pdcpars.c
+pdcpars.h
+pdcpars.output

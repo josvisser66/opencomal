@@ -72,7 +72,7 @@ LDOPTS=-lm $(OSLDOPTS)
 all:		buildinfo $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
 
 tests:		test_build
-		cd ../samples/tests && ../../bin/$(TARG3)
+		../bin/$(TARG3) ../samples/tests
 
 test_build:		$(TARG3)
 
