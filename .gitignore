@@ -1,8 +1,10 @@
+.DS_Store
 CVS/
 bin/opencomal
 bin/opencomal_defsys
 bin/opencomalrun
 bin/opencomalrun_defsys
+bin/opencomal_tests
 *.exe
 *.EXE
 *.o
