@@ -135,3 +135,8 @@
 	  interpreter is in HALTED state (program was stopped but could
 	  be continued).
 	- Added the STATIC command (also see "whitepaper1.txt".)
+
+0.2.10:
+  - Implemented webasm target
+	- Many bug fixes ater running under address sanitizer
+	- Made progress on the DOS target
