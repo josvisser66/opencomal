@@ -36,27 +36,28 @@ OBJ3=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o  \
 	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
 	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdccomp.o pdccexp.o
 
-# Choose OS below
+# Determine the operating system
+UNAME_S := $(shell uname -s)
+
 ASAN=-fsanitize=address -fno-omit-frame-pointer
 
-# MacOS
-OS=pdcmac.o pdcposix.o
-CC=gcc
-COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg $(ASAN)
-OSLDOPTS=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline $(ASAN)
-
-# Linux
-# OS=pdclinux.o pdcposix.o
-# CC=gcc
-# COPTS=-c -ggdb -pedantic -Wall -DOS_LINUX $(PROFILE) $(ASAN)
-# COPTS=-c -pedantic -Wall -DOS_LINUX $(PROFILE)
-# OSLDOPTS=$(ASAN) -lncurses -lreadline
-
-# Webasm
-# OS=pdcwasm.c
-# CC=emcc
-# COPTS=-c
-# OSLDOPTS=-sEXPORTED_RUNTIME_METHODS=stringToNewUTF8 -sASYNCIFY --preload-file ../samples@/ -sSTACK_SIZE=131072
+ifeq ($(UNAME_S), Darwin)
+	OS=pdcmac.o pdcposix.o
+	CC=clang
+	COPTS=-c -Wall -ggdb -DOS_MAC $(PROFILE) -I/opt/homebrew/opt/readline/include -pg $(ASAN)
+	OSLDOPTS=-lncurses  -L/opt/homebrew/opt/readline/lib -lreadline $(ASAN)
+else ifeq ($(UNAME_S), Linux)
+	OS=pdclinux.o pdcposix.o
+	CC=gcc
+	COPTS=-c -ggdb -pedantic -Wall -DOS_LINUX $(PROFILE) $(ASAN)
+	# COPTS=-c -pedantic -Wall -DOS_LINUX $(PROFILE)
+	OSLDOPTS=$(ASAN) -lncurses -lreadline
+else ifeq ($(UNAME_S), Webasm)
+	OS=pdcwasm.c
+	CC=emcc
+	COPTS=-c
+	OSLDOPTS=-sEXPORTED_RUNTIME_METHODS=stringToNewUTF8 -sASYNCIFY --preload-file ../samples@/ -sSTACK_SIZE=131072
+endif
 
 # C compiler
 LDOPTS=-lm $(OSLDOPTS)
@@ -97,7 +98,7 @@ $(TARG3):	 $(OBJ3) $(DSYS)
 
 
 buildinfo:		
-		../tools/genversion
+		./genversion
 
 pdcpars.tab.c:	pdcpars.y
 		bison -vd pdcpars.y
