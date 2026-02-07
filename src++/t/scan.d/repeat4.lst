@@ -1,6 +1,0 @@
-10 repeat
-20 null
-30 repeat
-40 null
-50 until false
-60 until true

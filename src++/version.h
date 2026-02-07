@@ -1,2 +1,0 @@
-#define OPENCOMAL_VERSION "0.4.0"
-#define OPENCOMAL_BUILD "885"

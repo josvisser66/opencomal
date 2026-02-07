@@ -1,8 +1,0 @@
-10 case a of
-20 case b of
-30 when 1
-40 null
-50 endcase
-60 when 2
-70 null
-80 endcase
