@@ -1,7 +1,7 @@
 # This Makefile is for people who just type make whenever
 # they see a Makefile somewhere... :-)
 #
-# Reading the README is a better way
+# Reading the README is a better way.
 
 top:	msg all
 
@@ -24,3 +24,9 @@ tar:	src
 	cd src; make almostclean
 	-cd bin; strip opencomal opencomalrun
 	tools/gentar
+
+container:
+	docker build . -t josv/opencomal:`cat src/VERSION`
+
+run:	container
+	docker run -it josv/opencomal:`cat src/VERSION`
