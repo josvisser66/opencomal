@@ -640,17 +640,9 @@ PUBLIC int line_2cmd(struct comal_line *line) {
 
 PUBLIC struct comal_line *stat_dup(struct comal_line *stat) {
     int memsize = stat_size(stat->cmd);
-    struct comal_line *work;
-    char *to;
-    char *from;
+    struct comal_line *work = (struct comal_line *) mem_alloc(PARSE_POOL, memsize);
 
-    work = (struct comal_line *) mem_alloc(PARSE_POOL, memsize);
-
-    for (to = (char *) work, from = (char *) stat; memsize > 0;
-         memsize--, to++, from++)
-        *to = *from;
-
-    return work;
+    return memcpy(work, stat, memsize);
 }
 
 
