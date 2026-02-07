@@ -82,7 +82,6 @@ PUBLIC int ext_sys_exp(struct exp_list *exproot, void **result, enum
         VAL_TYPE *type) {
     char *cmd;
     int *flag;
-    struct var_item *var;
 
     cmd = exp_cmd(exproot->exp);
     exproot = exproot->next;
