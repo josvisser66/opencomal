@@ -1,0 +1,4 @@
+#!/bin/bash
+
+VERSION=$(<VERSION)
+echo "#define OPENCOMAL_VERSION \"$VERSION\"" >version.h
