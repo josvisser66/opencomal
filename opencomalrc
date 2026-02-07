@@ -1,0 +1,6 @@
+// This file should be in $HOME/.opencomalrc and gets ENTERed when
+// the interpreter starts.
+
+chdir "/opencomal/samples"
+print "Current directory = ";dir$
+print 
