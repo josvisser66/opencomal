@@ -70,6 +70,7 @@ PUBLIC int main(int argc, char *argv[]) {
                 perror("Error when closing SELECT OUTPUT file");
 
         clear_env(curenv);
+        mem_freepool_private(curenv->program_pool);
         mem_tini();
     } else
         my_printf(MSG_DIALOG, 1, "Huh? I am here! Why?");

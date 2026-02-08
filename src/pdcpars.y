@@ -252,6 +252,7 @@ a_comal_line	:	comal_line eolnSYM
 				p_error("Syntax error");
 				yyerrok;
 				c_line.cmd=0;
+				c_line.ld=NULL;
 				YYACCEPT;
 			}
 		;
@@ -274,11 +275,12 @@ comal_line	:	command
 				$$=$1;
 				$$.ld=NULL;
 			}
-		|	optrem
+	|	optrem
 			{
 				$$.cmd=0;
+				$$.ld=NULL;
 			}
-		;
+	;
 		
 optrem		:	remSYM
 		|	/* epsilon */

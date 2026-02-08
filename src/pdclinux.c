@@ -18,6 +18,8 @@
 
 #include <signal.h>
 #include <unistd.h>
+#include <stdlib.h>
+#include <string.h>
 #include <curses.h>
 #include <time.h>
 #include <errno.h>
@@ -31,6 +33,7 @@
 
 PRIVATE int escape = 0;
 PRIVATE WINDOW *win;
+PRIVATE SCREEN *screen;
 
 PRIVATE int width, height;
 PRIVATE int paged = 0, pagern;
@@ -162,7 +165,29 @@ PRIVATE int startup() {
 }
 
 PRIVATE void screen_init() {
-    win = initscr();
+    const char *term = getenv("TERM");
+
+    if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
+        fputs("Error opening terminal: stdin/stdout is not a tty\n", stderr);
+        exit(1);
+    }
+
+    if (!term || !*term || strcmp(term, "unknown") == 0) {
+        if (setenv("TERM", "xterm", 1) != 0) {
+            fputs("Error opening terminal: TERM is not usable\n", stderr);
+            exit(1);
+        }
+        term = getenv("TERM");
+    }
+
+    screen = newterm(NULL, stdout, stdin);
+    if (!screen) {
+        fprintf(stderr, "Error opening terminal: %s\n", term ? term : "(unset)");
+        exit(1);
+    }
+
+    set_term(screen);
+    win = stdscr;
     scrollok(win, TRUE);
     noecho();
     keypad(win, TRUE);
@@ -185,7 +210,12 @@ PRIVATE void screen_init() {
 }
 
 PRIVATE void screen_tini() {
-    endwin();
+    if (screen) {
+        endwin();
+        delscreen(screen);
+        screen = NULL;
+        win = NULL;
+    }
 }
 
 PUBLIC void sys_init() {
@@ -325,6 +355,7 @@ PUBLIC int sys_yn(int stream, char *prompt) {
 PRIVATE int do_get(int stream, char *line, int maxlen, char *prompt,
                    int cursor) {
     int escape = 0;
+    char *input;
 
     rl_num_chars_to_read = maxlen - 1;
     edit_line = line;
@@ -332,7 +363,14 @@ PRIVATE int do_get(int stream, char *line, int maxlen, char *prompt,
     getyx(win, gety, getx);
     addstr(line);
     refresh();
-    strcpy(line, readline(""));
+    input = readline("");
+    if (!input) {
+        line[0] = '\0';
+    } else {
+        strncpy(line, input, maxlen - 1);
+        line[maxlen - 1] = '\0';
+        free(input);
+    }
     move(gety + rl_end / width, getx + rl_end % width);
     addch('\n');
 
