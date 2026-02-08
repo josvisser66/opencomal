@@ -30,3 +30,6 @@ container:
 
 run:	container
 	docker run -it josv/opencomal:`cat src/VERSION`
+
+run-tests:	container
+	docker run --rm josv/opencomal:`cat src/VERSION` /opencomal/bin/opencomal_tests /opencomal/samples/tests
