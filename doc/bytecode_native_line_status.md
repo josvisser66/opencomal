@@ -57,6 +57,7 @@ be used when specific forms are unsupported. Current examples:
 
 - `PRINT` with modifiers
 - `SYS` commands other than `assert`, `env_changed`, `listvars`
-- Assignments with unsupported lvalues (arrays/functions or unsupported slices)
+- Whole-array value assignments/reads (`a:=...`, `a():=...`, passing arrays by value)
+- Function call expression forms
 - Control-flow conditions using unsupported expression forms
 - `DIM`/`LOCAL`/`STATIC` declarations with unsupported bound/length expressions

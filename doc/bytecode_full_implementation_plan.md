@@ -20,7 +20,7 @@ All of the following must be true:
 - Fallback inventory is documented in `doc/bytecode_native_line_status.md`.
 - Compiler support gate: `bc_stmt_supported(...)` in `src/pdcbyte.c`.
 - Runtime fallback path: `BC_OP_NATIVE_LINE` currently dispatches back into `exec_line()`.
-- Expression lowering is partial (notably function/array expression forms are still unsupported).
+- Expression lowering is partial (notably function calls and whole-array value forms are still unsupported).
 
 ## 3. Execution Strategy
 
@@ -168,7 +168,7 @@ Exit criteria:
 Work top-down unless blocked:
 
 - [x] P1: Implement bytecode lowering + VM for `DIM`/`LOCAL`/`STATIC`.
-- [ ] P2: Implement bytecode lowering + VM for array element expression/lvalue handling.
+- [x] P2: Implement bytecode lowering + VM for array element expression/lvalue handling.
 - [ ] P3: Implement `INPUT`/`READ`/`WRITE` + file selection/open/close opcodes end-to-end.
 - [ ] P4: Implement `CASE` family lowering and execution.
 - [ ] P5: Implement `LOOP`/`EXIT` lowering and execution.
@@ -208,6 +208,20 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-11 (P2 completed)
+
+- Implemented bytecode lowering and VM execution for indexed array element loads/stores in expressions and lvalues.
+- Added `BC_OP_LOAD_ELEM` / `BC_OP_STORE_ELEM`, including compiler emission, VM dispatch, and `CLIST` opcode naming.
+- Extended indexed string substring assignment lowering/runtime so `sid(indexes)(from:to):=...` executes in bytecode (`BC_OP_STORE_SUBSTR` now carries index count).
+- Added array-aware support gating for indexed `T_ID` / `T_SID` expression and lvalue forms.
+- Tests run:
+  - `make -C src`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+  - phase-list focus: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_p2_phase` (with `arr1.lst`)
+  - focused: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_p2_focus`
+- Result: build succeeded; full harness returned exit code `0`; focused indexed element + indexed substring test passed in both `RUN` and `CRUN`; `arr1.lst` reaches known whole-array-value limitation (`a:=...`) that remains outside P2 scope.
+- Next concrete item: implement `P3` (`INPUT`/`READ`/`WRITE` + file selection/open/close opcodes end-to-end).
 
 ### 2026-02-11 (P1 completed)
 
