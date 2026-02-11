@@ -17,6 +17,8 @@ the `BC_OP_NATIVE_LINE` fallback in the current bytecode compiler/VM.
 - `SYS` (only for `assert`, `env_changed`, `listvars`)
 - Assignment statements (`:=`, `:+`, `:-`) with supported lvalues/expressions
 - `DIM`, `LOCAL`, `STATIC` (with supported bound/length expressions)
+- `OPEN`, `CLOSE`, `SELECT INPUT`, `SELECT OUTPUT`
+- `INPUT`, `READ`, `WRITE`
 - `END`
 - `STOP` (with or without expression)
 - `IF` / `WHILE` / `REPEAT` / `FOR` (short form and long block forms, when
@@ -41,10 +43,7 @@ The following statement families are not yet fully lowered and still run via
 - `TRAP`, `HANDLER`, `ENDTRAP`, `RETRY`, `EXIT`
 - `EXEC`
 - `RETURN`
-- `OPEN`, `CLOSE`
 - `IMPORT`
-- `SELECT INPUT`, `SELECT OUTPUT`
-- `INPUT`, `READ`, `WRITE`
 - `MODULE`, `ENDMODULE`
 - `PROC`, `ENDPROC`
 - `FUNC`, `ENDFUNC`
@@ -61,3 +60,5 @@ be used when specific forms are unsupported. Current examples:
 - Function call expression forms
 - Control-flow conditions using unsupported expression forms
 - `DIM`/`LOCAL`/`STATIC` declarations with unsupported bound/length expressions
+- Short-form (`line-local`) variants of `OPEN`/`CLOSE`/`SELECT`/`INPUT`/`READ`/`WRITE`
+  still fall back to `native_line`

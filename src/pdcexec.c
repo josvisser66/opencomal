@@ -1227,7 +1227,7 @@ PUBLIC struct file_rec *fsearch(long i) {
 }
 
 
-PRIVATE void exec_open(struct comal_line *line) {
+PUBLIC void exec_open(struct comal_line *line) {
     struct string *name;
     enum VAL_TYPE type;
     struct file_rec *frec;
@@ -1287,7 +1287,7 @@ PRIVATE void exec_open(struct comal_line *line) {
 }
 
 
-PRIVATE void exec_close(struct comal_line *line) {
+PUBLIC void exec_close(struct comal_line *line) {
     struct exp_list *work = line->lc.exproot;
     struct file_rec *walk;
     struct file_rec *last;
@@ -1769,6 +1769,14 @@ PRIVATE void exec_selfile(FILE **f, struct expression *exp, char *mode) {
     mem_free(result);
 }
 
+PUBLIC void exec_select_output(struct comal_line *line) {
+    exec_selfile(&sel_outfile, line->lc.exp, "at");
+}
+
+PUBLIC void exec_select_input(struct comal_line *line) {
+    exec_selfile(&sel_infile, line->lc.exp, "rt");
+}
+
 
 PRIVATE void exec_import(struct comal_line *line) {
     struct import_list *work = line->lc.importrec.importroot;
@@ -2017,7 +2025,7 @@ PRIVATE void input_con(struct string *prompt, struct exp_list *lvalroot) {
 }
 
 
-PRIVATE void exec_input(struct comal_line *line) {
+PUBLIC void exec_input(struct comal_line *line) {
     struct input_rec *i = &line->lc.inputrec;
 
     if (!i->modifier)
@@ -2307,11 +2315,11 @@ PUBLIC int exec_line(struct comal_line *line) {
             break;
 
         case select_outputSYM:
-            exec_selfile(&sel_outfile, line->lc.exp, "at");
+            exec_select_output(line);
             break;
 
         case select_inputSYM:
-            exec_selfile(&sel_infile, line->lc.exp, "rt");
+            exec_select_input(line);
             break;
 
         case inputSYM:

@@ -70,8 +70,8 @@ Suggested tests:
 
 - [ ] `PRINT` full support, including modifiers (`USING`, file variants).
 - [x] `DIM`/`LOCAL`/`STATIC` declarations.
-- [ ] `INPUT`/`READ`/`WRITE`.
-- [ ] `OPEN`/`CLOSE` and `SELECT INPUT`/`SELECT OUTPUT`.
+- [x] `INPUT`/`READ`/`WRITE`.
+- [x] `OPEN`/`CLOSE` and `SELECT INPUT`/`SELECT OUTPUT`.
 - [ ] `RESTORE` and DATA cursor behavior parity.
 - [ ] `PAGE`/`CURSOR`/`COPY`.
 - [ ] System/file commands: `OS`, `DEL`, `CHDIR`, `MKDIR`, `RMDIR`, `DIR`, `UNIT`.
@@ -169,7 +169,7 @@ Work top-down unless blocked:
 
 - [x] P1: Implement bytecode lowering + VM for `DIM`/`LOCAL`/`STATIC`.
 - [x] P2: Implement bytecode lowering + VM for array element expression/lvalue handling.
-- [ ] P3: Implement `INPUT`/`READ`/`WRITE` + file selection/open/close opcodes end-to-end.
+- [x] P3: Implement `INPUT`/`READ`/`WRITE` + file selection/open/close opcodes end-to-end.
 - [ ] P4: Implement `CASE` family lowering and execution.
 - [ ] P5: Implement `LOOP`/`EXIT` lowering and execution.
 - [ ] P6: Implement `TRAP`/`HANDLER`/`RETRY` lowering and execution.
@@ -208,6 +208,21 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-11 (P3 completed)
+
+- Implemented dedicated bytecode statement opcodes and VM dispatch for:
+  - `OPEN`, `CLOSE`
+  - `SELECT INPUT`, `SELECT OUTPUT`
+  - `INPUT`, `READ`, `WRITE`
+- Added compiler lowering for those long-form statements so they no longer emit `BC_OP_NATIVE_LINE`.
+- VM executes those opcodes through statement-specific executor entrypoints (`exec_open`, `exec_close`, `exec_select_input`, `exec_select_output`, `exec_input`, `exec_read`, `exec_write`) instead of generic native-line fallback.
+- Tests run:
+  - `make -C src`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+  - phase-list focus: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_p3_focus` (includes `input1.lst`, `read1.lst`, `read2.lst`, `write1.lst`, `selin1.lst`, `selout1.lst`, `close1.lst`)
+- Result: build succeeded; full harness returned exit code `0`; focused I/O/file-selection suite passed (`RUN` and `CRUN`), with known non-P3 whole-array-value limitations unchanged.
+- Next concrete item: implement `P4` (`CASE` family lowering and execution).
 
 ### 2026-02-11 (P2 completed)
 

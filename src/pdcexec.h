@@ -23,6 +23,16 @@ extern void do_readfile(struct two_exp *twoexp, struct exp_list *lvalroot);
 
 extern void read_data(struct comal_line *line);
 
+extern void exec_open(struct comal_line *line);
+
+extern void exec_close(struct comal_line *line);
+
+extern void exec_select_output(struct comal_line *line);
+
+extern void exec_select_input(struct comal_line *line);
+
+extern void exec_input(struct comal_line *line);
+
 extern void exec_read(struct comal_line *line);
 
 extern void exec_write(struct comal_line *line);

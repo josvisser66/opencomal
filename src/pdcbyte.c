@@ -86,6 +86,13 @@
 #define BC_OP_PRINT        0x50
 #define BC_OP_SYS_STAT     0x51
 #define BC_OP_DIM          0x52
+#define BC_OP_OPEN         0x53
+#define BC_OP_CLOSE        0x54
+#define BC_OP_SELECT_IN    0x55
+#define BC_OP_SELECT_OUT   0x56
+#define BC_OP_INPUT        0x57
+#define BC_OP_READ         0x58
+#define BC_OP_WRITE        0x59
 #define BC_OP_STOP         0x75
 
 #define BC_CONST_INT       1
@@ -1187,6 +1194,17 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
 
             return bc_stmt_supported(line->lc.forrec.stat, 1);
 
+        case openSYM:
+        case closeSYM:
+        case select_inputSYM:
+        case select_outputSYM:
+        case inputSYM:
+        case readSYM:
+        case writeSYM:
+            /* Lower long-form statements to dedicated opcodes.
+             * Short-form variants keep fallback behavior for now. */
+            return !short_form;
+
         default:
             return 0;
     }
@@ -1736,6 +1754,62 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 bc_emit_line_instr(ctx, line_idx);
 
             bc_compile_for_short(ctx, line, line_idx);
+            return;
+
+        case openSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_OPEN, 1, 0,
+                         (unsigned long) line->ld->lineno, 0, 0);
+            return;
+
+        case closeSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_CLOSE, 1, 0,
+                         (unsigned long) line->ld->lineno, 0, 0);
+            return;
+
+        case select_inputSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_SELECT_IN, 1, 0,
+                         (unsigned long) line->ld->lineno, 0, 0);
+            return;
+
+        case select_outputSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_SELECT_OUT, 1, 0,
+                         (unsigned long) line->ld->lineno, 0, 0);
+            return;
+
+        case inputSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_INPUT, 1, 0,
+                         (unsigned long) line->ld->lineno, 0, 0);
+            return;
+
+        case readSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_READ, 1, 0,
+                         (unsigned long) line->ld->lineno, 0, 0);
+            return;
+
+        case writeSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_WRITE, 1, 0,
+                         (unsigned long) line->ld->lineno, 0, 0);
             return;
 
         default:
@@ -4048,6 +4122,23 @@ PRIVATE struct bc_value bc_const_value(struct bc_rt_const *consts,
     return v;
 }
 
+PRIVATE struct comal_line *bc_runtime_stmt_line(unsigned long lineno,
+                                                const char *opname) {
+    struct comal_line *line;
+
+    if (lineno > LONG_MAX)
+        run_error(COMPILE_ERR, "Bytecode %s line out of range", opname);
+
+    line = search_line((long) lineno, 1);
+
+    if (!line)
+        run_error(COMPILE_ERR,
+                  "Bytecode %s line %lu not found in program",
+                  opname, lineno);
+
+    return line;
+}
+
 PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                         unsigned long code_offset, unsigned long nr_instr,
                         struct bc_rt_id *ids, unsigned long nr_ids,
@@ -4507,6 +4598,55 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 pc++;
                 break;
 
+            case BC_OP_OPEN:
+                line = bc_runtime_stmt_line(instr.op0, "OPEN");
+                curenv->curline = line;
+                exec_open(line);
+                pc++;
+                break;
+
+            case BC_OP_CLOSE:
+                line = bc_runtime_stmt_line(instr.op0, "CLOSE");
+                curenv->curline = line;
+                exec_close(line);
+                pc++;
+                break;
+
+            case BC_OP_SELECT_IN:
+                line = bc_runtime_stmt_line(instr.op0, "SELECT INPUT");
+                curenv->curline = line;
+                exec_select_input(line);
+                pc++;
+                break;
+
+            case BC_OP_SELECT_OUT:
+                line = bc_runtime_stmt_line(instr.op0, "SELECT OUTPUT");
+                curenv->curline = line;
+                exec_select_output(line);
+                pc++;
+                break;
+
+            case BC_OP_INPUT:
+                line = bc_runtime_stmt_line(instr.op0, "INPUT");
+                curenv->curline = line;
+                exec_input(line);
+                pc++;
+                break;
+
+            case BC_OP_READ:
+                line = bc_runtime_stmt_line(instr.op0, "READ");
+                curenv->curline = line;
+                exec_read(line);
+                pc++;
+                break;
+
+            case BC_OP_WRITE:
+                line = bc_runtime_stmt_line(instr.op0, "WRITE");
+                curenv->curline = line;
+                exec_write(line);
+                pc++;
+                break;
+
             case BC_OP_STOP:
                 if (instr.op0) {
                     a = bc_stack_pop(&st);
@@ -4703,6 +4843,27 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_DIM:
             return "DIM";
+
+        case BC_OP_OPEN:
+            return "OPEN";
+
+        case BC_OP_CLOSE:
+            return "CLOSE";
+
+        case BC_OP_SELECT_IN:
+            return "SELECT_IN";
+
+        case BC_OP_SELECT_OUT:
+            return "SELECT_OUT";
+
+        case BC_OP_INPUT:
+            return "INPUT";
+
+        case BC_OP_READ:
+            return "READ";
+
+        case BC_OP_WRITE:
+            return "WRITE";
 
         case BC_OP_STOP:
             return "STOP";
