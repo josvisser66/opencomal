@@ -1,0 +1,62 @@
+# Bytecode `native_line` Fallback Status
+
+This document describes which OpenComal statements are still executed through
+the `BC_OP_NATIVE_LINE` fallback in the current bytecode compiler/VM.
+
+## Fallback Rule
+
+- The compiler emits `BC_OP_NATIVE_LINE` when a statement is not supported by
+  `bc_stmt_supported(...)` and the statement is a normal long-form line.
+- For unsupported short-form statements, compilation fails with an error
+  instead of emitting `BC_OP_NATIVE_LINE`.
+
+## Fully Lowered Statements (No `native_line` when constraints are met)
+
+- `ID`, `DATA`, `NULL`, `USE`, `EXPORT`
+- `PRINT` (only without print modifiers)
+- `SYS` (only for `assert`, `env_changed`, `listvars`)
+- Assignment statements (`:=`, `:+`, `:-`) with supported lvalues/expressions
+- `DIM`, `LOCAL`, `STATIC` (with supported bound/length expressions)
+- `END`
+- `STOP` (with or without expression)
+- `IF` / `WHILE` / `REPEAT` / `FOR` (short form and long block forms, when
+  their expressions and block structure are supported)
+
+## Statements Still Using `native_line`
+
+The following statement families are not yet fully lowered and still run via
+`BC_OP_NATIVE_LINE`:
+
+- `CASE`, `WHEN`, `OTHERWISE`, `ENDCASE`
+- `LOOP`, `ENDLOOP`
+- `OS`
+- `DEL`
+- `CHDIR`, `MKDIR`, `RMDIR`
+- `UNIT`, `DIR`
+- `PAGE`
+- `COPY`
+- `CURSOR`
+- `RESTORE`
+- `RUN`
+- `TRAP`, `HANDLER`, `ENDTRAP`, `RETRY`, `EXIT`
+- `EXEC`
+- `RETURN`
+- `OPEN`, `CLOSE`
+- `IMPORT`
+- `SELECT INPUT`, `SELECT OUTPUT`
+- `INPUT`, `READ`, `WRITE`
+- `MODULE`, `ENDMODULE`
+- `PROC`, `ENDPROC`
+- `FUNC`, `ENDFUNC`
+- `TRACE`
+
+## Partial-Lowering Caveats
+
+Even in statement families listed as "fully lowered", `native_line` can still
+be used when specific forms are unsupported. Current examples:
+
+- `PRINT` with modifiers
+- `SYS` commands other than `assert`, `env_changed`, `listvars`
+- Assignments with unsupported lvalues (arrays/functions or unsupported slices)
+- Control-flow conditions using unsupported expression forms
+- `DIM`/`LOCAL`/`STATIC` declarations with unsupported bound/length expressions

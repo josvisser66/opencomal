@@ -1,0 +1,228 @@
+# OpenComal Full Bytecode Implementation Plan
+
+Status: active  
+Last updated: 2026-02-11  
+Scope: make bytecode compile+runtime the complete execution path for Comal programs.
+
+## 1. End State (Definition Of Done)
+
+All of the following must be true:
+
+- Every executable Comal statement is lowered to bytecode (no statement fallback).
+- `BC_OP_NATIVE_LINE` is removed from both compiler output and VM dispatch.
+- Bytecode execution no longer depends on `exec_line()` for program semantics.
+- `COMPILE` + `CRUN` pass the integration suite in `samples/tests` (excluding `.prl` libraries).
+- For supported platforms, `opencomal_tests` returns success in both interpreter and bytecode paths.
+- Bytecode trace, errors, line mapping, and `LIST` behavior remain user-compatible.
+
+## 2. Current Baseline
+
+- Fallback inventory is documented in `doc/bytecode_native_line_status.md`.
+- Compiler support gate: `bc_stmt_supported(...)` in `src/pdcbyte.c`.
+- Runtime fallback path: `BC_OP_NATIVE_LINE` currently dispatches back into `exec_line()`.
+- Expression lowering is partial (notably function/array expression forms are still unsupported).
+
+## 3. Execution Strategy
+
+Use incremental replacement with strict compatibility checks:
+
+1. Add/extend bytecode lowering for one feature family.
+2. Add/extend VM opcodes to execute that family without interpreter fallback.
+3. Add targeted tests (or bind existing `samples/tests` programs to that family).
+4. Re-run `opencomal_tests`; only then move to next family.
+5. Update this plan's progress and session log.
+
+## 4. Phased Roadmap
+
+## Phase 0: Stabilize Tooling And Tracking
+
+- [ ] Add a machine-generated unsupported-feature report (statement + expression forms) and store latest result in `doc/`.
+- [ ] Add a deterministic differential test mode (`RUN` vs `CRUN`) for selected files with comparable output/error codes.
+- [ ] Add a lightweight benchmark harness entry for `samples/tests/bigstr.lst`.
+
+Exit criteria:
+
+- Unsupported list can be regenerated in one command.
+- Bytecode/interpreter parity regressions are easy to detect per feature family.
+
+## Phase 1: Complete Expression And Lvalue Lowering
+
+- [ ] Add expression lowering for function calls and array element access.
+- [ ] Add lvalue lowering for array elements and full substring assignment variants.
+- [ ] Add remaining expression forms currently rejected by `bc_expr_supported(...)`.
+- [ ] Ensure coercion and type behavior match interpreter semantics.
+
+Primary files:
+
+- `src/pdcbyte.c`
+- `src/pdcexp.c` (reference behavior)
+- `src/pdcscan.c` (symbol/type assumptions)
+
+Suggested tests:
+
+- `samples/tests/arr1.lst`
+- `samples/tests/substr1.lst`
+- `samples/tests/substr2.lst`
+- `samples/tests/func1.lst`
+- `samples/tests/func2.lst`
+
+## Phase 2: Complete Statement Lowering (Core Imperative + I/O)
+
+- [ ] `PRINT` full support, including modifiers (`USING`, file variants).
+- [x] `DIM`/`LOCAL`/`STATIC` declarations.
+- [ ] `INPUT`/`READ`/`WRITE`.
+- [ ] `OPEN`/`CLOSE` and `SELECT INPUT`/`SELECT OUTPUT`.
+- [ ] `RESTORE` and DATA cursor behavior parity.
+- [ ] `PAGE`/`CURSOR`/`COPY`.
+- [ ] System/file commands: `OS`, `DEL`, `CHDIR`, `MKDIR`, `RMDIR`, `DIR`, `UNIT`.
+- [ ] `TRACE` semantics parity.
+
+Suggested tests:
+
+- `samples/tests/print#1.lst`
+- `samples/tests/using1.lst`
+- `samples/tests/dim1.lst`
+- `samples/tests/dim2.lst`
+- `samples/tests/dim3.lst`
+- `samples/tests/input1.lst`
+- `samples/tests/read1.lst`
+- `samples/tests/read2.lst`
+- `samples/tests/write1.lst`
+- `samples/tests/selin1.lst`
+- `samples/tests/selout1.lst`
+- `samples/tests/restore1.lst`
+- `samples/tests/dirs.lst`
+- `samples/tests/os1.lst`
+- `samples/tests/del1.lst`
+
+## Phase 3: Advanced Control Flow And Error Model
+
+- [ ] `CASE` / `WHEN` / `OTHERWISE`.
+- [ ] `LOOP` / `ENDLOOP` / `EXIT [IF]`.
+- [ ] `TRAP` / `HANDLER` / `ENDTRAP` / `RETRY`.
+- [ ] Ensure escape interrupt behavior and trap interaction remain compatible.
+
+Suggested tests:
+
+- `samples/tests/case1.lst`
+- `samples/tests/loop1.lst`
+- `samples/tests/trap2.lst`
+- `samples/tests/trap3.lst`
+- `samples/tests/retry1.lst`
+
+## Phase 4: Routines, Modules, And Externals
+
+- [ ] Compile and execute `PROC`/`FUNC`/`RETURN`/`ENDPROC`/`ENDFUNC` without native fallback.
+- [ ] Implement routine calls with Comal parameter modes (`VALUE`, `REF`, `NAME`, routine params).
+- [ ] Module semantics: `MODULE`/`USE`/`EXPORT` and import visibility.
+- [ ] `IMPORT` statement behavior parity.
+- [ ] Static/dynamic `EXTERNAL` loading semantics parity.
+
+Primary files:
+
+- `src/pdcbyte.c`
+- `src/pdcmod.c`
+- `src/pdcenv.c`
+- `src/pdcexec.c` (reference semantics)
+
+Suggested tests:
+
+- `samples/tests/proc1.lst`
+- `samples/tests/proc2.lst`
+- `samples/tests/proc3.lst`
+- `samples/tests/proc4.lst`
+- `samples/tests/proc5.lst`
+- `samples/tests/ref1.lst`
+- `samples/tests/ref2.lst`
+- `samples/tests/name1.lst`
+- `samples/tests/import1.lst`
+- `samples/tests/import2.lst`
+- `samples/tests/closed1.lst`
+- `samples/tests/closed2.lst`
+- `samples/tests/externa1.lst`
+- `samples/tests/externa2.lst`
+- `samples/tests/externa3.lst`
+- `samples/tests/externa4.lst`
+- `samples/tests/externa5.lst`
+
+## Phase 5: Remove Native Fallback And Split VM Runtime
+
+- [ ] Remove compiler emission of `BC_OP_NATIVE_LINE`.
+- [ ] Remove VM handling of `BC_OP_NATIVE_LINE`.
+- [ ] Decouple bytecode runtime implementation from interpreter execution entrypoints.
+- [ ] Keep interpreter path available for comparison until final parity sign-off.
+
+Exit criteria:
+
+- `rg "BC_OP_NATIVE_LINE|exec_line\\(" src/pdcbyte.c` shows no semantic dependency for bytecode execution.
+
+## Phase 6: Hardening, Performance, And Cleanup
+
+- [ ] Run full integration suite repeatedly under ASan; resolve leaks/crashes in bytecode path.
+- [ ] Address performance hotspots (starting with `bigstr.lst`) via profiling-guided optimizations.
+- [ ] Document architecture and maintenance rules in `doc/bytecode.md`.
+- [ ] Keep `CLIST` readable for debugging all newly-added opcodes.
+
+## 5. Priority Backlog (Strict Order)
+
+Work top-down unless blocked:
+
+- [x] P1: Implement bytecode lowering + VM for `DIM`/`LOCAL`/`STATIC`.
+- [ ] P2: Implement bytecode lowering + VM for array element expression/lvalue handling.
+- [ ] P3: Implement `INPUT`/`READ`/`WRITE` + file selection/open/close opcodes end-to-end.
+- [ ] P4: Implement `CASE` family lowering and execution.
+- [ ] P5: Implement `LOOP`/`EXIT` lowering and execution.
+- [ ] P6: Implement `TRAP`/`HANDLER`/`RETRY` lowering and execution.
+- [ ] P7: Implement `PROC`/`FUNC` lowering and call frames (including `REF`/`NAME`).
+- [ ] P8: Implement module/import/export execution semantics in bytecode runtime.
+- [ ] P9: Remove `BC_OP_NATIVE_LINE`.
+
+## 6. Validation Gate Per Change
+
+For each completed backlog item:
+
+- Build:
+  - `make -C src`
+- Regression:
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+- Focused test(s):
+  - run at least one directly relevant `.lst` from the phase list above.
+- If performance-sensitive:
+  - compare `RUN` vs `CRUN` on `samples/tests/bigstr.lst`.
+
+## 7. Session Handoff Protocol (Required)
+
+Every Codex session that changes bytecode/compiler/runtime behavior must update:
+
+1. `Last updated` date at top of this file.
+2. Checkbox state for any completed/in-progress backlog items.
+3. `Session Log` entry (append newest at top) with:
+   - what changed
+   - tests run
+   - result
+   - next concrete item
+
+Do not start new feature work without first reading:
+
+- `doc/bytecode_full_implementation_plan.md`
+- `doc/bytecode_native_line_status.md`
+
+## 8. Session Log
+
+### 2026-02-11 (P1 completed)
+
+- Implemented bytecode lowering and VM execution for `DIM`/`LOCAL`/`STATIC`.
+- Added `BC_OP_DIM` in `src/pdcbyte.c`, support checks, compiler emission, VM dispatch, and opcode listing support.
+- Updated native fallback status doc to reflect `DIM`/`LOCAL`/`STATIC` moving out of fallback.
+- Tests run:
+  - `make -C src`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+  - focused extraction: `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests | awk '/Running \\.\\/dim1\\.sq/{show=1} show{print} /Running \\.\\/dim2\\.sq/{exit}'`
+- Result: build succeeded; full harness command returned exit code `0`; `dim1` compilation now includes the new DIM lowering path and runs deeper into test execution before failing on still-unsupported array semantics.
+- Next concrete item: implement `P2` (array element expression/lvalue handling) and re-run validation gate.
+
+### 2026-02-11
+
+- Created this long-horizon plan and sequencing.
+- Captured current baseline and ordered backlog from existing compiler/runtime status.
+- Next concrete item: implement `DIM`/`LOCAL`/`STATIC` lowering + VM execution (P1), then update unsupported list and run full tests.

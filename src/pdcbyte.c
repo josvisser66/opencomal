@@ -83,6 +83,7 @@
 #define BC_OP_NATIVE_LINE  0x48
 #define BC_OP_PRINT        0x50
 #define BC_OP_SYS_STAT     0x51
+#define BC_OP_DIM          0x52
 #define BC_OP_STOP         0x75
 
 #define BC_CONST_INT       1
@@ -963,6 +964,30 @@ PRIVATE int bc_expr_supported(struct expression *exp) {
     }
 }
 
+PRIVATE int bc_dim_decl_supported(struct dim_list *dimroot, int require_dims) {
+    struct dim_list *dim;
+    struct dim_ension *d;
+
+    for (dim = dimroot; dim; dim = dim->next) {
+        if (!dim->id)
+            return 0;
+
+        if (require_dims && dim->id->type != V_STRING && !dim->dimensionroot)
+            return 0;
+
+        if (dim->strlen && !bc_expr_supported(dim->strlen))
+            return 0;
+
+        for (d = dim->dimensionroot; d; d = d->next) {
+            if ((d->bottom && !bc_expr_supported(d->bottom))
+                || !bc_expr_supported(d->top))
+                return 0;
+        }
+    }
+
+    return 1;
+}
+
 PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
     struct assign_list *a;
     struct print_list *p;
@@ -980,6 +1005,13 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
         case useSYM:
         case exportSYM:
             return 1;
+
+        case dimSYM:
+            return bc_dim_decl_supported(line->lc.dimroot, 1);
+
+        case localSYM:
+        case staticSYM:
+            return bc_dim_decl_supported(line->lc.dimroot, 0);
 
         case printSYM:
             if (line->lc.printrec.modifier)
@@ -1357,6 +1389,38 @@ PRIVATE void bc_compile_sys_stat_line(struct bc_ctx *ctx,
     bc_code_emit(ctx, BC_OP_SYS_STAT, 2, 0, cmd_idx, argc, 0);
 }
 
+PRIVATE void bc_compile_dim_line(struct bc_ctx *ctx, struct comal_line *line) {
+    struct dim_list *dim;
+    struct dim_ension *d;
+    unsigned long id_idx;
+    unsigned long nr_dims;
+    unsigned long dimbottom_idx = bc_const_index_int(ctx, DEFAULT_DIMBOTTOM);
+    unsigned long strlen_idx = bc_const_index_int(ctx, DEFAULT_STRLEN);
+
+    for (dim = line->lc.dimroot; dim; dim = dim->next) {
+        id_idx = bc_id_index(ctx, dim->id);
+        nr_dims = 0;
+
+        for (d = dim->dimensionroot; d; d = d->next) {
+            if (d->bottom)
+                bc_compile_expression(ctx, d->bottom);
+            else
+                bc_code_emit(ctx, BC_OP_PUSH_CONST, 1, 0, dimbottom_idx, 0, 0);
+
+            bc_compile_expression(ctx, d->top);
+            nr_dims++;
+        }
+
+        if (dim->strlen)
+            bc_compile_expression(ctx, dim->strlen);
+        else
+            bc_code_emit(ctx, BC_OP_PUSH_CONST, 1, 0, strlen_idx, 0, 0);
+
+        bc_code_emit(ctx, BC_OP_DIM, 3, 0, id_idx, nr_dims,
+                     (unsigned long) line->cmd);
+    }
+}
+
 PRIVATE void bc_compile_for_short(struct bc_ctx *ctx, struct comal_line *line,
                                   unsigned long line_idx) {
     struct for_rec *f = &line->lc.forrec;
@@ -1475,6 +1539,15 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
 
+            return;
+
+        case dimSYM:
+        case localSYM:
+        case staticSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_compile_dim_line(ctx, line);
             return;
 
         case printSYM:
@@ -3270,6 +3343,96 @@ PRIVATE void bc_substr_bounds_assign(struct string *s, unsigned int flags,
         run_error(SUBSTR_ERR, "Substring specifier start < 1");
 }
 
+PRIVATE struct sym_env *bc_dim_target_env(unsigned long mode) {
+    struct sym_env *env;
+    struct comal_line *proc;
+
+    if (mode == dimSYM)
+        return sym_newvarenv(curenv->curenv);
+
+    proc = curenv->curenv ? curenv->curenv->curproc : NULL;
+
+    if (mode == localSYM) {
+        if (!proc)
+            run_error(CMD_ERR, "LOCAL can only execute inside PROC/FUNC");
+
+        return curenv->curenv;
+    }
+
+    if (mode == staticSYM) {
+        if (!proc)
+            run_error(CMD_ERR, "STATIC can only execute inside PROC/FUNC");
+
+        env = proc->lc.pfrec.staticenv;
+
+        if (!env) {
+            env = sym_newenv(1, NULL, NULL, proc,
+                             proc->lc.pfrec.id ? proc->lc.pfrec.id->id_name : "STATIC");
+            proc->lc.pfrec.staticenv = env;
+        }
+
+        return env;
+    }
+
+    run_error(COMPILE_ERR, "Invalid DIM/LOCAL/STATIC mode %lu", mode);
+    return NULL;
+}
+
+PRIVATE struct arr_dim *bc_dim_pop_dims(struct bc_stack *st, unsigned long nr_dims) {
+    unsigned long i;
+    struct arr_dim *root = NULL;
+
+    for (i = 0; i < nr_dims; i++) {
+        struct bc_value topv = bc_stack_pop(st);
+        struct bc_value botv = bc_stack_pop(st);
+        long top = bc_value_to_long(&topv, 1);
+        long bottom = bc_value_to_long(&botv, 1);
+        struct arr_dim *work;
+
+        bc_value_free(&topv);
+        bc_value_free(&botv);
+
+        if (bottom > top)
+            run_error(DIM_ERR, "Dimension error (top<bottom)");
+
+        work = GETCORE(RUN_POOL, struct arr_dim);
+        work->bottom = bottom;
+        work->top = top;
+        work->next = root;
+        root = work;
+    }
+
+    return root;
+}
+
+PRIVATE void bc_exec_dim(struct bc_rt_id *ids, unsigned long nr_ids,
+                         unsigned long idx, unsigned long nr_dims,
+                         unsigned long mode, long strlen,
+                         struct bc_stack *st) {
+    struct sym_env *env;
+    struct arr_dim *arrdim;
+    struct var_item *var;
+
+    if (idx >= nr_ids)
+        run_error(COMPILE_ERR, "Bytecode symbol index out of range");
+
+    arrdim = bc_dim_pop_dims(st, nr_dims);
+    env = bc_dim_target_env(mode);
+    ids[idx].var = NULL;
+
+    if (mode == staticSYM && sym_search(env, ids[idx].id, S_VAR)) {
+        if (arrdim)
+            free_list((struct my_list *) arrdim);
+
+        return;
+    }
+
+    var = var_newvar(ids[idx].id->type, arrdim, strlen);
+
+    if (!sym_enter(env, ids[idx].id, S_VAR, var))
+        run_error(VAR_ERR, "Variable %s exists", ids[idx].id->id_name);
+}
+
 PRIVATE struct var_item *bc_lookup_var(struct bc_rt_id *rt_id, int create) {
     struct sym_item *sym;
     struct sym_env *env;
@@ -3796,6 +3959,15 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 pc++;
                 break;
 
+            case BC_OP_DIM:
+                b = bc_stack_pop(&st);
+                ltmp = bc_value_to_long(&b, 1);
+                bc_value_free(&b);
+                bc_exec_dim(ids, nr_ids, instr.op0, instr.op1, instr.op2,
+                            ltmp, &st);
+                pc++;
+                break;
+
             case BC_OP_STORE_SUBSTR:
                 sflags = instr.flags;
                 raw_from = 0;
@@ -4253,6 +4425,9 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_SYS_STAT:
             return "SYS_STAT";
+
+        case BC_OP_DIM:
+            return "DIM";
 
         case BC_OP_STOP:
             return "STOP";

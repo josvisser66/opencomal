@@ -3,6 +3,8 @@
 Status: proposed  
 Target: OpenComal runtime in `/Users/josv/opencomal/src`
 
+Execution-tracking plan: `doc/bytecode_full_implementation_plan.md`
+
 ## 1. Scope
 
 This document proposes a concrete bytecode format and VM contract for compiling Comal programs.  
