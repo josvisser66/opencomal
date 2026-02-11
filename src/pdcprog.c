@@ -21,12 +21,15 @@
 #include "pdcexec.h"
 #include "pdcmod.h"
 #include "pdccmd.h"
+#include "pdcbyte.h"
 
 
 PUBLIC void prog_addline(struct comal_line *line) {
     struct comal_line *work = curenv->progroot;
     struct comal_line *last = NULL;
     int scan = 0;
+
+    bytecode_invalidate(curenv);
 
     while (work && work->ld->lineno < line->ld->lineno) {
         last = work;
@@ -65,6 +68,8 @@ PUBLIC int prog_del(struct comal_line **root, long from, long to, int mainprog) 
     struct comal_line *last = NULL;
     struct comal_line *next;
     int scan = 0;
+
+    bytecode_invalidate(curenv);
 
     while (work && work->ld->lineno < from) {
         last = work;

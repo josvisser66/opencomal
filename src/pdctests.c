@@ -14,7 +14,9 @@
 #include "pdcenv.h"
 #include "pdccmd.h"
 #include "pdcprog.h"
+#include "pdcscan.h"
 #include "pdcsqash.h"
+#include "pdcbyte.h"
 
 #ifdef MSDOS
 #include <io.h>
@@ -48,10 +50,64 @@ PUBLIC int strcasecmp(char *s1, char *s2) {
 }
 #endif
 
+PRIVATE char **skip_names = NULL;
+PRIVATE int nr_skip_names = 0;
+PRIVATE int cap_skip_names = 0;
+
+PRIVATE const char *base_name(const char *path) {
+    const char *slash = strrchr(path, '/');
+
+    if (slash)
+        return slash + 1;
+
+    return path;
+}
+
+PRIVATE void add_skip_name(const char *name) {
+    char **new_names;
+
+    if (nr_skip_names == cap_skip_names) {
+        cap_skip_names = cap_skip_names ? cap_skip_names * 2 : 16;
+        new_names = (char **) realloc(skip_names,
+                                      cap_skip_names * sizeof(char *));
+        EXIT_WHEN(!new_names, "realloc", "skip_names");
+        skip_names = new_names;
+    }
+
+    skip_names[nr_skip_names] = strdup(name);
+    EXIT_WHEN(!skip_names[nr_skip_names], "strdup", name);
+    nr_skip_names++;
+}
+
+PRIVATE int skip_run_name(const char *path) {
+    const char *name = base_name(path);
+    int i;
+
+    for (i = 0; i < nr_skip_names; i++)
+        if (strcasecmp(name, skip_names[i]) == 0)
+            return 1;
+
+    return 0;
+}
+
+PRIVATE void free_skip_names(void) {
+    int i;
+
+    for (i = 0; i < nr_skip_names; i++)
+        free(skip_names[i]);
+
+    free(skip_names);
+    skip_names = NULL;
+    nr_skip_names = 0;
+    cap_skip_names = 0;
+}
+
 PRIVATE void save_all(char *input_dir, char *test_dir) {
     struct dirent *de;
     char *dot;
+    char *dot2;
     char buf[256];
+    char sqname[256];
     DIR *dir = opendir(input_dir);
 
     puts("Entering and saving all programs");
@@ -67,6 +123,13 @@ PRIVATE void save_all(char *input_dir, char *test_dir) {
         puts(buf);
         do_enter(buf);
         // do_list(NULL, 1, LONG_MAX);
+
+        strcpy(sqname, de->d_name);
+        dot2 = strrchr(sqname, '.');
+        strcpy(dot2, ".sq");
+
+        if (strcasecmp(dot, ".prl") == 0)
+            add_skip_name(sqname);
 
         sprintf(buf, "%s/%s", test_dir, de->d_name);
         dot = strrchr(buf, '.');
@@ -102,22 +165,52 @@ PRIVATE void remove_test_dir(char *test_dir) {
     EXIT_WHEN(rmdir(test_dir) < 0, test_dir, "rmdir");
 }
 
-PRIVATE int run_test(char *filename) {
+PRIVATE int run_loaded(int bytecode_mode) {
     int restart_code;
     int fail = 0;
 
-    printf("Running %s\n", filename);
-    prog_load(filename);
-    do_list(NULL, 1, LONG_MAX);
-
     restart_code = setjmp(RESTART);
 
-    if (restart_code == 0 || restart_code == RUN)
-        prog_run();
+    if (restart_code == 0 || restart_code == RUN) {
+        if (bytecode_mode) {
+            if (runfilename) {
+                prog_load(runfilename);
+                prog_structure_scan();
+                mem_free(runfilename);
+                runfilename = NULL;
+            }
+
+            bytecode_compiler();
+            bytecode_run();
+        } else
+            prog_run();
+    }
     else if (restart_code != PROG_END) {
         fprintf(stderr, "Unexpected restart code: %d\n", restart_code);
         fail = 1;
     }
+
+    return fail;
+}
+
+PRIVATE int run_test(char *filename) {
+    int fail = 0;
+
+    if (skip_run_name(filename)) {
+        printf("Skipping %s (procedure library)\n", filename);
+        return 0;
+    }
+
+    printf("Running %s\n", filename);
+    prog_load(filename);
+    do_list(NULL, 1, LONG_MAX);
+    fail |= run_loaded(0);
+
+    prog_new();
+    mem_freepool(PARSE_POOL);
+
+    prog_load(filename);
+    fail |= run_loaded(1);
 
     prog_new();
     mem_freepool(PARSE_POOL);
@@ -150,6 +243,9 @@ PRIVATE int run_all(char *test_dir) {
         dot = strrchr(de->d_name, '.');
 
         if (dot == NULL || strcmp(dot, ".sq") != 0)
+            continue;
+
+        if (skip_run_name(de->d_name))
             continue;
 
         if (nr_names == cap_names) {
@@ -228,12 +324,14 @@ PUBLIC int main(int argc, char *argv[]) {
         for (i = 2; i < argc; i++)
             fail |= run_test(argv[i]);
 
+        free_skip_names();
         remove_test_dir(test_dir);
         return fail;
     }
 
     EXIT_WHEN(chdir(test_dir) < 0, test_dir, "chdir");
     fail = run_all(".");
+    free_skip_names();
     remove_test_dir(test_dir);
 
     return fail;

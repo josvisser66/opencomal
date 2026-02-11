@@ -73,6 +73,9 @@ extern int yylex();
 %token	chdirSYM
 %token	closedSYM 
 %token	closeSYM 
+%token	clistSYM
+%token	crunSYM
+%token	csaveSYM
 %token	colonSYM
 %token	commaSYM 
 %token	compileSYM 
@@ -320,7 +323,20 @@ command		:	quitSYM
 				$$.cmd=COMMAND(runSYM);
 				$$.lc.str=NULL;
 			}
-		|	compileSYM stringSYM
+		|	clistSYM
+			{
+				$$.cmd=clistSYM;
+			}
+		|	crunSYM
+			{
+				$$.cmd=crunSYM;
+			}
+		|	csaveSYM optfilename
+			{
+				$$.cmd=csaveSYM;
+				$$.lc.str=$2;
+			}
+		|	compileSYM optfilename
 			{
 				$$.cmd=compileSYM;
 				$$.lc.str=$2;

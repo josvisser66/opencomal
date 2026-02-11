@@ -11,22 +11,21 @@
 SOURCES=lex.yy.c pdccloop.c pdccmd.c pdcenv.c pdcexec.c pdcexp.c pdcext.c \
 	pdcfree.c pdcid.c pdclexs.c pdclinux.c pdclist.c pdcmain.c pdcmem.c \
 	pdcmisc.c pdcpars.tab.c pdcparss.c pdcprog.c pdcrun.c pdcscan.c \
-	pdcseg.c pdcsqash.c pdcstr.c pdcsym.c pdcval.c pdcmod.c pdccomp.c \
-	pdccexp.c
+	pdcseg.c pdcsqash.c pdcstr.c pdcsym.c pdcval.c pdcmod.c pdcbyte.c
 
 TARG1=../bin/opencomal
 TARG1D=../bin/opencomal_defsys
 OBJ1=pdcpars.tab.o lex.yy.o pdcmain.o pdcmisc.o pdccmd.o  pdclexs.o  \
 	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
 	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
-	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdccomp.o pdccexp.o
+	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdcbyte.o
 
 TARG2=../bin/opencomalrun
 TARG2D=../bin/opencomalrun_defsys
 OBJ2=pdcmain.o pdcmisc.o \
 	pdcid.o  pdcscan.o pdcenv.o pdcsym.o pdcexec.o pdcfree.o \
 	pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o pdcseg.o \
-	pdcval.o pdcrun.o pdcmod.o
+	pdcval.o pdcrun.o pdcmod.o pdcbyte.o
 
 DSYS=pdcdsys.o pdcposix.o
 
@@ -34,7 +33,7 @@ TARG3=../bin/opencomal_tests
 OBJ3=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o  \
 	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
 	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
-	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdccomp.o pdccexp.o
+	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdcbyte.o
 
 # Determine the operating system
 UNAME_S := $(shell uname -s)

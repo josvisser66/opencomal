@@ -2403,6 +2403,12 @@ PRIVATE int exec_seq2() {
 
             give_run_err(curenv->errline);
 
+            if (comal_testing) {
+                /* In test mode we must not enter the interactive HALTED loop. */
+                ret = stopSYM;
+                continue;
+            }
+
             if (comal_debug)
                 my_printf(MSG_DEBUG, 1,
                           "Starting secondary COMAL loop");

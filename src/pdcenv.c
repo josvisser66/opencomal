@@ -17,6 +17,7 @@
 #include "pdcid.h"
 #include "pdcmod.h"
 #include "pdcsym.h"
+#include "pdcbyte.h"
 
 #ifndef OS_MSDOS
 #include <unistd.h>
@@ -46,6 +47,8 @@ PUBLIC struct comal_env *env_new(char *name) {
     work->con_inhibited = 0;
     work->running = 0;
     work->fileroot = NULL;
+    work->bytecode_data = NULL;
+    work->bytecode_size = 0;
     work->lasterr = 0;
     work->lasterrmsg = my_strdup(MISC_POOL, copyright);
     work->errline = 0;
@@ -132,6 +135,7 @@ PUBLIC void clean_runenv(struct comal_env *env) {
 
 PUBLIC void clear_env(struct comal_env *env) {
     clean_runenv(env);
+    bytecode_invalidate(env);
 
     env->progroot = NULL;
     env->rootenv = NULL;

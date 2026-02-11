@@ -345,6 +345,12 @@ PRIVATE struct {
         {
                 COMMAND(runSYM),  sizeof(c_line.lc.str)},
         {
+                clistSYM,         0},
+        {
+                crunSYM,          0},
+        {
+                csaveSYM,         sizeof(c_line.lc.str)},
+        {
                 compileSYM,       sizeof(c_line.lc.str)},
         {
                 newSYM,           0},

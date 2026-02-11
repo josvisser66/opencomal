@@ -21,6 +21,7 @@
 #include "version.h"
 
 #include <errno.h>
+#include <time.h>
 
 struct inpfile_stkent {
     struct inpfile_stkent *next;
@@ -94,6 +95,14 @@ PUBLIC int ext_sys_exp(struct exp_list *exproot, void **result, enum
         *result = cell_alloc(FLOAT_CPOOL);
         sscanf(VERSION, "%lG", *(double **) result);
         *type = V_FLOAT;
+    } else if (strcmp(cmd, "now") == 0) {
+        if (exproot)
+            run_error(SYS_ERR,
+                      "SYS(now) takes no parameters");
+
+        *result = cell_alloc(INT_CPOOL);
+        **(long **) result = (long) time(NULL);
+        *type = V_INT;
     } else {
         flag = is_flag(cmd);
 

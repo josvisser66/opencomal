@@ -21,7 +21,7 @@
 #include "pdclist.h"
 #include "pdcsqash.h"
 #include "pdcenv.h"
-#include "pdccomp.h"
+#include "pdcbyte.h"
 
 #include <string.h>
 #include <errno.h>
@@ -346,6 +346,8 @@ PRIVATE int cmd_edit(struct comal_line *line) {
 PUBLIC void renum_horse(long num, long step) {
     struct comal_line *work = curenv->progroot;
 
+    bytecode_invalidate(curenv);
+
     while (work) {
         work->ld->lineno = num;
         num += step;
@@ -381,7 +383,28 @@ PRIVATE int cmd_quit(struct comal_line *line) {
 }
 
 PRIVATE int cmd_compile(struct comal_line *line) {
-    compiler(line->lc.str->s);
+    (void) line;
+    bytecode_compiler();
+
+    return 0;
+}
+
+PRIVATE int cmd_crun(struct comal_line *line) {
+    (void) line;
+    bytecode_run();
+
+    return 0;
+}
+
+PRIVATE int cmd_csave(struct comal_line *line) {
+    bytecode_save(line->lc.str ? line->lc.str->s : NULL);
+
+    return 0;
+}
+
+PRIVATE int cmd_clist(struct comal_line *line) {
+    (void) line;
+    bytecode_list();
 
     return 0;
 }
@@ -453,6 +476,12 @@ PRIVATE struct {
                 quitSYM,         cmd_quit},
         {
                 compileSYM,      cmd_compile},
+        {
+                crunSYM,         cmd_crun},
+        {
+                csaveSYM,        cmd_csave},
+        {
+                clistSYM,        cmd_clist},
         {
                 0,               NULL}
 };

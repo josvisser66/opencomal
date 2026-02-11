@@ -106,6 +106,12 @@ PRIVATE struct {
         {
                 closedSYM,        0,    "CLOSED"},
         {
+                clistSYM,         0,    "CLIST"},
+        {
+                crunSYM,          0,    "CRUN"},
+        {
+                csaveSYM,         0,    "CSAVE"},
+        {
                 compileSYM,       0,    "COMPILE"},
         {
                 copySYM,          0,    "COPY"},

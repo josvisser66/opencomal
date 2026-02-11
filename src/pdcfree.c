@@ -247,6 +247,9 @@ PRIVATE void free_horse(struct comal_line *line) {
         case 0:
         case quitSYM:
         case newSYM:
+        case clistSYM:
+        case crunSYM:
+        case csaveSYM:
         case compileSYM:
         case contSYM:
         case elseSYM:

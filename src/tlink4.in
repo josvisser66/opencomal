@@ -17,6 +17,7 @@ pdcstr.obj +
 pdcexp.obj +
 pdcext.obj +
 pdcmod.obj +
+pdcbyte.obj +
 pdcmsdos.obj
 ..\bin\ocomrun.exe
 
