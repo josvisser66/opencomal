@@ -22,9 +22,11 @@
 #include <io.h>
 #else
 #include <unistd.h>
+#include <sys/time.h>
 #endif
 
 #include <dirent.h>
+#include <time.h>
 
 #define EXIT_WHEN(b, t, f) if (b) { \
 	char buf[80]; \
@@ -53,6 +55,15 @@ PUBLIC int strcasecmp(char *s1, char *s2) {
 PRIVATE char **skip_names = NULL;
 PRIVATE int nr_skip_names = 0;
 PRIVATE int cap_skip_names = 0;
+
+struct test_report {
+    char *name;
+    double run_seconds;
+    int run_fail;
+    double crun_seconds;
+    int crun_fail;
+    int skipped;
+};
 
 PRIVATE const char *base_name(const char *path) {
     const char *slash = strrchr(path, '/');
@@ -100,6 +111,55 @@ PRIVATE void free_skip_names(void) {
     skip_names = NULL;
     nr_skip_names = 0;
     cap_skip_names = 0;
+}
+
+PRIVATE double now_seconds(void) {
+#ifdef MSDOS
+    return (double) clock() / (double) CLOCKS_PER_SEC;
+#else
+    struct timeval tv;
+
+    if (gettimeofday(&tv, NULL) < 0) {
+        perror("gettimeofday");
+        exit(1);
+    }
+
+    return (double) tv.tv_sec + (double) tv.tv_usec / 1000000.0;
+#endif
+}
+
+PRIVATE const char *status_str(int fail) {
+    return fail ? "FAIL" : "OK";
+}
+
+PRIVATE void print_report(struct test_report *reports, int nr_reports) {
+    int i;
+
+    puts("");
+    puts("Test execution report");
+    puts("Test                      RUN (s)    RUN   CRUN (s)   CRUN");
+    puts("------------------------------------------------------------");
+
+    for (i = 0; i < nr_reports; i++) {
+        if (reports[i].skipped) {
+            printf("%-24s %8s %6s %10s %6s\n",
+                   reports[i].name, "-", "SKIP", "-", "SKIP");
+        } else {
+            printf("%-24s %8.3f %6s %10.3f %6s\n",
+                   reports[i].name,
+                   reports[i].run_seconds,
+                   status_str(reports[i].run_fail),
+                   reports[i].crun_seconds,
+                   status_str(reports[i].crun_fail));
+        }
+    }
+}
+
+PRIVATE void free_reports(struct test_report *reports, int nr_reports) {
+    int i;
+
+    for (i = 0; i < nr_reports; i++)
+        free(reports[i].name);
 }
 
 PRIVATE void save_all(char *input_dir, char *test_dir) {
@@ -193,24 +253,41 @@ PRIVATE int run_loaded(int bytecode_mode) {
     return fail;
 }
 
-PRIVATE int run_test(char *filename) {
+PRIVATE int run_test(char *filename, struct test_report *report) {
     int fail = 0;
+    double started;
+    const char *name = base_name(filename);
+
+    report->name = strdup(name);
+    EXIT_WHEN(!report->name, "strdup", name);
+    report->run_seconds = 0;
+    report->crun_seconds = 0;
+    report->run_fail = 0;
+    report->crun_fail = 0;
+    report->skipped = 0;
 
     if (skip_run_name(filename)) {
         printf("Skipping %s (procedure library)\n", filename);
+        report->skipped = 1;
         return 0;
     }
 
     printf("Running %s\n", filename);
     prog_load(filename);
     do_list(NULL, 1, LONG_MAX);
-    fail |= run_loaded(0);
+    started = now_seconds();
+    report->run_fail = run_loaded(0);
+    report->run_seconds = now_seconds() - started;
+    fail |= report->run_fail;
 
     prog_new();
     mem_freepool(PARSE_POOL);
 
     prog_load(filename);
-    fail |= run_loaded(1);
+    started = now_seconds();
+    report->crun_fail = run_loaded(1);
+    report->crun_seconds = now_seconds() - started;
+    fail |= report->crun_fail;
 
     prog_new();
     mem_freepool(PARSE_POOL);
@@ -233,6 +310,7 @@ PRIVATE int run_all(char *test_dir) {
     char **names = NULL;
     int nr_names = 0;
     int cap_names = 0;
+    struct test_report *reports = NULL;
     int i;
     int fail = 0;
 
@@ -265,13 +343,19 @@ PRIVATE int run_all(char *test_dir) {
     EXIT_WHEN(closedir(dir) < 0, test_dir, "closedir");
 
     qsort(names, nr_names, sizeof(char *), cmp_test_names);
+    reports = (struct test_report *) calloc(nr_names ? nr_names : 1,
+                                            sizeof(struct test_report));
+    EXIT_WHEN(!reports, "calloc", "reports");
 
     for (i = 0; i < nr_names; i++) {
         sprintf(buf, "%s/%s", test_dir, names[i]);
-        fail |= run_test(buf);
+        fail |= run_test(buf, &reports[i]);
         free(names[i]);
     }
 
+    print_report(reports, nr_names);
+    free_reports(reports, nr_names);
+    free(reports);
     free(names);
 
     return fail;
@@ -297,6 +381,7 @@ PRIVATE char *mkdtemp(char *ignored_template) {
 PUBLIC int main(int argc, char *argv[]) {
     int fail = 0;
     int i;
+    struct test_report *reports = NULL;
     char test_dir_template[] = "/tmp/tmpdir.XXXXXXXX";
     char *test_dir = mkdtemp(test_dir_template);
     char *input_dir;
@@ -321,8 +406,16 @@ PUBLIC int main(int argc, char *argv[]) {
     save_all(input_dir, test_dir);
 
     if (argc > 2) {
+        reports = (struct test_report *) calloc(argc - 2,
+                                                sizeof(struct test_report));
+        EXIT_WHEN(!reports, "calloc", "reports");
+
         for (i = 2; i < argc; i++)
-            fail |= run_test(argv[i]);
+            fail |= run_test(argv[i], &reports[i - 2]);
+
+        print_report(reports, argc - 2);
+        free_reports(reports, argc - 2);
+        free(reports);
 
         free_skip_names();
         remove_test_dir(test_dir);
