@@ -1788,9 +1788,18 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             return;
 
         case ifSYM:
-            if (!line->lc.ifwhilerec.stat)
-                run_error(COMPILE_ERR,
-                          "Internal compiler error: expected long IF block");
+            if (!line->lc.ifwhilerec.stat) {
+                if (!line->ld)
+                    run_error(COMPILE_ERR,
+                              "Internal compiler error: expected short IF statement");
+
+                if (emit_line)
+                    bc_emit_line_instr(ctx, line_idx);
+
+                bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+                             (unsigned long) line->ld->lineno, 0, 0);
+                return;
+            }
 
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
@@ -1802,9 +1811,18 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             return;
 
         case whileSYM:
-            if (!line->lc.ifwhilerec.stat)
-                run_error(COMPILE_ERR,
-                          "Internal compiler error: expected long WHILE block");
+            if (!line->lc.ifwhilerec.stat) {
+                if (!line->ld)
+                    run_error(COMPILE_ERR,
+                              "Internal compiler error: expected short WHILE statement");
+
+                if (emit_line)
+                    bc_emit_line_instr(ctx, line_idx);
+
+                bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+                             (unsigned long) line->ld->lineno, 0, 0);
+                return;
+            }
 
             loop_pc = ctx->nr_code;
 
@@ -1819,9 +1837,18 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             return;
 
         case repeatSYM:
-            if (!line->lc.ifwhilerec.exp || !line->lc.ifwhilerec.stat)
-                run_error(COMPILE_ERR,
-                          "Internal compiler error: expected long REPEAT block");
+            if (!line->lc.ifwhilerec.exp || !line->lc.ifwhilerec.stat) {
+                if (!line->ld)
+                    run_error(COMPILE_ERR,
+                              "Internal compiler error: expected short REPEAT statement");
+
+                if (emit_line)
+                    bc_emit_line_instr(ctx, line_idx);
+
+                bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+                             (unsigned long) line->ld->lineno, 0, 0);
+                return;
+            }
 
             loop_pc = ctx->nr_code;
 
@@ -1834,9 +1861,18 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             return;
 
         case forSYM:
-            if (!line->lc.forrec.stat)
-                run_error(COMPILE_ERR,
-                          "Internal compiler error: expected long FOR block");
+            if (!line->lc.forrec.stat) {
+                if (!line->ld)
+                    run_error(COMPILE_ERR,
+                              "Internal compiler error: expected short FOR statement");
+
+                if (emit_line)
+                    bc_emit_line_instr(ctx, line_idx);
+
+                bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+                             (unsigned long) line->ld->lineno, 0, 0);
+                return;
+            }
 
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
