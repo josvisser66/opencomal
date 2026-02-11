@@ -54,6 +54,7 @@
 #define BC_OP_PUSH_CONST   0x10
 #define BC_OP_PUSH_RCONST  0x11
 #define BC_OP_POP          0x12
+#define BC_OP_DUP          0x13
 #define BC_OP_LOAD_SYM     0x20
 #define BC_OP_STORE_SYM    0x21
 #define BC_OP_LOAD_ELEM    0x22
@@ -147,6 +148,12 @@ struct bc_iddef {
     unsigned char flags;
 };
 
+struct bc_loop_scope {
+    unsigned long *exit_jmps;
+    unsigned long nr_exit_jmps;
+    unsigned long cap_exit_jmps;
+};
+
 struct bc_ctx {
     struct bc_line *lines;
     unsigned long nr_lines;
@@ -163,6 +170,9 @@ struct bc_ctx {
     unsigned long nr_ids;
     unsigned long cap_ids;
     unsigned long temp_serial;
+    struct bc_loop_scope *loop_scopes;
+    unsigned long nr_loop_scopes;
+    unsigned long cap_loop_scopes;
 };
 
 struct bc_value {
@@ -425,6 +435,14 @@ PRIVATE void bc_ctx_free(struct bc_ctx *ctx) {
     if (ctx->ids)
         free(ctx->ids);
 
+    if (ctx->loop_scopes) {
+        for (i = 0; i < ctx->nr_loop_scopes; i++)
+            if (ctx->loop_scopes[i].exit_jmps)
+                free(ctx->loop_scopes[i].exit_jmps);
+
+        free(ctx->loop_scopes);
+    }
+
     memset(ctx, 0, sizeof(*ctx));
 }
 
@@ -660,6 +678,73 @@ PRIVATE void bc_code_patch_target(struct bc_ctx *ctx, unsigned long pc,
         run_error(COMPILE_ERR, "Internal bytecode patch out of range");
 
     ctx->code[pc].op0 = target;
+}
+
+PRIVATE void bc_ctx_push_loop_scope(struct bc_ctx *ctx) {
+    struct bc_loop_scope *newscopes;
+    unsigned long cap;
+
+    if (ctx->nr_loop_scopes == ctx->cap_loop_scopes) {
+        cap = ctx->cap_loop_scopes ? ctx->cap_loop_scopes * 2 : 8;
+        newscopes = (struct bc_loop_scope *) realloc(
+                ctx->loop_scopes, cap * sizeof(struct bc_loop_scope));
+
+        if (!newscopes)
+            run_error(COMPILE_ERR,
+                      "Out of memory while compiling LOOP block");
+
+        ctx->loop_scopes = newscopes;
+        ctx->cap_loop_scopes = cap;
+    }
+
+    memset(&ctx->loop_scopes[ctx->nr_loop_scopes], 0, sizeof(struct bc_loop_scope));
+    ctx->nr_loop_scopes++;
+}
+
+PRIVATE void bc_ctx_add_loop_exit(struct bc_ctx *ctx, unsigned long pc) {
+    struct bc_loop_scope *scope;
+    unsigned long *newjmps;
+    unsigned long cap;
+
+    if (ctx->nr_loop_scopes == 0)
+        run_error(COMPILE_ERR, "EXIT without active LOOP scope");
+
+    scope = &ctx->loop_scopes[ctx->nr_loop_scopes - 1];
+
+    if (scope->nr_exit_jmps == scope->cap_exit_jmps) {
+        cap = scope->cap_exit_jmps ? scope->cap_exit_jmps * 2 : 4;
+        newjmps = (unsigned long *) realloc(scope->exit_jmps,
+                                            cap * sizeof(unsigned long));
+
+        if (!newjmps)
+            run_error(COMPILE_ERR,
+                      "Out of memory while compiling LOOP exits");
+
+        scope->exit_jmps = newjmps;
+        scope->cap_exit_jmps = cap;
+    }
+
+    scope->exit_jmps[scope->nr_exit_jmps++] = pc;
+}
+
+PRIVATE void bc_ctx_pop_loop_scope(struct bc_ctx *ctx, unsigned long target) {
+    struct bc_loop_scope *scope;
+    unsigned long i;
+
+    if (ctx->nr_loop_scopes == 0)
+        run_error(COMPILE_ERR,
+                  "Internal compiler error: LOOP scope stack underflow");
+
+    scope = &ctx->loop_scopes[ctx->nr_loop_scopes - 1];
+
+    for (i = 0; i < scope->nr_exit_jmps; i++)
+        bc_code_patch_target(ctx, scope->exit_jmps[i], target);
+
+    if (scope->exit_jmps)
+        free(scope->exit_jmps);
+
+    memset(scope, 0, sizeof(*scope));
+    ctx->nr_loop_scopes--;
 }
 
 PRIVATE void bc_emit_line_instr(struct bc_ctx *ctx, unsigned long line_idx) {
@@ -1193,6 +1278,9 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
                 return !short_form;
 
             return bc_stmt_supported(line->lc.forrec.stat, 1);
+
+        case exitSYM:
+            return !line->lc.exp || bc_expr_supported(line->lc.exp);
 
         case openSYM:
         case closeSYM:
@@ -1756,6 +1844,36 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             bc_compile_for_short(ctx, line, line_idx);
             return;
 
+        case exitSYM:
+            if (ctx->nr_loop_scopes == 0) {
+                if (!line->ld)
+                    run_error(COMPILE_ERR,
+                              "Short-form EXIT outside LOOP is not yet supported in bytecode");
+
+                if (emit_line)
+                    bc_emit_line_instr(ctx, line_idx);
+
+                bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+                             (unsigned long) line->ld->lineno, 0, 0);
+                return;
+            }
+
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            if (line->lc.exp) {
+                bc_compile_expression(ctx, line->lc.exp);
+                jfalse = bc_code_emit(ctx, BC_OP_JMP_F, 1, 0, 0, 0, 0);
+                loop_pc = bc_code_emit(ctx, BC_OP_JMP, 1, 0, 0, 0, 0);
+                bc_ctx_add_loop_exit(ctx, loop_pc);
+                bc_code_patch_target(ctx, jfalse, ctx->nr_code);
+            } else {
+                loop_pc = bc_code_emit(ctx, BC_OP_JMP, 1, 0, 0, 0, 0);
+                bc_ctx_add_loop_exit(ctx, loop_pc);
+            }
+
+            return;
+
         case openSYM:
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
@@ -1968,6 +2086,25 @@ PRIVATE void bc_compile_repeat_block(struct bc_ctx *ctx, unsigned long rep_idx,
     *next_idx = until_idx + 1;
 }
 
+PRIVATE void bc_compile_loop_block(struct bc_ctx *ctx, unsigned long loop_idx,
+                                   unsigned long *next_idx) {
+    unsigned long end_idx = ctx->lines[loop_idx].lineptr_idx;
+    unsigned long loop_pc;
+    unsigned long end_pc;
+
+    if (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != endloopSYM)
+        run_error(COMPILE_ERR, "Malformed LOOP block in program");
+
+    bc_emit_line_instr(ctx, loop_idx);
+    loop_pc = ctx->nr_code;
+    bc_ctx_push_loop_scope(ctx);
+    bc_compile_range(ctx, loop_idx + 1, end_idx);
+    bc_code_emit(ctx, BC_OP_JMP, 1, 0, loop_pc, 0, 0);
+    end_pc = ctx->nr_code;
+    bc_ctx_pop_loop_scope(ctx, end_pc);
+    *next_idx = end_idx + 1;
+}
+
 PRIVATE int bc_if_long_supported(struct bc_ctx *ctx, unsigned long if_idx) {
     unsigned long walk = ctx->lines[if_idx].lineptr_idx;
 
@@ -2009,6 +2146,161 @@ PRIVATE int bc_repeat_long_supported(struct bc_ctx *ctx, unsigned long rep_idx) 
         return 0;
 
     return bc_expr_supported(ctx->lines[until_idx].line->lc.exp);
+}
+
+PRIVATE int bc_loop_long_supported(struct bc_ctx *ctx, unsigned long loop_idx) {
+    unsigned long end_idx = ctx->lines[loop_idx].lineptr_idx;
+
+    return end_idx != BC_NONE_IDX && ctx->lines[end_idx].cmd == endloopSYM;
+}
+
+PRIVATE int bc_case_when_op_supported(int op) {
+    return bc_binary_opcode(op) != 0;
+}
+
+PRIVATE int bc_case_long_supported(struct bc_ctx *ctx, unsigned long case_idx) {
+    unsigned long walk = ctx->lines[case_idx].lineptr_idx;
+    struct comal_line *line = ctx->lines[case_idx].line;
+
+    if (!line->lc.exp || !bc_expr_supported(line->lc.exp))
+        return 0;
+
+    if (walk == BC_NONE_IDX || ctx->lines[walk].cmd != whenSYM)
+        return 0;
+
+    while (walk != BC_NONE_IDX && ctx->lines[walk].cmd == whenSYM) {
+        struct when_list *when = ctx->lines[walk].line->lc.whenroot;
+
+        if (!when)
+            return 0;
+
+        while (when) {
+            if (!bc_case_when_op_supported(when->op)
+                || !bc_expr_supported(when->exp))
+                return 0;
+
+            when = when->next;
+        }
+
+        walk = ctx->lines[walk].lineptr_idx;
+    }
+
+    if (walk == BC_NONE_IDX)
+        return 0;
+
+    if (ctx->lines[walk].cmd == otherwiseSYM)
+        walk = ctx->lines[walk].lineptr_idx;
+
+    return walk != BC_NONE_IDX && ctx->lines[walk].cmd == endcaseSYM;
+}
+
+PRIVATE void bc_compile_case_block(struct bc_ctx *ctx, unsigned long case_idx,
+                                   unsigned long *next_idx) {
+    unsigned long walk;
+    unsigned long end_idx;
+    unsigned long otherwise_idx = BC_NONE_IDX;
+    unsigned long *end_jmps = NULL;
+    unsigned long nr_end_jmps = 0;
+    unsigned long cap_end_jmps = 0;
+    unsigned long k;
+
+    walk = ctx->lines[case_idx].lineptr_idx;
+
+    while (walk != BC_NONE_IDX && ctx->lines[walk].cmd == whenSYM)
+        walk = ctx->lines[walk].lineptr_idx;
+
+    if (walk == BC_NONE_IDX)
+        run_error(COMPILE_ERR, "Malformed CASE block in program");
+
+    if (ctx->lines[walk].cmd == otherwiseSYM) {
+        otherwise_idx = walk;
+        end_idx = ctx->lines[walk].lineptr_idx;
+    } else
+        end_idx = walk;
+
+    if (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != endcaseSYM)
+        run_error(COMPILE_ERR, "Malformed CASE block terminator in program");
+
+    bc_emit_line_instr(ctx, case_idx);
+    bc_compile_expression(ctx, ctx->lines[case_idx].line->lc.exp);
+
+    walk = ctx->lines[case_idx].lineptr_idx;
+
+    while (walk != BC_NONE_IDX && ctx->lines[walk].cmd == whenSYM) {
+        struct when_list *when = ctx->lines[walk].line->lc.whenroot;
+        unsigned long clause_end = ctx->lines[walk].lineptr_idx;
+        unsigned long jnext;
+        unsigned long *true_jmps = NULL;
+        unsigned long nr_true_jmps = 0;
+        unsigned long cap_true_jmps = 0;
+        unsigned long body_pc;
+        unsigned long jend;
+
+        bc_emit_line_instr(ctx, walk);
+
+        while (when) {
+            if (nr_true_jmps == cap_true_jmps) {
+                unsigned long ncap = cap_true_jmps ? cap_true_jmps * 2 : 4;
+                unsigned long *nj = (unsigned long *) realloc(true_jmps,
+                                                              ncap * sizeof(unsigned long));
+
+                if (!nj)
+                    run_error(COMPILE_ERR, "Out of memory while compiling CASE block");
+
+                true_jmps = nj;
+                cap_true_jmps = ncap;
+            }
+
+            bc_code_emit(ctx, BC_OP_DUP, 0, 0, 0, 0, 0);
+            bc_compile_expression(ctx, when->exp);
+            bc_code_emit(ctx, bc_binary_opcode(when->op), 0, 0, 0, 0, 0);
+            true_jmps[nr_true_jmps++] =
+                    bc_code_emit(ctx, BC_OP_JMP_T, 1, 0, 0, 0, 0);
+            when = when->next;
+        }
+
+        jnext = bc_code_emit(ctx, BC_OP_JMP, 1, 0, 0, 0, 0);
+        body_pc = ctx->nr_code;
+
+        for (k = 0; k < nr_true_jmps; k++)
+            bc_code_patch_target(ctx, true_jmps[k], body_pc);
+
+        free(true_jmps);
+        true_jmps = NULL;
+
+        bc_code_emit(ctx, BC_OP_POP, 0, 0, 0, 0, 0);
+        bc_compile_range(ctx, walk + 1, clause_end);
+        jend = bc_code_emit(ctx, BC_OP_JMP, 1, 0, 0, 0, 0);
+
+        if (nr_end_jmps == cap_end_jmps) {
+            unsigned long ncap = cap_end_jmps ? cap_end_jmps * 2 : 4;
+            unsigned long *nj = (unsigned long *) realloc(end_jmps,
+                                                          ncap * sizeof(unsigned long));
+
+            if (!nj)
+                run_error(COMPILE_ERR, "Out of memory while compiling CASE block");
+
+            end_jmps = nj;
+            cap_end_jmps = ncap;
+        }
+
+        end_jmps[nr_end_jmps++] = jend;
+        bc_code_patch_target(ctx, jnext, ctx->nr_code);
+        walk = clause_end;
+    }
+
+    if (otherwise_idx != BC_NONE_IDX) {
+        bc_emit_line_instr(ctx, otherwise_idx);
+        bc_code_emit(ctx, BC_OP_POP, 0, 0, 0, 0, 0);
+        bc_compile_range(ctx, otherwise_idx + 1, end_idx);
+    } else
+        bc_code_emit(ctx, BC_OP_POP, 0, 0, 0, 0, 0);
+
+    for (k = 0; k < nr_end_jmps; k++)
+        bc_code_patch_target(ctx, end_jmps[k], ctx->nr_code);
+
+    free(end_jmps);
+    *next_idx = end_idx + 1;
 }
 
 PRIVATE void bc_compile_for_block(struct bc_ctx *ctx, unsigned long for_idx,
@@ -2107,9 +2399,13 @@ PRIVATE void bc_compile_range(struct bc_ctx *ctx, unsigned long start,
         if (line->cmd == ifSYM && !line->lc.ifwhilerec.stat
             && bc_if_long_supported(ctx, idx))
             bc_compile_if_block(ctx, idx, end, &idx);
+        else if (line->cmd == caseSYM && bc_case_long_supported(ctx, idx))
+            bc_compile_case_block(ctx, idx, &idx);
         else if (line->cmd == whileSYM && !line->lc.ifwhilerec.stat
                  && bc_while_long_supported(ctx, idx))
             bc_compile_while_block(ctx, idx, &idx);
+        else if (line->cmd == loopSYM && bc_loop_long_supported(ctx, idx))
+            bc_compile_loop_block(ctx, idx, &idx);
         else if (line->cmd == repeatSYM && !line->lc.ifwhilerec.exp
                  && bc_repeat_long_supported(ctx, idx))
             bc_compile_repeat_block(ctx, idx, &idx);
@@ -4274,6 +4570,23 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 pc++;
                 break;
 
+            case BC_OP_DUP:
+                if (st.size == 0)
+                    run_error(COMPILE_ERR, "Bytecode stack underflow on DUP");
+
+                a = st.data[st.size - 1];
+                r = a;
+
+                if (a.type == V_STRING && a.v.s) {
+                    r.type = V_STRING;
+                    r.v.s = str_dup(RUN_POOL, a.v.s);
+                    r.owns_string = 1;
+                }
+
+                bc_stack_push(&st, r);
+                pc++;
+                break;
+
             case BC_OP_LOAD_SYM:
                 r = bc_load_sym(ids, nr_ids, instr.op0);
                 bc_stack_push(&st, r);
@@ -4747,6 +5060,9 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_POP:
             return "POP";
+
+        case BC_OP_DUP:
+            return "DUP";
 
         case BC_OP_LOAD_SYM:
             return "LOAD_SYM";

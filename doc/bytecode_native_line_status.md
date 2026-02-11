@@ -19,6 +19,9 @@ the `BC_OP_NATIVE_LINE` fallback in the current bytecode compiler/VM.
 - `DIM`, `LOCAL`, `STATIC` (with supported bound/length expressions)
 - `OPEN`, `CLOSE`, `SELECT INPUT`, `SELECT OUTPUT`
 - `INPUT`, `READ`, `WRITE`
+- `CASE`, `WHEN`, `OTHERWISE`, `ENDCASE`
+- `LOOP`, `ENDLOOP`, `EXIT`, `EXIT WHEN` (when `EXIT` is inside an active
+  bytecode-compiled `LOOP` scope)
 - `END`
 - `STOP` (with or without expression)
 - `IF` / `WHILE` / `REPEAT` / `FOR` (short form and long block forms, when
@@ -29,8 +32,6 @@ the `BC_OP_NATIVE_LINE` fallback in the current bytecode compiler/VM.
 The following statement families are not yet fully lowered and still run via
 `BC_OP_NATIVE_LINE`:
 
-- `CASE`, `WHEN`, `OTHERWISE`, `ENDCASE`
-- `LOOP`, `ENDLOOP`
 - `OS`
 - `DEL`
 - `CHDIR`, `MKDIR`, `RMDIR`
@@ -40,7 +41,8 @@ The following statement families are not yet fully lowered and still run via
 - `CURSOR`
 - `RESTORE`
 - `RUN`
-- `TRAP`, `HANDLER`, `ENDTRAP`, `RETRY`, `EXIT`
+- `TRAP`, `HANDLER`, `ENDTRAP`, `RETRY`
+- `EXIT` outside an active bytecode `LOOP` scope
 - `EXEC`
 - `RETURN`
 - `IMPORT`

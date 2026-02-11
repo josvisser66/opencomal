@@ -97,8 +97,8 @@ Suggested tests:
 
 ## Phase 3: Advanced Control Flow And Error Model
 
-- [ ] `CASE` / `WHEN` / `OTHERWISE`.
-- [ ] `LOOP` / `ENDLOOP` / `EXIT [IF]`.
+- [x] `CASE` / `WHEN` / `OTHERWISE`.
+- [x] `LOOP` / `ENDLOOP` / `EXIT [IF]`.
 - [ ] `TRAP` / `HANDLER` / `ENDTRAP` / `RETRY`.
 - [ ] Ensure escape interrupt behavior and trap interaction remain compatible.
 
@@ -170,8 +170,8 @@ Work top-down unless blocked:
 - [x] P1: Implement bytecode lowering + VM for `DIM`/`LOCAL`/`STATIC`.
 - [x] P2: Implement bytecode lowering + VM for array element expression/lvalue handling.
 - [x] P3: Implement `INPUT`/`READ`/`WRITE` + file selection/open/close opcodes end-to-end.
-- [ ] P4: Implement `CASE` family lowering and execution.
-- [ ] P5: Implement `LOOP`/`EXIT` lowering and execution.
+- [x] P4: Implement `CASE` family lowering and execution.
+- [x] P5: Implement `LOOP`/`EXIT` lowering and execution.
 - [ ] P6: Implement `TRAP`/`HANDLER`/`RETRY` lowering and execution.
 - [ ] P7: Implement `PROC`/`FUNC` lowering and call frames (including `REF`/`NAME`).
 - [ ] P8: Implement module/import/export execution semantics in bytecode runtime.
@@ -208,6 +208,31 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-11 (P5 completed)
+
+- Implemented bytecode lowering for long-form `LOOP`/`ENDLOOP` blocks with explicit jump-based loop back-edges.
+- Implemented bytecode lowering for `EXIT` and `EXIT WHEN` using compile-time loop-scope patch lists to target the innermost enclosing `LOOP`.
+- Added nested-loop aware compiler bookkeeping for pending `EXIT` jumps and patched them to loop end on block close.
+- Kept `EXIT` outside active bytecode loop scope on long-form lines on `BC_OP_NATIVE_LINE` fallback for compatibility.
+- Tests run:
+  - `make -C src`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+  - phase-list focus: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_p5_focus` (with `loop1.lst`)
+- Result: build succeeded; full harness returned exit code `0`; focused `loop1.lst` passed in both `RUN` and `CRUN`.
+- Next concrete item: implement `P6` (`TRAP`/`HANDLER`/`RETRY` lowering and execution).
+
+### 2026-02-11 (P4 completed)
+
+- Implemented compiler lowering for long-form `CASE` blocks (`CASE`/`WHEN`/`OTHERWISE`/`ENDCASE`) directly to bytecode control flow.
+- Added a bytecode stack `DUP` opcode used by `CASE` lowering so the case expression is evaluated once and compared against each `WHEN` clause without re-evaluation.
+- Added `BC_OP_DUP` VM execution and opcode-name support for `CLIST`/trace output.
+- Tests run:
+  - `make -C src`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+  - phase-list focus: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_p4_focus` (with `case1.lst`)
+- Result: build succeeded; full harness returned exit code `0`; focused `case1.lst` passed in both `RUN` and `CRUN`.
+- Next concrete item: implement `P5` (`LOOP`/`EXIT` lowering and execution).
 
 ### 2026-02-11 (P3 completed)
 
