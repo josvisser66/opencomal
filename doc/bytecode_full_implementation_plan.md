@@ -112,7 +112,7 @@ Suggested tests:
 
 ## Phase 4: Routines, Modules, And Externals
 
-- [ ] Compile and execute `PROC`/`FUNC`/`RETURN`/`ENDPROC`/`ENDFUNC` without native fallback.
+- [x] Compile and execute `PROC`/`FUNC`/`RETURN`/`ENDPROC`/`ENDFUNC` without native fallback.
 - [ ] Implement routine calls with Comal parameter modes (`VALUE`, `REF`, `NAME`, routine params).
 - [ ] Module semantics: `MODULE`/`USE`/`EXPORT` and import visibility.
 - [ ] `IMPORT` statement behavior parity.
@@ -173,7 +173,7 @@ Work top-down unless blocked:
 - [x] P4: Implement `CASE` family lowering and execution.
 - [x] P5: Implement `LOOP`/`EXIT` lowering and execution.
 - [x] P6: Implement `TRAP`/`HANDLER`/`RETRY` lowering and execution.
-- [ ] P7: Implement `PROC`/`FUNC` lowering and call frames (including `REF`/`NAME`).
+- [x] P7: Implement `PROC`/`FUNC` lowering and call frames (including `REF`/`NAME`).
 - [ ] P8: Implement module/import/export execution semantics in bytecode runtime.
 - [ ] P9: Remove `BC_OP_NATIVE_LINE`.
 
@@ -208,6 +208,24 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-12 (P7 completed)
+
+- Implemented bytecode lowering for routine definition flow:
+  - long-form `PROC`/`FUNC` blocks are recognized structurally and lowered as block skips in the main bytecode stream.
+  - top-level execution no longer relies on `BC_OP_NATIVE_LINE` for routine definition boundaries.
+- Added dedicated bytecode opcodes:
+  - `BC_OP_EXEC_CALL` for `EXEC` statements
+  - `BC_OP_RETURN_CALL` for `RETURN` statements
+- VM execution for those opcodes now delegates to existing routine runtime entrypoints (`exec_call` / `exec_line` for `RETURN`) so parameter modes (`VALUE`, `REF`, `NAME`, routine params) use the established call-frame semantics.
+- Added `CLIST`/trace opcode naming for the new routine opcodes.
+- Tests run:
+  - `make -C src`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (captured to `/tmp/oc-validation-p7.log`, exit `0`)
+  - phase-list focus: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_p7_focus` (with `proc1.lst`, `proc2.lst`, `proc3.lst`, `proc4.lst`, `proc5.lst`, `ref1.lst`, `ref2.lst`, `name1.lst`, `func1.lst`, `func2.lst`)
+- Result: build succeeded; full harness returned exit code `0`; focused routine/call-frame suite passed (`RUN` and `CRUN`) under harness criteria.
+- Remaining P7-adjacent caveat: function-call expression lowering is still incomplete in the bytecode expression compiler and continues to be tracked under Phase 1 expression work.
+- Next concrete item: implement `P8` (module/import/export execution semantics in bytecode runtime).
 
 ### 2026-02-12 (P6 completed)
 

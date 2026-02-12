@@ -101,6 +101,8 @@
 #define BC_OP_TRAP_DISARM  0x78
 #define BC_OP_TRAP_END     0x79
 #define BC_OP_RETRY        0x7A
+#define BC_OP_EXEC_CALL    0x7B
+#define BC_OP_RETURN_CALL  0x7C
 
 #define BC_CONST_INT       1
 #define BC_CONST_FLOAT     2
@@ -1325,6 +1327,20 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
         case retrySYM:
             return 1;
 
+        case execSYM:
+            return !short_form && line->lc.exp != NULL;
+
+        case returnSYM:
+            return !short_form;
+
+        case procSYM:
+        case funcSYM:
+            return !short_form && line->lc.pfrec.external != NULL;
+
+        case endprocSYM:
+        case endfuncSYM:
+            return !short_form;
+
         case openSYM:
         case closeSYM:
         case select_inputSYM:
@@ -1778,6 +1794,10 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
         case endcaseSYM:
         case handlerSYM:
         case endtrapSYM:
+        case procSYM:
+        case funcSYM:
+        case endprocSYM:
+        case endfuncSYM:
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
 
@@ -1974,6 +1994,22 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
 
             bc_code_emit(ctx, BC_OP_RETRY, 1, 0,
                          ctx->retry_arm_pcs[ctx->nr_retry_scopes - 1], 0, 0);
+            return;
+
+        case execSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_EXEC_CALL, 1, 0,
+                         (unsigned long) line->ld->lineno, 0, 0);
+            return;
+
+        case returnSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_RETURN_CALL, 1, 0,
+                         (unsigned long) line->ld->lineno, 0, 0);
             return;
 
         case openSYM:
@@ -2207,6 +2243,30 @@ PRIVATE void bc_compile_loop_block(struct bc_ctx *ctx, unsigned long loop_idx,
     *next_idx = end_idx + 1;
 }
 
+PRIVATE void bc_compile_procfunc_block(struct bc_ctx *ctx,
+                                       unsigned long pf_idx,
+                                       unsigned long *next_idx) {
+    struct comal_line *line = ctx->lines[pf_idx].line;
+    unsigned long end_idx;
+    int end_cmd;
+
+    if (line->lc.pfrec.external) {
+        bc_emit_line_instr(ctx, pf_idx);
+        *next_idx = pf_idx + 1;
+        return;
+    }
+
+    end_cmd = (line->cmd == procSYM) ? endprocSYM : endfuncSYM;
+    end_idx = ctx->lines[pf_idx].lineptr_idx;
+
+    if (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != end_cmd)
+        run_error(COMPILE_ERR, "Malformed %s block in program",
+                  line->cmd == procSYM ? "PROC" : "FUNC");
+
+    bc_emit_line_instr(ctx, pf_idx);
+    *next_idx = end_idx + 1;
+}
+
 PRIVATE void bc_compile_trap_block(struct bc_ctx *ctx, unsigned long trap_idx,
                                    unsigned long *next_idx) {
     unsigned long close_idx = ctx->lines[trap_idx].lineptr_idx;
@@ -2309,6 +2369,21 @@ PRIVATE int bc_loop_long_supported(struct bc_ctx *ctx, unsigned long loop_idx) {
     unsigned long end_idx = ctx->lines[loop_idx].lineptr_idx;
 
     return end_idx != BC_NONE_IDX && ctx->lines[end_idx].cmd == endloopSYM;
+}
+
+PRIVATE int bc_procfunc_long_supported(struct bc_ctx *ctx,
+                                       unsigned long pf_idx) {
+    struct comal_line *line = ctx->lines[pf_idx].line;
+    unsigned long end_idx;
+    int end_cmd;
+
+    if (line->lc.pfrec.external)
+        return 1;
+
+    end_cmd = (line->cmd == procSYM) ? endprocSYM : endfuncSYM;
+    end_idx = ctx->lines[pf_idx].lineptr_idx;
+
+    return end_idx != BC_NONE_IDX && ctx->lines[end_idx].cmd == end_cmd;
 }
 
 PRIVATE int bc_trap_long_supported(struct bc_ctx *ctx, unsigned long trap_idx) {
@@ -2584,6 +2659,9 @@ PRIVATE void bc_compile_range(struct bc_ctx *ctx, unsigned long start,
             bc_compile_while_block(ctx, idx, &idx);
         else if (line->cmd == loopSYM && bc_loop_long_supported(ctx, idx))
             bc_compile_loop_block(ctx, idx, &idx);
+        else if ((line->cmd == procSYM || line->cmd == funcSYM)
+                 && bc_procfunc_long_supported(ctx, idx))
+            bc_compile_procfunc_block(ctx, idx, &idx);
         else if (line->cmd == trapSYM && bc_trap_long_supported(ctx, idx))
             bc_compile_trap_block(ctx, idx, &idx);
         else if (line->cmd == repeatSYM && !line->lc.ifwhilerec.exp
@@ -4684,6 +4762,8 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
     unsigned long nr_trap_scopes = 0;
     struct bc_rt_trap_scope *trap_scope;
     int trap_jmp;
+    void *call_result = NULL;
+    enum VAL_TYPE call_type = V_ERROR;
 
     memset(&st, 0, sizeof(st));
 
@@ -5157,6 +5237,43 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 pc = target;
                 break;
 
+            case BC_OP_EXEC_CALL:
+                line = bc_runtime_stmt_line(instr.op0, "EXEC");
+                curenv->curline = line;
+
+                if (!line->lc.exp)
+                    run_error(COMPILE_ERR, "Malformed EXEC line in bytecode VM");
+
+                call_result = NULL;
+                call_type = V_ERROR;
+                exec_call(line->lc.exp, procSYM, &call_result, &call_type);
+
+                if (call_result != NULL)
+                    fatal("Internal bytecode EXEC error: unexpected return value");
+
+                pc++;
+                break;
+
+            case BC_OP_RETURN_CALL:
+                line = bc_runtime_stmt_line(instr.op0, "RETURN");
+                curenv->curline = line;
+                native_ret = exec_line(line);
+
+                if (native_ret != returnSYM)
+                    run_error(COMPILE_ERR, "Malformed RETURN execution in bytecode VM");
+
+                bc_rt_trap_unwind(trap_scopes, &nr_trap_scopes);
+
+                while (st.size > 0) {
+                    a = bc_stack_pop(&st);
+                    bc_value_free(&a);
+                }
+
+                if (st.data)
+                    free(st.data);
+
+                return returnSYM;
+
             case BC_OP_PRINT:
                 count = instr.op0;
 
@@ -5508,6 +5625,12 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_RETRY:
             return "RETRY";
+
+        case BC_OP_EXEC_CALL:
+            return "EXEC_CALL";
+
+        case BC_OP_RETURN_CALL:
+            return "RETURN_CALL";
 
         case BC_OP_HALT:
             return "HALT";
