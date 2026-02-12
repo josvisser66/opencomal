@@ -36,7 +36,7 @@ Use incremental replacement with strict compatibility checks:
 
 ## Phase 0: Stabilize Tooling And Tracking
 
-- [ ] Add a machine-generated unsupported-feature report (statement + expression forms) and store latest result in `doc/`.
+- [x] Add a machine-generated unsupported-feature report (statement + expression forms) and store latest result in `doc/`.
 - [ ] Add a deterministic differential test mode (`RUN` vs `CRUN`) for selected files with comparable output/error codes.
 - [ ] Add a lightweight benchmark harness entry for `samples/tests/bigstr.lst`.
 
@@ -208,6 +208,20 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-12 (Phase 0 item 1 completed)
+
+- Added a machine-generated unsupported-feature report workflow:
+  - new generator script `doc/gen_bytecode_unsupported_report.sh`
+  - generated report output `doc/bytecode_unsupported_report.md`
+- Report currently enumerates statement symbols likely using `BC_OP_EXEC_LINE` fallback and expression optypes missing from `bc_expr_supported(...)`.
+- Tests run:
+  - `make -C src`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (captured to `/tmp/oc-validation-phase0.log`, exit `0`)
+  - `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_p0_focus` (with `bigstr.lst`, captured to `/tmp/oc-validation-phase0-bigstr.log`, exit `0`)
+  - `./doc/gen_bytecode_unsupported_report.sh`
+- Result: build succeeded; full regression and focused `bigstr` check passed in both `RUN` and `CRUN`; unsupported-feature report regeneration is now one command.
+- Next concrete item: add deterministic differential test mode (`RUN` vs `CRUN`) for selected files with comparable output/error codes.
 
 ### 2026-02-12 (P9 completed)
 
