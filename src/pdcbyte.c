@@ -23,6 +23,7 @@
 #include "pdcval.h"
 #include "pdcbyte.h"
 #include "pdcmod.h"
+#include "pdcseg.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -95,6 +96,11 @@
 #define BC_OP_READ         0x58
 #define BC_OP_WRITE        0x59
 #define BC_OP_STOP         0x75
+#define BC_OP_TRAP_ENTER   0x76
+#define BC_OP_TRAP_ARM     0x77
+#define BC_OP_TRAP_DISARM  0x78
+#define BC_OP_TRAP_END     0x79
+#define BC_OP_RETRY        0x7A
 
 #define BC_CONST_INT       1
 #define BC_CONST_FLOAT     2
@@ -173,6 +179,9 @@ struct bc_ctx {
     struct bc_loop_scope *loop_scopes;
     unsigned long nr_loop_scopes;
     unsigned long cap_loop_scopes;
+    unsigned long *retry_arm_pcs;
+    unsigned long nr_retry_scopes;
+    unsigned long cap_retry_scopes;
 };
 
 struct bc_value {
@@ -442,6 +451,9 @@ PRIVATE void bc_ctx_free(struct bc_ctx *ctx) {
 
         free(ctx->loop_scopes);
     }
+
+    if (ctx->retry_arm_pcs)
+        free(ctx->retry_arm_pcs);
 
     memset(ctx, 0, sizeof(*ctx));
 }
@@ -745,6 +757,34 @@ PRIVATE void bc_ctx_pop_loop_scope(struct bc_ctx *ctx, unsigned long target) {
 
     memset(scope, 0, sizeof(*scope));
     ctx->nr_loop_scopes--;
+}
+
+PRIVATE void bc_ctx_push_retry_scope(struct bc_ctx *ctx, unsigned long arm_pc) {
+    unsigned long *newpcs;
+    unsigned long cap;
+
+    if (ctx->nr_retry_scopes == ctx->cap_retry_scopes) {
+        cap = ctx->cap_retry_scopes ? ctx->cap_retry_scopes * 2 : 8;
+        newpcs = (unsigned long *) realloc(ctx->retry_arm_pcs,
+                                           cap * sizeof(unsigned long));
+
+        if (!newpcs)
+            run_error(COMPILE_ERR,
+                      "Out of memory while compiling TRAP handler");
+
+        ctx->retry_arm_pcs = newpcs;
+        ctx->cap_retry_scopes = cap;
+    }
+
+    ctx->retry_arm_pcs[ctx->nr_retry_scopes++] = arm_pc;
+}
+
+PRIVATE void bc_ctx_pop_retry_scope(struct bc_ctx *ctx) {
+    if (ctx->nr_retry_scopes == 0)
+        run_error(COMPILE_ERR,
+                  "Internal compiler error: RETRY scope stack underflow");
+
+    ctx->nr_retry_scopes--;
 }
 
 PRIVATE void bc_emit_line_instr(struct bc_ctx *ctx, unsigned long line_idx) {
@@ -1282,6 +1322,9 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
         case exitSYM:
             return !line->lc.exp || bc_expr_supported(line->lc.exp);
 
+        case retrySYM:
+            return 1;
+
         case openSYM:
         case closeSYM:
         case select_inputSYM:
@@ -1733,6 +1776,8 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
         case whenSYM:
         case otherwiseSYM:
         case endcaseSYM:
+        case handlerSYM:
+        case endtrapSYM:
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
 
@@ -1908,6 +1953,27 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 bc_ctx_add_loop_exit(ctx, loop_pc);
             }
 
+            return;
+
+        case retrySYM:
+            if (ctx->nr_retry_scopes == 0) {
+                if (!line->ld)
+                    run_error(COMPILE_ERR,
+                              "Short-form RETRY outside HANDLER is not yet supported in bytecode");
+
+                if (emit_line)
+                    bc_emit_line_instr(ctx, line_idx);
+
+                bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+                             (unsigned long) line->ld->lineno, 0, 0);
+                return;
+            }
+
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_RETRY, 1, 0,
+                         ctx->retry_arm_pcs[ctx->nr_retry_scopes - 1], 0, 0);
             return;
 
         case openSYM:
@@ -2141,6 +2207,61 @@ PRIVATE void bc_compile_loop_block(struct bc_ctx *ctx, unsigned long loop_idx,
     *next_idx = end_idx + 1;
 }
 
+PRIVATE void bc_compile_trap_block(struct bc_ctx *ctx, unsigned long trap_idx,
+                                   unsigned long *next_idx) {
+    unsigned long close_idx = ctx->lines[trap_idx].lineptr_idx;
+    unsigned long handler_idx = BC_NONE_IDX;
+    unsigned long end_idx;
+    unsigned long enter_pc;
+    unsigned long arm_pc;
+    unsigned long jskip_handler = BC_NONE_IDX;
+    unsigned long handler_pc = BC_NONE_IDX;
+    unsigned long trap_end_pc;
+
+    if (close_idx == BC_NONE_IDX)
+        run_error(COMPILE_ERR, "Malformed TRAP block in program");
+
+    if (ctx->lines[close_idx].cmd == handlerSYM) {
+        handler_idx = close_idx;
+        end_idx = ctx->lines[handler_idx].lineptr_idx;
+    } else
+        end_idx = close_idx;
+
+    if (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != endtrapSYM)
+        run_error(COMPILE_ERR, "Malformed TRAP block terminator in program");
+
+    bc_emit_line_instr(ctx, trap_idx);
+    enter_pc = bc_code_emit(ctx, BC_OP_TRAP_ENTER, 3, 0,
+                            BC_NONE_IDX, BC_NONE_IDX, BC_NONE_IDX);
+    arm_pc = bc_code_emit(ctx, BC_OP_TRAP_ARM, 0, 0, 0, 0, 0);
+    bc_compile_range(ctx, trap_idx + 1, handler_idx != BC_NONE_IDX ? handler_idx : end_idx);
+    bc_code_emit(ctx, BC_OP_TRAP_DISARM, 0, 0, 0, 0, 0);
+
+    if (handler_idx != BC_NONE_IDX)
+        jskip_handler = bc_code_emit(ctx, BC_OP_JMP, 1, 0, 0, 0, 0);
+
+    if (handler_idx != BC_NONE_IDX) {
+        handler_pc = ctx->nr_code;
+        bc_ctx_push_retry_scope(ctx, arm_pc);
+        bc_compile_range(ctx, handler_idx + 1, end_idx);
+        bc_ctx_pop_retry_scope(ctx);
+    }
+
+    trap_end_pc = ctx->nr_code;
+    bc_code_emit(ctx, BC_OP_TRAP_END, 0, 0, 0, 0, 0);
+
+    if (jskip_handler != BC_NONE_IDX)
+        bc_code_patch_target(ctx, jskip_handler, trap_end_pc);
+
+    if (enter_pc >= ctx->nr_code)
+        run_error(COMPILE_ERR, "Internal compiler error: TRAP patch out of range");
+
+    ctx->code[enter_pc].op0 = handler_pc;
+    ctx->code[enter_pc].op1 = trap_end_pc;
+    ctx->code[enter_pc].op2 = arm_pc;
+    *next_idx = end_idx + 1;
+}
+
 PRIVATE int bc_if_long_supported(struct bc_ctx *ctx, unsigned long if_idx) {
     unsigned long walk = ctx->lines[if_idx].lineptr_idx;
 
@@ -2188,6 +2309,27 @@ PRIVATE int bc_loop_long_supported(struct bc_ctx *ctx, unsigned long loop_idx) {
     unsigned long end_idx = ctx->lines[loop_idx].lineptr_idx;
 
     return end_idx != BC_NONE_IDX && ctx->lines[end_idx].cmd == endloopSYM;
+}
+
+PRIVATE int bc_trap_long_supported(struct bc_ctx *ctx, unsigned long trap_idx) {
+    unsigned long close_idx;
+    unsigned long end_idx;
+    struct comal_line *line = ctx->lines[trap_idx].line;
+
+    if (line->lc.traprec.esc)
+        return 0;
+
+    close_idx = ctx->lines[trap_idx].lineptr_idx;
+
+    if (close_idx == BC_NONE_IDX)
+        return 0;
+
+    if (ctx->lines[close_idx].cmd == handlerSYM)
+        end_idx = ctx->lines[close_idx].lineptr_idx;
+    else
+        end_idx = close_idx;
+
+    return end_idx != BC_NONE_IDX && ctx->lines[end_idx].cmd == endtrapSYM;
 }
 
 PRIVATE int bc_case_when_op_supported(int op) {
@@ -2442,6 +2584,8 @@ PRIVATE void bc_compile_range(struct bc_ctx *ctx, unsigned long start,
             bc_compile_while_block(ctx, idx, &idx);
         else if (line->cmd == loopSYM && bc_loop_long_supported(ctx, idx))
             bc_compile_loop_block(ctx, idx, &idx);
+        else if (line->cmd == trapSYM && bc_trap_long_supported(ctx, idx))
+            bc_compile_trap_block(ctx, idx, &idx);
         else if (line->cmd == repeatSYM && !line->lc.ifwhilerec.exp
                  && bc_repeat_long_supported(ctx, idx))
             bc_compile_repeat_block(ctx, idx, &idx);
@@ -4471,6 +4615,36 @@ PRIVATE struct comal_line *bc_runtime_stmt_line(unsigned long lineno,
     return line;
 }
 
+struct bc_rt_trap_scope {
+    unsigned long handler_pc;
+    unsigned long end_pc;
+    unsigned long arm_pc;
+    struct seg_des *seg_marker;
+    jmp_buf saved_errbuf;
+    int active;
+};
+
+#define BC_RT_TRAP_SCOPE_MAX 128
+
+PRIVATE void bc_rt_trap_disarm(struct bc_rt_trap_scope *scope) {
+    if (!scope || !scope->active)
+        return;
+
+    scope->active = 0;
+    curenv->nrtraps--;
+    memcpy(ERRBUF, scope->saved_errbuf, sizeof(ERRBUF));
+}
+
+PRIVATE void bc_rt_trap_unwind(struct bc_rt_trap_scope *scopes,
+                               unsigned long *nr_scopes) {
+    while (*nr_scopes > 0) {
+        struct bc_rt_trap_scope *scope = &scopes[*nr_scopes - 1];
+
+        bc_rt_trap_disarm(scope);
+        *nr_scopes -= 1;
+    }
+}
+
 PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                         unsigned long code_offset, unsigned long nr_instr,
                         struct bc_rt_id *ids, unsigned long nr_ids,
@@ -4478,7 +4652,7 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                         char **strings, unsigned long nr_strings) {
     unsigned long pc = 0;
     struct bc_instr instr;
-    struct bc_stack st;
+    static struct bc_stack st;
     struct bc_value a;
     struct bc_value b;
     struct bc_value r;
@@ -4506,11 +4680,17 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
     double drand;
     double d1;
     double d2;
+    struct bc_rt_trap_scope trap_scopes[BC_RT_TRAP_SCOPE_MAX];
+    unsigned long nr_trap_scopes = 0;
+    struct bc_rt_trap_scope *trap_scope;
+    int trap_jmp;
 
     memset(&st, 0, sizeof(st));
 
     while (1) {
         if (sys_escape() && curenv->escallowed) {
+            bc_rt_trap_unwind(trap_scopes, &nr_trap_scopes);
+
             while (st.size > 0) {
                 a = bc_stack_pop(&st);
                 bc_value_free(&a);
@@ -4564,8 +4744,10 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 eline = line;
                 native_ret = exec_line(line);
 
-                if (native_ret)
+                if (native_ret) {
+                    bc_rt_trap_unwind(trap_scopes, &nr_trap_scopes);
                     return native_ret;
+                }
 
                 if (curenv->curline != eline)
                     line = curenv->curline;
@@ -4887,6 +5069,94 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
 
                 break;
 
+            case BC_OP_TRAP_ENTER:
+                if (nr_trap_scopes >= BC_RT_TRAP_SCOPE_MAX)
+                    run_error(COMPILE_ERR, "Bytecode TRAP nesting too deep");
+
+                trap_scope = &trap_scopes[nr_trap_scopes++];
+                trap_scope->handler_pc = instr.op0;
+                trap_scope->end_pc = instr.op1;
+                trap_scope->arm_pc = instr.op2;
+                trap_scope->seg_marker = curenv->segroot;
+                trap_scope->active = 0;
+
+                if (trap_scope->end_pc >= nr_instr
+                    || trap_scope->arm_pc >= nr_instr)
+                    run_error(COMPILE_ERR, "Bytecode TRAP target out of range");
+
+                if (trap_scope->handler_pc != BC_NONE_IDX
+                    && trap_scope->handler_pc >= nr_instr)
+                    run_error(COMPILE_ERR, "Bytecode TRAP handler out of range");
+
+                pc++;
+                break;
+
+            case BC_OP_TRAP_ARM:
+                if (nr_trap_scopes == 0)
+                    run_error(COMPILE_ERR, "Bytecode TRAP ARM without scope");
+
+                trap_scope = &trap_scopes[nr_trap_scopes - 1];
+
+                if (trap_scope->active)
+                    bc_rt_trap_disarm(trap_scope);
+
+                memcpy(trap_scope->saved_errbuf, ERRBUF, sizeof(ERRBUF));
+                trap_scope->active = 1;
+                curenv->nrtraps++;
+                trap_jmp = setjmp(ERRBUF);
+
+                if (trap_jmp != 0) {
+                    bc_rt_trap_disarm(trap_scope);
+
+                    if (curenv->error) {
+                        curenv->error = 0;
+                        mem_free(curenv->errmsg);
+                        curenv->errmsg = NULL;
+                    }
+
+                    while (curenv->segroot != trap_scope->seg_marker)
+                        seg_dynamic_free(curenv->segroot);
+
+                    if (trap_scope->handler_pc != BC_NONE_IDX)
+                        pc = trap_scope->handler_pc;
+                    else
+                        pc = trap_scope->end_pc;
+                } else
+                    pc++;
+
+                break;
+
+            case BC_OP_TRAP_DISARM:
+                if (nr_trap_scopes == 0)
+                    run_error(COMPILE_ERR, "Bytecode TRAP DISARM without scope");
+
+                trap_scope = &trap_scopes[nr_trap_scopes - 1];
+                bc_rt_trap_disarm(trap_scope);
+                pc++;
+                break;
+
+            case BC_OP_TRAP_END:
+                if (nr_trap_scopes == 0)
+                    run_error(COMPILE_ERR, "Bytecode TRAP END without scope");
+
+                trap_scope = &trap_scopes[nr_trap_scopes - 1];
+                bc_rt_trap_disarm(trap_scope);
+                nr_trap_scopes--;
+                pc++;
+                break;
+
+            case BC_OP_RETRY:
+                if (nr_trap_scopes == 0)
+                    run_error(COMPILE_ERR, "Bytecode RETRY without active TRAP");
+
+                target = instr.op0;
+
+                if (target >= nr_instr)
+                    run_error(COMPILE_ERR, "Bytecode RETRY target out of range");
+
+                pc = target;
+                break;
+
             case BC_OP_PRINT:
                 count = instr.op0;
 
@@ -5008,6 +5278,8 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                     bc_value_free(&a);
                 }
 
+                bc_rt_trap_unwind(trap_scopes, &nr_trap_scopes);
+
                 while (st.size > 0) {
                     a = bc_stack_pop(&st);
                     bc_value_free(&a);
@@ -5019,6 +5291,8 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 return stopSYM;
 
             case BC_OP_HALT:
+                bc_rt_trap_unwind(trap_scopes, &nr_trap_scopes);
+
                 while (st.size > 0) {
                     a = bc_stack_pop(&st);
                     bc_value_free(&a);
@@ -5219,6 +5493,21 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_STOP:
             return "STOP";
+
+        case BC_OP_TRAP_ENTER:
+            return "TRAP_ENTER";
+
+        case BC_OP_TRAP_ARM:
+            return "TRAP_ARM";
+
+        case BC_OP_TRAP_DISARM:
+            return "TRAP_DISARM";
+
+        case BC_OP_TRAP_END:
+            return "TRAP_END";
+
+        case BC_OP_RETRY:
+            return "RETRY";
 
         case BC_OP_HALT:
             return "HALT";

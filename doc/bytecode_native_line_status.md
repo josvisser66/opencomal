@@ -22,6 +22,7 @@ the `BC_OP_NATIVE_LINE` fallback in the current bytecode compiler/VM.
 - `CASE`, `WHEN`, `OTHERWISE`, `ENDCASE`
 - `LOOP`, `ENDLOOP`, `EXIT`, `EXIT WHEN` (when `EXIT` is inside an active
   bytecode-compiled `LOOP` scope)
+- `TRAP`, `HANDLER`, `ENDTRAP`, `RETRY` (for supported long-form trap blocks)
 - `END`
 - `STOP` (with or without expression)
 - `IF` / `WHILE` / `REPEAT` / `FOR` (short form and long block forms, when
@@ -41,7 +42,6 @@ The following statement families are not yet fully lowered and still run via
 - `CURSOR`
 - `RESTORE`
 - `RUN`
-- `TRAP`, `HANDLER`, `ENDTRAP`, `RETRY`
 - `EXIT` outside an active bytecode `LOOP` scope
 - `EXEC`
 - `RETURN`
@@ -64,3 +64,7 @@ be used when specific forms are unsupported. Current examples:
 - `DIM`/`LOCAL`/`STATIC` declarations with unsupported bound/length expressions
 - Short-form (`line-local`) variants of `OPEN`/`CLOSE`/`SELECT`/`INPUT`/`READ`/`WRITE`
   still fall back to `native_line`
+- `TRAP` variants with escape handlers (`TRAP ESC+...` / `TRAP ESC-...`) still
+  fall back to `native_line`
+- `RETRY` outside an active compiled `HANDLER` scope falls back to
+  `native_line` for long-form lines (short-form still fails compile)

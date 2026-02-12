@@ -1,7 +1,7 @@
 # OpenComal Full Bytecode Implementation Plan
 
 Status: active  
-Last updated: 2026-02-11  
+Last updated: 2026-02-12  
 Scope: make bytecode compile+runtime the complete execution path for Comal programs.
 
 ## 1. End State (Definition Of Done)
@@ -99,8 +99,8 @@ Suggested tests:
 
 - [x] `CASE` / `WHEN` / `OTHERWISE`.
 - [x] `LOOP` / `ENDLOOP` / `EXIT [IF]`.
-- [ ] `TRAP` / `HANDLER` / `ENDTRAP` / `RETRY`.
-- [ ] Ensure escape interrupt behavior and trap interaction remain compatible.
+- [x] `TRAP` / `HANDLER` / `ENDTRAP` / `RETRY`.
+- [x] Ensure escape interrupt behavior and trap interaction remain compatible.
 
 Suggested tests:
 
@@ -172,7 +172,7 @@ Work top-down unless blocked:
 - [x] P3: Implement `INPUT`/`READ`/`WRITE` + file selection/open/close opcodes end-to-end.
 - [x] P4: Implement `CASE` family lowering and execution.
 - [x] P5: Implement `LOOP`/`EXIT` lowering and execution.
-- [ ] P6: Implement `TRAP`/`HANDLER`/`RETRY` lowering and execution.
+- [x] P6: Implement `TRAP`/`HANDLER`/`RETRY` lowering and execution.
 - [ ] P7: Implement `PROC`/`FUNC` lowering and call frames (including `REF`/`NAME`).
 - [ ] P8: Implement module/import/export execution semantics in bytecode runtime.
 - [ ] P9: Remove `BC_OP_NATIVE_LINE`.
@@ -208,6 +208,24 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-12 (P6 completed)
+
+- Implemented long-form `TRAP` block lowering and VM execution using dedicated opcodes:
+  - `BC_OP_TRAP_ENTER`
+  - `BC_OP_TRAP_ARM`
+  - `BC_OP_TRAP_DISARM`
+  - `BC_OP_TRAP_END`
+  - `BC_OP_RETRY`
+- Added compiler support for `RETRY` inside compiled `HANDLER` scopes via retry target bookkeeping.
+- Added trap-scope runtime unwind for non-local exits (`STOP`, `HALT`, escape interrupt, and native-line early return) to keep trap state consistent.
+- Added opcode names for `CLIST`/trace output for all new trap/retry opcodes.
+- Tests run:
+  - `make -C src`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (captured to `/tmp/oc-validation-p6.log`, exit `0`)
+  - phase-list focus: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_p6_focus` (with `retry1.lst`, `trap2.lst`, `trap3.lst`)
+- Result: build succeeded; full harness returned exit code `0`; focused trap/retry suite passed in both `RUN` and `CRUN`.
+- Next concrete item: implement `P7` (`PROC`/`FUNC` lowering and call frames, including `REF`/`NAME`).
 
 ### 2026-02-11 (P5 completed)
 
