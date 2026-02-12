@@ -103,6 +103,7 @@
 #define BC_OP_RETRY        0x7A
 #define BC_OP_EXEC_CALL    0x7B
 #define BC_OP_RETURN_CALL  0x7C
+#define BC_OP_IMPORT       0x7D
 
 #define BC_CONST_INT       1
 #define BC_CONST_FLOAT     2
@@ -1333,10 +1334,15 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
         case returnSYM:
             return !short_form;
 
+        case importSYM:
+            return !short_form;
+
         case procSYM:
         case funcSYM:
             return !short_form && line->lc.pfrec.external != NULL;
 
+        case moduleSYM:
+        case endmoduleSYM:
         case endprocSYM:
         case endfuncSYM:
             return !short_form;
@@ -1794,6 +1800,8 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
         case endcaseSYM:
         case handlerSYM:
         case endtrapSYM:
+        case moduleSYM:
+        case endmoduleSYM:
         case procSYM:
         case funcSYM:
         case endprocSYM:
@@ -2009,6 +2017,14 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 bc_emit_line_instr(ctx, line_idx);
 
             bc_code_emit(ctx, BC_OP_RETURN_CALL, 1, 0,
+                         (unsigned long) line->ld->lineno, 0, 0);
+            return;
+
+        case importSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_IMPORT, 1, 0,
                          (unsigned long) line->ld->lineno, 0, 0);
             return;
 
@@ -2386,6 +2402,25 @@ PRIVATE int bc_procfunc_long_supported(struct bc_ctx *ctx,
     return end_idx != BC_NONE_IDX && ctx->lines[end_idx].cmd == end_cmd;
 }
 
+PRIVATE int bc_module_long_supported(struct bc_ctx *ctx,
+                                     unsigned long module_idx) {
+    unsigned long end_idx = ctx->lines[module_idx].lineptr_idx;
+
+    return end_idx != BC_NONE_IDX && ctx->lines[end_idx].cmd == endmoduleSYM;
+}
+
+PRIVATE void bc_compile_module_block(struct bc_ctx *ctx,
+                                     unsigned long module_idx,
+                                     unsigned long *next_idx) {
+    unsigned long end_idx = ctx->lines[module_idx].lineptr_idx;
+
+    if (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != endmoduleSYM)
+        run_error(COMPILE_ERR, "Malformed MODULE block in program");
+
+    bc_emit_line_instr(ctx, module_idx);
+    *next_idx = end_idx + 1;
+}
+
 PRIVATE int bc_trap_long_supported(struct bc_ctx *ctx, unsigned long trap_idx) {
     unsigned long close_idx;
     unsigned long end_idx;
@@ -2662,6 +2697,8 @@ PRIVATE void bc_compile_range(struct bc_ctx *ctx, unsigned long start,
         else if ((line->cmd == procSYM || line->cmd == funcSYM)
                  && bc_procfunc_long_supported(ctx, idx))
             bc_compile_procfunc_block(ctx, idx, &idx);
+        else if (line->cmd == moduleSYM && bc_module_long_supported(ctx, idx))
+            bc_compile_module_block(ctx, idx, &idx);
         else if (line->cmd == trapSYM && bc_trap_long_supported(ctx, idx))
             bc_compile_trap_block(ctx, idx, &idx);
         else if (line->cmd == repeatSYM && !line->lc.ifwhilerec.exp
@@ -5274,6 +5311,18 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
 
                 return returnSYM;
 
+            case BC_OP_IMPORT:
+                line = bc_runtime_stmt_line(instr.op0, "IMPORT");
+                curenv->curline = line;
+                native_ret = exec_line(line);
+
+                if (native_ret)
+                    run_error(COMPILE_ERR,
+                              "Malformed IMPORT execution in bytecode VM");
+
+                pc++;
+                break;
+
             case BC_OP_PRINT:
                 count = instr.op0;
 
@@ -5631,6 +5680,9 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_RETURN_CALL:
             return "RETURN_CALL";
+
+        case BC_OP_IMPORT:
+            return "IMPORT";
 
         case BC_OP_HALT:
             return "HALT";

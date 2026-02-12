@@ -114,8 +114,8 @@ Suggested tests:
 
 - [x] Compile and execute `PROC`/`FUNC`/`RETURN`/`ENDPROC`/`ENDFUNC` without native fallback.
 - [ ] Implement routine calls with Comal parameter modes (`VALUE`, `REF`, `NAME`, routine params).
-- [ ] Module semantics: `MODULE`/`USE`/`EXPORT` and import visibility.
-- [ ] `IMPORT` statement behavior parity.
+- [x] Module semantics: `MODULE`/`USE`/`EXPORT` and import visibility.
+- [x] `IMPORT` statement behavior parity.
 - [ ] Static/dynamic `EXTERNAL` loading semantics parity.
 
 Primary files:
@@ -174,7 +174,7 @@ Work top-down unless blocked:
 - [x] P5: Implement `LOOP`/`EXIT` lowering and execution.
 - [x] P6: Implement `TRAP`/`HANDLER`/`RETRY` lowering and execution.
 - [x] P7: Implement `PROC`/`FUNC` lowering and call frames (including `REF`/`NAME`).
-- [ ] P8: Implement module/import/export execution semantics in bytecode runtime.
+- [x] P8: Implement module/import/export execution semantics in bytecode runtime.
 - [ ] P9: Remove `BC_OP_NATIVE_LINE`.
 
 ## 6. Validation Gate Per Change
@@ -208,6 +208,22 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-12 (P8 completed)
+
+- Implemented bytecode lowering/runtime coverage for module/import family statements:
+  - Added `BC_OP_IMPORT` with VM dispatch to execute `IMPORT` through the existing runtime semantic path.
+  - Added long-form `MODULE ... ENDMODULE` block lowering in the bytecode compiler so module declaration flow is handled without `BC_OP_NATIVE_LINE`.
+  - Kept `USE`/`EXPORT` as direct lowered no-op statements in bytecode flow (scanner/module registry continue to provide semantic effect).
+- Added opcode-name support for `IMPORT` in `CLIST`/trace output.
+- Tests run:
+  - `make -C src`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (captured to `/tmp/oc-validation-p8.log`, exit `0`)
+  - phase-list focus: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_p8_focus` (with `import1.lst`, `import2.lst`)
+  - module smoke: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_p8_mod` (with `modsmoke.lst`)
+- Result: build succeeded; full harness returned exit code `0`; focused import/module checks passed in both `RUN` and `CRUN`.
+- Remaining caveat: module initialisation and routine-body execution still use existing runtime entrypoints (`mod_initall`/`exec_mod_init`/`exec_call`) rather than fully lowering those bodies to dedicated bytecode execution.
+- Next concrete item: implement `P9` (remove `BC_OP_NATIVE_LINE` compiler emission and VM handling).
 
 ### 2026-02-12 (P7 completed)
 

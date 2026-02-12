@@ -24,7 +24,9 @@ the `BC_OP_NATIVE_LINE` fallback in the current bytecode compiler/VM.
   bytecode-compiled `LOOP` scope)
 - `TRAP`, `HANDLER`, `ENDTRAP`, `RETRY` (for supported long-form trap blocks)
 - `EXEC`, `RETURN` (long-form statements)
+- `IMPORT` (long-form statements)
 - `PROC`, `ENDPROC`, `FUNC`, `ENDFUNC` (routine-definition flow on long-form lines)
+- `MODULE`, `ENDMODULE` (module-definition flow on long-form lines)
 - `END`
 - `STOP` (with or without expression)
 - `IF` / `WHILE` / `REPEAT` / `FOR` (short form and long block forms, when
@@ -45,8 +47,6 @@ The following statement families are not yet fully lowered and still run via
 - `RESTORE`
 - `RUN`
 - `EXIT` outside an active bytecode `LOOP` scope
-- `IMPORT`
-- `MODULE`, `ENDMODULE`
 - `TRACE`
 
 ## Partial-Lowering Caveats
@@ -69,3 +69,6 @@ be used when specific forms are unsupported. Current examples:
 - Routine bodies still execute via `exec_call()` runtime path; bytecode lowering
   currently handles top-level routine-definition flow and call/return statement
   dispatch, not full routine-body bytecode execution
+- Module initialisation still uses existing runtime entrypoints
+  (`mod_initall`/`exec_mod_init`) rather than executing lowered module bodies
+  purely inside the bytecode VM
