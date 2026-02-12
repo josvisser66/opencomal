@@ -1,16 +1,16 @@
-# Bytecode `native_line` Fallback Status
+# Bytecode `exec_line` Fallback Status
 
 This document describes which OpenComal statements are still executed through
-the `BC_OP_NATIVE_LINE` fallback in the current bytecode compiler/VM.
+the `BC_OP_EXEC_LINE` fallback in the current bytecode compiler/VM.
 
 ## Fallback Rule
 
-- The compiler emits `BC_OP_NATIVE_LINE` when a statement is not supported by
+- The compiler emits `BC_OP_EXEC_LINE` when a statement is not supported by
   `bc_stmt_supported(...)` and the statement is a normal long-form line.
 - For unsupported short-form statements, compilation fails with an error
-  instead of emitting `BC_OP_NATIVE_LINE`.
+  instead of emitting `BC_OP_EXEC_LINE`.
 
-## Fully Lowered Statements (No `native_line` when constraints are met)
+## Fully Lowered Statements (No `exec_line` when constraints are met)
 
 - `ID`, `DATA`, `NULL`, `USE`, `EXPORT`
 - `PRINT` (only without print modifiers)
@@ -32,10 +32,10 @@ the `BC_OP_NATIVE_LINE` fallback in the current bytecode compiler/VM.
 - `IF` / `WHILE` / `REPEAT` / `FOR` (short form and long block forms, when
   their expressions and block structure are supported)
 
-## Statements Still Using `native_line`
+## Statements Still Using `exec_line`
 
 The following statement families are not yet fully lowered and still run via
-`BC_OP_NATIVE_LINE`:
+`BC_OP_EXEC_LINE`:
 
 - `OS`
 - `DEL`
@@ -51,7 +51,7 @@ The following statement families are not yet fully lowered and still run via
 
 ## Partial-Lowering Caveats
 
-Even in statement families listed as "fully lowered", `native_line` can still
+Even in statement families listed as "fully lowered", `exec_line` can still
 be used when specific forms are unsupported. Current examples:
 
 - `PRINT` with modifiers
@@ -61,11 +61,11 @@ be used when specific forms are unsupported. Current examples:
 - Control-flow conditions using unsupported expression forms
 - `DIM`/`LOCAL`/`STATIC` declarations with unsupported bound/length expressions
 - Short-form (`line-local`) variants of `OPEN`/`CLOSE`/`SELECT`/`INPUT`/`READ`/`WRITE`
-  still fall back to `native_line`
+  still fall back to `exec_line`
 - `TRAP` variants with escape handlers (`TRAP ESC+...` / `TRAP ESC-...`) still
-  fall back to `native_line`
+  fall back to `exec_line`
 - `RETRY` outside an active compiled `HANDLER` scope falls back to
-  `native_line` for long-form lines (short-form still fails compile)
+  `exec_line` for long-form lines (short-form still fails compile)
 - Routine bodies still execute via `exec_call()` runtime path; bytecode lowering
   currently handles top-level routine-definition flow and call/return statement
   dispatch, not full routine-body bytecode execution

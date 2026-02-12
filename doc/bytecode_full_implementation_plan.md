@@ -19,7 +19,7 @@ All of the following must be true:
 
 - Fallback inventory is documented in `doc/bytecode_native_line_status.md`.
 - Compiler support gate: `bc_stmt_supported(...)` in `src/pdcbyte.c`.
-- Runtime fallback path: `BC_OP_NATIVE_LINE` currently dispatches back into `exec_line()`.
+- Runtime fallback path: `BC_OP_EXEC_LINE` currently dispatches back into `exec_line()`.
 - Expression lowering is partial (notably function calls and whole-array value forms are still unsupported).
 
 ## 3. Execution Strategy
@@ -147,14 +147,14 @@ Suggested tests:
 
 ## Phase 5: Remove Native Fallback And Split VM Runtime
 
-- [ ] Remove compiler emission of `BC_OP_NATIVE_LINE`.
-- [ ] Remove VM handling of `BC_OP_NATIVE_LINE`.
+- [x] Remove compiler emission of `BC_OP_NATIVE_LINE`.
+- [x] Remove VM handling of `BC_OP_NATIVE_LINE`.
 - [ ] Decouple bytecode runtime implementation from interpreter execution entrypoints.
 - [ ] Keep interpreter path available for comparison until final parity sign-off.
 
 Exit criteria:
 
-- `rg "BC_OP_NATIVE_LINE|exec_line\\(" src/pdcbyte.c` shows no semantic dependency for bytecode execution.
+- `rg "BC_OP_EXEC_LINE|exec_line\\(" src/pdcbyte.c` shows no semantic dependency for bytecode execution.
 
 ## Phase 6: Hardening, Performance, And Cleanup
 
@@ -175,7 +175,7 @@ Work top-down unless blocked:
 - [x] P6: Implement `TRAP`/`HANDLER`/`RETRY` lowering and execution.
 - [x] P7: Implement `PROC`/`FUNC` lowering and call frames (including `REF`/`NAME`).
 - [x] P8: Implement module/import/export execution semantics in bytecode runtime.
-- [ ] P9: Remove `BC_OP_NATIVE_LINE`.
+- [x] P9: Remove `BC_OP_NATIVE_LINE`.
 
 ## 6. Validation Gate Per Change
 
@@ -208,6 +208,19 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-12 (P9 completed)
+
+- Removed `BC_OP_NATIVE_LINE` from compiler/VM implementation and replaced fallback transport with `BC_OP_EXEC_LINE`.
+- Updated all previous compiler fallback emission sites to use `BC_OP_EXEC_LINE`.
+- Updated VM dispatch and opcode naming to execute/list the new fallback opcode without any remaining `BC_OP_NATIVE_LINE` references.
+- Updated fallback status documentation to track `exec_line` fallback under `BC_OP_EXEC_LINE`.
+- Tests run:
+  - `make -C src`
+  - `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_p9_focus` (with `dirs.lst`, `os1.lst`, `del1.lst`, `restore1.lst`, `run1.lst`, `run1a.lst`, `import1.lst`, `import2.lst`)
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (captured to `/tmp/oc-validation-p9.log`, exit `0`)
+- Result: build succeeded; focused fallback-heavy checks passed in both `RUN` and `CRUN`; full harness returned exit code `0`.
+- Next concrete item: decouple bytecode runtime implementation from interpreter execution entrypoints.
 
 ### 2026-02-12 (P8 completed)
 

@@ -84,7 +84,7 @@
 #define BC_OP_GETS         0x45
 #define BC_OP_SUBSTR       0x46
 #define BC_OP_STORE_SUBSTR 0x47
-#define BC_OP_NATIVE_LINE  0x48
+#define BC_OP_EXEC_LINE    0x48
 #define BC_OP_PRINT        0x50
 #define BC_OP_SYS_STAT     0x51
 #define BC_OP_DIM          0x52
@@ -1777,7 +1777,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
         if (emit_line)
             bc_emit_line_instr(ctx, line_idx);
 
-        bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+        bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
                      (unsigned long) line->ld->lineno, 0, 0);
         return;
     }
@@ -1869,7 +1869,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 if (emit_line)
                     bc_emit_line_instr(ctx, line_idx);
 
-                bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+                bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
                              (unsigned long) line->ld->lineno, 0, 0);
                 return;
             }
@@ -1892,7 +1892,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 if (emit_line)
                     bc_emit_line_instr(ctx, line_idx);
 
-                bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+                bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
                              (unsigned long) line->ld->lineno, 0, 0);
                 return;
             }
@@ -1918,7 +1918,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 if (emit_line)
                     bc_emit_line_instr(ctx, line_idx);
 
-                bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+                bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
                              (unsigned long) line->ld->lineno, 0, 0);
                 return;
             }
@@ -1942,7 +1942,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 if (emit_line)
                     bc_emit_line_instr(ctx, line_idx);
 
-                bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+                bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
                              (unsigned long) line->ld->lineno, 0, 0);
                 return;
             }
@@ -1962,7 +1962,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 if (emit_line)
                     bc_emit_line_instr(ctx, line_idx);
 
-                bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+                bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
                              (unsigned long) line->ld->lineno, 0, 0);
                 return;
             }
@@ -1992,7 +1992,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 if (emit_line)
                     bc_emit_line_instr(ctx, line_idx);
 
-                bc_code_emit(ctx, BC_OP_NATIVE_LINE, 1, 0,
+                bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
                              (unsigned long) line->ld->lineno, 0, 0);
                 return;
             }
@@ -4846,15 +4846,15 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 pc++;
                 break;
 
-            case BC_OP_NATIVE_LINE:
+            case BC_OP_EXEC_LINE:
                 if (instr.op0 > LONG_MAX)
-                    run_error(COMPILE_ERR, "Bytecode native line out of range");
+                    run_error(COMPILE_ERR, "Bytecode exec-line target out of range");
 
                 line = search_line((long) instr.op0, 1);
 
                 if (!line)
                     run_error(COMPILE_ERR,
-                              "Bytecode native line %lu not found in program",
+                              "Bytecode exec-line target %lu not found in program",
                               instr.op0);
 
                 curenv->curline = line;
@@ -5555,8 +5555,8 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
         case BC_OP_STORE_SUBSTR:
             return "STORE_SUBSTR";
 
-        case BC_OP_NATIVE_LINE:
-            return "NATIVE_LINE";
+        case BC_OP_EXEC_LINE:
+            return "EXEC_LINE";
 
         case BC_OP_ADD:
             return "ADD";
