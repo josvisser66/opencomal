@@ -37,7 +37,7 @@ Use incremental replacement with strict compatibility checks:
 ## Phase 0: Stabilize Tooling And Tracking
 
 - [x] Add a machine-generated unsupported-feature report (statement + expression forms) and store latest result in `doc/`.
-- [ ] Add a deterministic differential test mode (`RUN` vs `CRUN`) for selected files with comparable output/error codes.
+- [x] Add a deterministic differential test mode (`RUN` vs `CRUN`) for selected files with comparable output/error codes.
 - [ ] Add a lightweight benchmark harness entry for `samples/tests/bigstr.lst`.
 
 Exit criteria:
@@ -208,6 +208,22 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-12 (Phase 0 item 2 completed)
+
+- Extended `opencomal_tests` with deterministic differential mode:
+  - added `--diff` option for selected tests (`opencomal_tests <tests-dir> --diff <selected files...>`).
+  - compares normalized `RUN` vs `CRUN` captured output per test.
+  - compares runtime error outcome (`run fail flag`, `lasterr`, `lasterrline`) per test.
+  - strips bytecode compile progress lines from comparison to keep semantic output parity deterministic.
+  - prints per-test differential report (`MATCH`/`DIFF`) and preserves captured logs only when mismatches occur.
+- Tests run:
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (captured to `/tmp/oc-validation-phase0-item2.log`, exit `0`)
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --diff case1.lst loop1.lst bigstr.lst` (captured to `/tmp/oc-diff-focus-pass.log`, exit `0`)
+- Result: full regression remains green; deterministic differential mode is available for focused parity checks.
+- Next concrete item: add a lightweight benchmark harness entry for `samples/tests/bigstr.lst`.
 
 ### 2026-02-12 (Phase 0 item 1 completed)
 

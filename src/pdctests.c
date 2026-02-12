@@ -26,6 +26,8 @@
 #endif
 
 #include <dirent.h>
+#include <ctype.h>
+#include <fcntl.h>
 #include <time.h>
 
 #define EXIT_WHEN(b, t, f) if (b) { \
@@ -62,6 +64,19 @@ struct test_report {
     int run_fail;
     double crun_seconds;
     int crun_fail;
+    int skipped;
+};
+
+struct diff_report {
+    char *name;
+    int run_fail;
+    int run_error;
+    long run_error_line;
+    int crun_fail;
+    int crun_error;
+    long crun_error_line;
+    int output_match;
+    int error_match;
     int skipped;
 };
 
@@ -162,6 +177,168 @@ PRIVATE void free_reports(struct test_report *reports, int nr_reports) {
         free(reports[i].name);
 }
 
+PRIVATE int has_suffix_ci(const char *name, const char *suffix) {
+    long name_len = (long) strlen(name);
+    long suffix_len = (long) strlen(suffix);
+
+    if (suffix_len > name_len)
+        return 0;
+
+    return strcasecmp(name + name_len - suffix_len, suffix) == 0;
+}
+
+PRIVATE void sanitize_name(const char *name, char *safe, int safe_size) {
+    int i = 0;
+
+    while (*name && i < safe_size - 1) {
+        if (isalnum((unsigned char) *name) || *name == '.' ||
+            *name == '_' || *name == '-')
+            safe[i++] = *name;
+        else
+            safe[i++] = '_';
+
+        name++;
+    }
+
+    safe[i] = '\0';
+}
+
+PRIVATE void resolve_diff_test_filename(const char *arg, const char *test_dir,
+                                        char *out_path, int out_size) {
+    const char *name = base_name(arg);
+    char sq_name[256];
+    char *dot;
+
+    if (strchr(arg, '/') && has_suffix_ci(arg, ".sq")) {
+        EXIT_WHEN((int) strlen(arg) >= out_size, "filename-too-long", arg);
+        strcpy(out_path, arg);
+        return;
+    }
+
+    EXIT_WHEN((int) strlen(name) >= (int) sizeof(sq_name), "name-too-long",
+              name);
+    strcpy(sq_name, name);
+    dot = strrchr(sq_name, '.');
+
+    if (dot && (strcasecmp(dot, ".lst") == 0 || strcasecmp(dot, ".prl") == 0
+                || strcasecmp(dot, ".sq") == 0))
+        strcpy(dot, ".sq");
+    else
+        strcat(sq_name, ".sq");
+
+    EXIT_WHEN((int) (strlen(test_dir) + strlen(sq_name) + 2) >= out_size,
+              "filename-too-long", sq_name);
+    sprintf(out_path, "%s/%s", test_dir, sq_name);
+}
+
+PRIVATE char *read_whole_file(const char *filename) {
+    FILE *fp;
+    char *buf;
+    long size;
+    size_t read_size;
+
+    fp = fopen(filename, "rb");
+    EXIT_WHEN(!fp, "fopen", filename);
+    EXIT_WHEN(fseek(fp, 0, SEEK_END) < 0, "fseek", filename);
+
+    size = ftell(fp);
+    EXIT_WHEN(size < 0, "ftell", filename);
+    EXIT_WHEN(fseek(fp, 0, SEEK_SET) < 0, "fseek", filename);
+
+    buf = (char *) malloc((size_t) size + 1);
+    EXIT_WHEN(!buf, "malloc", filename);
+
+    read_size = fread(buf, 1, (size_t) size, fp);
+
+    if (read_size != (size_t) size) {
+        free(buf);
+        fclose(fp);
+        EXIT_WHEN(1, "fread", filename);
+    }
+
+    buf[size] = '\0';
+    EXIT_WHEN(fclose(fp) < 0, "fclose", filename);
+
+    return buf;
+}
+
+PRIVATE int line_is_compile_banner(const char *line, long len) {
+    char *tmp;
+    int is_compile_line;
+
+    while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+        len--;
+
+    if (len < 10)
+        return 0;
+
+    tmp = (char *) malloc((size_t) len + 1);
+    EXIT_WHEN(!tmp, "malloc", "compile-line");
+    memcpy(tmp, line, (size_t) len);
+    tmp[len] = '\0';
+
+    is_compile_line =
+            strncmp(tmp, "Compiled ", 9) == 0 &&
+            strstr(tmp, " into ") != NULL &&
+            strstr(tmp, " instruction") != NULL &&
+            strstr(tmp, " bytes)") != NULL;
+
+    free(tmp);
+    return is_compile_line;
+}
+
+PRIVATE char *normalize_diff_output(const char *input) {
+    long input_len = (long) strlen(input);
+    char *normalized = (char *) malloc((size_t) input_len + 1);
+    char *dst = normalized;
+    const char *walk = input;
+
+    EXIT_WHEN(!normalized, "malloc", "normalize-output");
+
+    while (*walk) {
+        const char *line_start = walk;
+        long line_len;
+
+        while (*walk && *walk != '\n')
+            walk++;
+
+        if (*walk == '\n')
+            walk++;
+
+        line_len = (long) (walk - line_start);
+
+        if (!line_is_compile_banner(line_start, line_len)) {
+            memcpy(dst, line_start, (size_t) line_len);
+            dst += line_len;
+        }
+    }
+
+    *dst = '\0';
+    return normalized;
+}
+
+PRIVATE void cleanup_capture_dir(const char *capture_dir) {
+    DIR *dir;
+    struct dirent *de;
+    char buf[PATH_MAX];
+
+    dir = opendir(capture_dir);
+    EXIT_WHEN(!dir, "opendir", capture_dir);
+
+    while ((de = readdir(dir)) != NULL) {
+        if (de->d_name[0] == '.')
+            continue;
+
+        EXIT_WHEN((int) (strlen(capture_dir) + strlen(de->d_name) + 2)
+                  >= (int) sizeof(buf), "filename-too-long", de->d_name);
+        sprintf(buf, "%s/%s", capture_dir, de->d_name);
+        EXIT_WHEN(unlink(buf) < 0, "unlink", buf);
+    }
+
+    EXIT_WHEN(closedir(dir) < 0, "closedir", capture_dir);
+    EXIT_WHEN(rmdir(capture_dir) < 0, "rmdir", capture_dir);
+}
+
 PRIVATE void save_all(char *input_dir, char *test_dir) {
     struct dirent *de;
     char *dot;
@@ -225,11 +402,14 @@ PRIVATE void remove_test_dir(char *test_dir) {
     EXIT_WHEN(rmdir(test_dir) < 0, test_dir, "rmdir");
 }
 
-PRIVATE int run_loaded(int bytecode_mode) {
+PRIVATE int run_loaded(int bytecode_mode, int *restart_code_out) {
     int restart_code;
     int fail = 0;
 
     restart_code = setjmp(RESTART);
+
+    if (restart_code_out)
+        *restart_code_out = restart_code;
 
     if (restart_code == 0 || restart_code == RUN) {
         if (bytecode_mode) {
@@ -276,7 +456,7 @@ PRIVATE int run_test(char *filename, struct test_report *report) {
     prog_load(filename);
     do_list(NULL, 1, LONG_MAX);
     started = now_seconds();
-    report->run_fail = run_loaded(0);
+    report->run_fail = run_loaded(0, NULL);
     report->run_seconds = now_seconds() - started;
     fail |= report->run_fail;
 
@@ -285,12 +465,198 @@ PRIVATE int run_test(char *filename, struct test_report *report) {
 
     prog_load(filename);
     started = now_seconds();
-    report->crun_fail = run_loaded(1);
+    report->crun_fail = run_loaded(1, NULL);
     report->crun_seconds = now_seconds() - started;
     fail |= report->crun_fail;
 
     prog_new();
     mem_freepool(PARSE_POOL);
+
+    return fail;
+}
+
+PRIVATE int capture_test_run(char *filename, int bytecode_mode,
+                             char *capture_file, int *run_fail,
+                             int *error_code, long *error_line) {
+    int saved_stdout;
+    int saved_stderr;
+    int output_fd;
+    int fail;
+
+    fflush(stdout);
+    fflush(stderr);
+
+    saved_stdout = dup(1);
+    EXIT_WHEN(saved_stdout < 0, "dup", "stdout");
+
+    saved_stderr = dup(2);
+    EXIT_WHEN(saved_stderr < 0, "dup", "stderr");
+
+    output_fd = open(capture_file, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    EXIT_WHEN(output_fd < 0, "open", capture_file);
+
+    EXIT_WHEN(dup2(output_fd, 1) < 0, "dup2", "stdout");
+    EXIT_WHEN(dup2(output_fd, 2) < 0, "dup2", "stderr");
+    EXIT_WHEN(close(output_fd) < 0, "close", capture_file);
+
+    prog_load(filename);
+    fail = run_loaded(bytecode_mode, NULL);
+
+    if (run_fail)
+        *run_fail = fail;
+    if (error_code)
+        *error_code = curenv->lasterr;
+    if (error_line)
+        *error_line = curenv->lasterrline;
+
+    prog_new();
+    mem_freepool(PARSE_POOL);
+
+    fflush(stdout);
+    fflush(stderr);
+
+    EXIT_WHEN(dup2(saved_stdout, 1) < 0, "dup2", "restore-stdout");
+    EXIT_WHEN(dup2(saved_stderr, 2) < 0, "dup2", "restore-stderr");
+    EXIT_WHEN(close(saved_stdout) < 0, "close", "saved-stdout");
+    EXIT_WHEN(close(saved_stderr) < 0, "close", "saved-stderr");
+
+    return fail;
+}
+
+PRIVATE void free_diff_reports(struct diff_report *reports, int nr_reports) {
+    int i;
+
+    for (i = 0; i < nr_reports; i++)
+        free(reports[i].name);
+}
+
+PRIVATE void print_diff_report(struct diff_report *reports, int nr_reports) {
+    int i;
+
+    puts("");
+    puts("Deterministic RUN/CRUN differential report");
+    puts("Test                      OUTPUT   ERRORS   RESULT");
+    puts("--------------------------------------------------");
+
+    for (i = 0; i < nr_reports; i++) {
+        if (reports[i].skipped) {
+            printf("%-24s %8s %8s %8s\n",
+                   reports[i].name, "SKIP", "SKIP", "SKIP");
+        } else {
+            printf("%-24s %8s %8s %8s\n",
+                   reports[i].name,
+                   reports[i].output_match ? "MATCH" : "DIFF",
+                   reports[i].error_match ? "MATCH" : "DIFF",
+                   (reports[i].output_match && reports[i].error_match) ?
+                   "OK" : "FAIL");
+        }
+    }
+}
+
+PRIVATE int run_diff_test(char *filename, char *capture_dir,
+                          struct diff_report *report) {
+    char safe_name[128];
+    char run_capture[PATH_MAX];
+    char crun_capture[PATH_MAX];
+    char *run_raw;
+    char *crun_raw;
+    char *run_norm;
+    char *crun_norm;
+    int fail = 0;
+    const char *name = base_name(filename);
+
+    report->name = strdup(name);
+    EXIT_WHEN(!report->name, "strdup", name);
+    report->run_fail = 0;
+    report->run_error = 0;
+    report->run_error_line = 0;
+    report->crun_fail = 0;
+    report->crun_error = 0;
+    report->crun_error_line = 0;
+    report->output_match = 1;
+    report->error_match = 1;
+    report->skipped = 0;
+
+    if (skip_run_name(filename)) {
+        report->skipped = 1;
+        return 0;
+    }
+
+    sanitize_name(report->name, safe_name, sizeof(safe_name));
+
+    if (safe_name[0] == '\0')
+        strcpy(safe_name, "test");
+
+    EXIT_WHEN((int) (strlen(capture_dir) + strlen(safe_name) + 12)
+              >= (int) sizeof(run_capture), "filename-too-long", safe_name);
+    EXIT_WHEN((int) (strlen(capture_dir) + strlen(safe_name) + 13)
+              >= (int) sizeof(crun_capture), "filename-too-long", safe_name);
+    sprintf(run_capture, "%s/%s.run.txt", capture_dir, safe_name);
+    sprintf(crun_capture, "%s/%s.crun.txt", capture_dir, safe_name);
+
+    capture_test_run(filename, 0, run_capture,
+                     &report->run_fail, &report->run_error,
+                     &report->run_error_line);
+    capture_test_run(filename, 1, crun_capture,
+                     &report->crun_fail, &report->crun_error,
+                     &report->crun_error_line);
+
+    run_raw = read_whole_file(run_capture);
+    crun_raw = read_whole_file(crun_capture);
+    run_norm = normalize_diff_output(run_raw);
+    crun_norm = normalize_diff_output(crun_raw);
+
+    report->output_match = strcmp(run_norm, crun_norm) == 0;
+    report->error_match =
+            report->run_fail == report->crun_fail &&
+            report->run_error == report->crun_error &&
+            report->run_error_line == report->crun_error_line;
+
+    if (!report->output_match || !report->error_match)
+        fail = 1;
+
+    free(run_raw);
+    free(crun_raw);
+    free(run_norm);
+    free(crun_norm);
+
+    return fail;
+}
+
+PRIVATE int run_diff_selected(char *test_dir, int argc, char *argv[],
+                              int first_arg) {
+    struct diff_report *reports;
+    char capture_dir_template[] = "/tmp/oc-diff.XXXXXXXX";
+    char *capture_dir;
+    int nr_reports = argc - first_arg;
+    int fail = 0;
+    int i;
+
+    reports = (struct diff_report *) calloc(nr_reports ? nr_reports : 1,
+                                            sizeof(struct diff_report));
+    EXIT_WHEN(!reports, "calloc", "diff reports");
+
+    capture_dir = mkdtemp(capture_dir_template);
+    EXIT_WHEN(!capture_dir, "mkdtemp", "diff");
+
+    for (i = first_arg; i < argc; i++) {
+        char filename[PATH_MAX];
+
+        resolve_diff_test_filename(argv[i], test_dir, filename,
+                                   sizeof(filename));
+        fail |= run_diff_test(filename, capture_dir,
+                              &reports[i - first_arg]);
+    }
+
+    print_diff_report(reports, nr_reports);
+
+    if (fail)
+        printf("Captured RUN/CRUN output files kept in %s\n", capture_dir);
+    else
+        cleanup_capture_dir(capture_dir);
+
+    free_diff_reports(reports, nr_reports);
+    free(reports);
 
     return fail;
 }
@@ -381,6 +747,8 @@ PRIVATE char *mkdtemp(char *ignored_template) {
 PUBLIC int main(int argc, char *argv[]) {
     int fail = 0;
     int i;
+    int diff_mode = 0;
+    int first_arg = 2;
     struct test_report *reports = NULL;
     char test_dir_template[] = "/tmp/tmpdir.XXXXXXXX";
     char *test_dir = mkdtemp(test_dir_template);
@@ -392,6 +760,17 @@ PUBLIC int main(int argc, char *argv[]) {
     }
 
     input_dir = argv[1];
+
+    if (argc > 2 && strcmp(argv[2], "--diff") == 0) {
+        diff_mode = 1;
+        first_arg = 3;
+
+        if (argc <= first_arg) {
+            fputs("Please provide selected tests after --diff\n", stderr);
+            exit(1);
+        }
+    }
+
     EXIT_WHEN(!test_dir, "", "mkdtemp");
     sys_init();
     mem_init();
@@ -405,16 +784,23 @@ PUBLIC int main(int argc, char *argv[]) {
 
     save_all(input_dir, test_dir);
 
-    if (argc > 2) {
-        reports = (struct test_report *) calloc(argc - 2,
+    if (diff_mode) {
+        fail = run_diff_selected(test_dir, argc, argv, first_arg);
+        free_skip_names();
+        remove_test_dir(test_dir);
+        return fail;
+    }
+
+    if (argc > first_arg) {
+        reports = (struct test_report *) calloc(argc - first_arg,
                                                 sizeof(struct test_report));
         EXIT_WHEN(!reports, "calloc", "reports");
 
-        for (i = 2; i < argc; i++)
-            fail |= run_test(argv[i], &reports[i - 2]);
+        for (i = first_arg; i < argc; i++)
+            fail |= run_test(argv[i], &reports[i - first_arg]);
 
-        print_report(reports, argc - 2);
-        free_reports(reports, argc - 2);
+        print_report(reports, argc - first_arg);
+        free_reports(reports, argc - first_arg);
         free(reports);
 
         free_skip_names();
