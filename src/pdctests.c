@@ -80,6 +80,15 @@ struct diff_report {
     int skipped;
 };
 
+struct bench_report {
+    const char *mode;
+    int iterations;
+    int failures;
+    double total_seconds;
+    double min_seconds;
+    double max_seconds;
+};
+
 PRIVATE const char *base_name(const char *path) {
     const char *slash = strrchr(path, '/');
 
@@ -339,6 +348,17 @@ PRIVATE void cleanup_capture_dir(const char *capture_dir) {
     EXIT_WHEN(rmdir(capture_dir) < 0, "rmdir", capture_dir);
 }
 
+PRIVATE int parse_positive_int(const char *text, int *out) {
+    char *end;
+    long value = strtol(text, &end, 10);
+
+    if (!text || !*text || *end || value <= 0 || value > 100000)
+        return 0;
+
+    *out = (int) value;
+    return 1;
+}
+
 PRIVATE void save_all(char *input_dir, char *test_dir) {
     struct dirent *de;
     char *dot;
@@ -378,6 +398,59 @@ PRIVATE void save_all(char *input_dir, char *test_dir) {
     }
 
     EXIT_WHEN(closedir(dir) < 0, "closedir", input_dir);
+}
+
+PRIVATE void save_bigstr_bench(char *input_dir, char *test_dir) {
+    struct dirent *de;
+    char *dot;
+    char *dot2;
+    char buf[256];
+    char sqname[256];
+    int found_bigstr = 0;
+    DIR *dir = opendir(input_dir);
+
+    puts("Entering and saving benchmark programs");
+    EXIT_WHEN(!dir, "opendir", input_dir);
+
+    while ((de = readdir(dir)) != NULL) {
+        dot = strrchr(de->d_name, '.');
+
+        if (dot == NULL || (strcasecmp(dot, ".prl") != 0 &&
+                            strcasecmp(dot, ".lst") != 0))
+            continue;
+
+        if (strcasecmp(dot, ".lst") == 0 &&
+            strcasecmp(de->d_name, "bigstr.lst") != 0)
+            continue;
+
+        sprintf(buf, "%s/%s", input_dir, de->d_name);
+        puts(buf);
+        do_enter(buf);
+
+        strcpy(sqname, de->d_name);
+        dot2 = strrchr(sqname, '.');
+        strcpy(dot2, ".sq");
+
+        if (strcasecmp(dot, ".prl") == 0)
+            add_skip_name(sqname);
+        else
+            found_bigstr = 1;
+
+        sprintf(buf, "%s/%s", test_dir, de->d_name);
+        dot = strrchr(buf, '.');
+        strcpy(dot, ".sq");
+        puts(buf);
+        sqash_2file(buf);
+        prog_new();
+        mem_freepool(PARSE_POOL);
+    }
+
+    EXIT_WHEN(closedir(dir) < 0, "closedir", input_dir);
+
+    if (!found_bigstr) {
+        fprintf(stderr, "Could not find bigstr.lst in %s\n", input_dir);
+        exit(1);
+    }
 }
 
 PRIVATE void remove_test_dir(char *test_dir) {
@@ -472,6 +545,100 @@ PRIVATE int run_test(char *filename, struct test_report *report) {
     prog_new();
     mem_freepool(PARSE_POOL);
 
+    return fail;
+}
+
+PRIVATE void bench_report_init(struct bench_report *report,
+                               const char *mode, int iterations) {
+    report->mode = mode;
+    report->iterations = iterations;
+    report->failures = 0;
+    report->total_seconds = 0.0;
+    report->min_seconds = -1.0;
+    report->max_seconds = 0.0;
+}
+
+PRIVATE void bench_report_add(struct bench_report *report, double seconds,
+                              int failed) {
+    report->total_seconds += seconds;
+
+    if (report->min_seconds < 0.0 || seconds < report->min_seconds)
+        report->min_seconds = seconds;
+
+    if (seconds > report->max_seconds)
+        report->max_seconds = seconds;
+
+    if (failed)
+        report->failures++;
+}
+
+PRIVATE int run_benchmark_mode(char *filename, int bytecode_mode,
+                               int iterations, struct bench_report *report) {
+    int fail = 0;
+    int i;
+
+    for (i = 0; i < iterations; i++) {
+        double started = now_seconds();
+        int run_fail;
+
+        prog_load(filename);
+        run_fail = run_loaded(bytecode_mode, NULL);
+        bench_report_add(report, now_seconds() - started, run_fail);
+
+        if (run_fail)
+            fail = 1;
+
+        prog_new();
+        mem_freepool(PARSE_POOL);
+    }
+
+    return fail;
+}
+
+PRIVATE void print_bigstr_bench_report(const char *test_name,
+                                       struct bench_report *run_report,
+                                       struct bench_report *crun_report) {
+    double run_avg = run_report->total_seconds / run_report->iterations;
+    double crun_avg = crun_report->total_seconds / crun_report->iterations;
+
+    puts("");
+    printf("Benchmark report for %s (%d iterations)\n",
+           test_name, run_report->iterations);
+    puts("Mode      AVG (s)    MIN (s)    MAX (s)   FAIL");
+    puts("------------------------------------------------");
+    printf("%-6s %10.3f %10.3f %10.3f %6d\n",
+           run_report->mode,
+           run_avg,
+           run_report->min_seconds,
+           run_report->max_seconds,
+           run_report->failures);
+    printf("%-6s %10.3f %10.3f %10.3f %6d\n",
+           crun_report->mode,
+           crun_avg,
+           crun_report->min_seconds,
+           crun_report->max_seconds,
+           crun_report->failures);
+
+    if (run_avg > 0.0)
+        printf("CRUN/RUN average ratio: %.3f\n", crun_avg / run_avg);
+}
+
+PRIVATE int run_bigstr_benchmark(char *test_dir, int iterations) {
+    char filename[PATH_MAX];
+    struct bench_report run_report;
+    struct bench_report crun_report;
+    int fail = 0;
+
+    resolve_diff_test_filename("bigstr.lst", test_dir, filename,
+                               sizeof(filename));
+    bench_report_init(&run_report, "RUN", iterations);
+    bench_report_init(&crun_report, "CRUN", iterations);
+
+    printf("Benchmarking %s\n", filename);
+    fail |= run_benchmark_mode(filename, 0, iterations, &run_report);
+    fail |= run_benchmark_mode(filename, 1, iterations, &crun_report);
+
+    print_bigstr_bench_report(base_name(filename), &run_report, &crun_report);
     return fail;
 }
 
@@ -748,6 +915,8 @@ PUBLIC int main(int argc, char *argv[]) {
     int fail = 0;
     int i;
     int diff_mode = 0;
+    int bench_mode = 0;
+    int bench_iterations = 5;
     int first_arg = 2;
     struct test_report *reports = NULL;
     char test_dir_template[] = "/tmp/tmpdir.XXXXXXXX";
@@ -769,6 +938,21 @@ PUBLIC int main(int argc, char *argv[]) {
             fputs("Please provide selected tests after --diff\n", stderr);
             exit(1);
         }
+    } else if (argc > 2 && strcmp(argv[2], "--bench-bigstr") == 0) {
+        bench_mode = 1;
+        first_arg = 3;
+
+        if (argc > 4) {
+            fputs("Usage: opencomal_tests <dir> --bench-bigstr [iterations]\n",
+                  stderr);
+            exit(1);
+        }
+
+        if (argc == 4 &&
+            !parse_positive_int(argv[3], &bench_iterations)) {
+            fputs("Iterations must be a positive integer\n", stderr);
+            exit(1);
+        }
     }
 
     EXIT_WHEN(!test_dir, "", "mkdtemp");
@@ -782,7 +966,17 @@ PUBLIC int main(int argc, char *argv[]) {
         comal_debug = 1;
     */
 
-    save_all(input_dir, test_dir);
+    if (bench_mode)
+        save_bigstr_bench(input_dir, test_dir);
+    else
+        save_all(input_dir, test_dir);
+
+    if (bench_mode) {
+        fail = run_bigstr_benchmark(test_dir, bench_iterations);
+        free_skip_names();
+        remove_test_dir(test_dir);
+        return fail;
+    }
 
     if (diff_mode) {
         fail = run_diff_selected(test_dir, argc, argv, first_arg);

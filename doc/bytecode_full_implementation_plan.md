@@ -38,7 +38,7 @@ Use incremental replacement with strict compatibility checks:
 
 - [x] Add a machine-generated unsupported-feature report (statement + expression forms) and store latest result in `doc/`.
 - [x] Add a deterministic differential test mode (`RUN` vs `CRUN`) for selected files with comparable output/error codes.
-- [ ] Add a lightweight benchmark harness entry for `samples/tests/bigstr.lst`.
+- [x] Add a lightweight benchmark harness entry for `samples/tests/bigstr.lst`.
 
 Exit criteria:
 
@@ -208,6 +208,21 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-12 (Phase 0 item 3 completed)
+
+- Added lightweight benchmark mode to `opencomal_tests` for `bigstr.lst`:
+  - new CLI entry: `opencomal_tests <tests-dir> --bench-bigstr [iterations]`
+  - benchmark mode saves only benchmark-relevant sources (`bigstr.lst` plus `.prl` libraries), then runs repeated `RUN` and `CRUN` timings.
+  - benchmark report prints average/min/max and failure counts for each mode, plus `CRUN/RUN` average ratio.
+  - default iterations: `5` (overridable with optional positive integer argument).
+- Tests run:
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (captured to `/tmp/oc-validation-phase0-item3.log`, exit `0`)
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --bench-bigstr 3` (captured to `/tmp/oc-bench-bigstr.log`, exit `0`)
+- Result: validation gate remains green; benchmark entry is now available for quick `bigstr` performance checks.
+- Next concrete item: start Phase 1 by adding expression lowering for function calls and array element access.
 
 ### 2026-02-12 (Phase 0 item 2 completed)
 
