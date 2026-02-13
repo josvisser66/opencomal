@@ -49,6 +49,8 @@ PUBLIC struct comal_env *env_new(char *name) {
     work->fileroot = NULL;
     work->bytecode_data = NULL;
     work->bytecode_size = 0;
+    work->bytecode_exprs = NULL;
+    work->bytecode_nr_exprs = 0;
     work->lasterr = 0;
     work->lasterrmsg = my_strdup(MISC_POOL, copyright);
     work->errline = 0;

@@ -1,7 +1,7 @@
 # OpenComal Full Bytecode Implementation Plan
 
 Status: active  
-Last updated: 2026-02-12  
+Last updated: 2026-02-13  
 Scope: make bytecode compile+runtime the complete execution path for Comal programs.
 
 ## 1. End State (Definition Of Done)
@@ -47,7 +47,7 @@ Exit criteria:
 
 ## Phase 1: Complete Expression And Lvalue Lowering
 
-- [ ] Add expression lowering for function calls and array element access.
+- [x] Add expression lowering for function calls and array element access.
 - [ ] Add lvalue lowering for array elements and full substring assignment variants.
 - [ ] Add remaining expression forms currently rejected by `bc_expr_supported(...)`.
 - [ ] Ensure coercion and type behavior match interpreter semantics.
@@ -208,6 +208,23 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-13 (Phase 1 item 1 completed)
+
+- Implemented bytecode expression lowering support for function-call forms and ambiguous array/call forms:
+  - added `BC_OP_EXPR_NATIVE` with VM dispatch to evaluate selected expressions through `calc_exp(...)` and push the resulting scalar/string value onto the bytecode stack.
+  - added compile-time expression reference tracking so bytecode instructions can refer to AST expressions safely (`bytecode_exprs` table stored in the environment and invalidated with bytecode image lifecycle).
+  - updated expression support/lowering for `T_ID`/`T_SID`/`T_ARRAY`/`T_SARRAY` so:
+    - indexed non-array identifiers lower via `EXPR_NATIVE` (function-call semantics),
+    - bare identifiers that resolve to declared `FUNC` names lower via `EXPR_NATIVE`,
+    - true array element access continues to lower to `LOAD_ELEM` where applicable.
+- Tests run:
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (exit `0`)
+  - focused phase tests: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_phase1_focus` with `arr1.lst`, `func1.lst`, `func2.lst`, `repeat3.lst`, `substr1.lst` (exit `0`)
+- Result: Validation Gate passed; function-call expression cases in `func2.lst`, `repeat3.lst`, and `substr1.lst` now run successfully in `CRUN`.
+- Next concrete item: continue Phase 1 item 2 (`lvalue` lowering for array elements and full substring assignment variants).
 
 ### 2026-02-12 (Phase 0 item 3 completed)
 

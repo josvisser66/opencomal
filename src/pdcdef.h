@@ -426,6 +426,8 @@ struct comal_env {
     struct mem_pool *program_pool;
     unsigned char *bytecode_data;
     unsigned long bytecode_size;
+    struct expression **bytecode_exprs;
+    unsigned long bytecode_nr_exprs;
 
     int running;
     int trace;

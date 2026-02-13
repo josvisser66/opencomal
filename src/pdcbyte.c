@@ -20,6 +20,7 @@
 #include "pdcid.h"
 #include "pdcsym.h"
 #include "pdcstr.h"
+#include "pdcexp.h"
 #include "pdcval.h"
 #include "pdcbyte.h"
 #include "pdcmod.h"
@@ -104,6 +105,7 @@
 #define BC_OP_EXEC_CALL    0x7B
 #define BC_OP_RETURN_CALL  0x7C
 #define BC_OP_IMPORT       0x7D
+#define BC_OP_EXPR_NATIVE  0x7E
 
 #define BC_CONST_INT       1
 #define BC_CONST_FLOAT     2
@@ -185,6 +187,9 @@ struct bc_ctx {
     unsigned long *retry_arm_pcs;
     unsigned long nr_retry_scopes;
     unsigned long cap_retry_scopes;
+    struct expression **expr_refs;
+    unsigned long nr_expr_refs;
+    unsigned long cap_expr_refs;
 };
 
 struct bc_value {
@@ -203,9 +208,14 @@ PUBLIC void bytecode_invalidate(struct comal_env *env) {
     if (env && env->bytecode_data)
         free(env->bytecode_data);
 
+    if (env && env->bytecode_exprs)
+        free(env->bytecode_exprs);
+
     if (env) {
         env->bytecode_data = NULL;
         env->bytecode_size = 0;
+        env->bytecode_exprs = NULL;
+        env->bytecode_nr_exprs = 0;
     }
 }
 
@@ -458,6 +468,9 @@ PRIVATE void bc_ctx_free(struct bc_ctx *ctx) {
     if (ctx->retry_arm_pcs)
         free(ctx->retry_arm_pcs);
 
+    if (ctx->expr_refs)
+        free(ctx->expr_refs);
+
     memset(ctx, 0, sizeof(*ctx));
 }
 
@@ -593,6 +606,52 @@ PRIVATE void bc_ctx_reserve_ids(struct bc_ctx *ctx, unsigned long add) {
 
     ctx->ids = newids;
     ctx->cap_ids = cap;
+}
+
+PRIVATE void bc_ctx_reserve_expr_refs(struct bc_ctx *ctx, unsigned long add) {
+    unsigned long need;
+    unsigned long cap;
+    struct expression **newrefs;
+
+    if (ctx->nr_expr_refs > ULONG_MAX - add)
+        run_error(COMPILE_ERR, "Bytecode expression reference overflow");
+
+    need = ctx->nr_expr_refs + add;
+
+    if (need <= ctx->cap_expr_refs)
+        return;
+
+    cap = ctx->cap_expr_refs ? ctx->cap_expr_refs : 32;
+
+    while (cap < need) {
+        if (cap > ULONG_MAX / 2) {
+            cap = need;
+            break;
+        }
+
+        cap *= 2;
+    }
+
+    newrefs = (struct expression **) realloc(ctx->expr_refs,
+                                             cap * sizeof(struct expression *));
+
+    if (!newrefs)
+        run_error(COMPILE_ERR, "Out of memory while compiling bytecode");
+
+    ctx->expr_refs = newrefs;
+    ctx->cap_expr_refs = cap;
+}
+
+PRIVATE unsigned long bc_expr_ref_index(struct bc_ctx *ctx, struct expression *exp) {
+    unsigned long i;
+
+    for (i = 0; i < ctx->nr_expr_refs; i++)
+        if (ctx->expr_refs[i] == exp)
+            return i;
+
+    bc_ctx_reserve_expr_refs(ctx, 1);
+    ctx->expr_refs[ctx->nr_expr_refs] = exp;
+    return ctx->nr_expr_refs++;
 }
 
 PRIVATE unsigned long bc_string_index(struct bc_ctx *ctx, const char *s) {
@@ -1039,6 +1098,25 @@ PRIVATE int bc_id_declared_as_array(struct id_rec *id) {
     return 0;
 }
 
+PRIVATE int bc_id_declared_as_function(struct id_rec *id) {
+    struct comal_line *line = curenv ? curenv->progroot : NULL;
+
+    while (line) {
+        if (line->cmd == funcSYM && line->lc.pfrec.id) {
+            if (line->lc.pfrec.id == id)
+                return 1;
+
+            if (line->lc.pfrec.id->type == id->type
+                && strcmp(line->lc.pfrec.id->id_name, id->id_name) == 0)
+                return 1;
+        }
+
+        line = line->ld ? line->ld->next : NULL;
+    }
+
+    return 0;
+}
+
 PRIVATE int bc_explist_supported(struct exp_list *root) {
     while (root) {
         if (!bc_expr_supported(root->exp))
@@ -1116,18 +1194,24 @@ PRIVATE int bc_expr_supported(struct expression *exp) {
 
         case T_ID:
             if (exp->e.expid.exproot)
-                return bc_id_declared_as_array(exp->e.expid.id)
-                       && bc_explist_supported(exp->e.expid.exproot);
+                return bc_explist_supported(exp->e.expid.exproot);
 
             return 1;
 
         case T_SID:
             if (exp->e.expsid.exproot
-                && (!bc_id_declared_as_array(exp->e.expsid.id)
-                    || !bc_explist_supported(exp->e.expsid.exproot)))
+                && !bc_explist_supported(exp->e.expsid.exproot))
                 return 0;
 
             return bc_substr_bounds_supported(exp->e.expsid.twoexp);
+
+        case T_ARRAY:
+        case T_SARRAY:
+            if (exp->e.expid.exproot
+                && !bc_explist_supported(exp->e.expid.exproot))
+                return 0;
+
+            return 1;
 
         case T_UNARY:
             if (exp->op == _INKEY)
@@ -1363,6 +1447,10 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
     }
 }
 
+PRIVATE void bc_compile_native_expr(struct bc_ctx *ctx, struct expression *exp) {
+    bc_code_emit(ctx, BC_OP_EXPR_NATIVE, 1, 0, bc_expr_ref_index(ctx, exp), 0, 0);
+}
+
 PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp) {
     unsigned long idx;
     unsigned long jmp1;
@@ -1426,6 +1514,14 @@ PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp) {
             }
 
         case T_ID:
+            if ((exp->e.expid.exproot
+                 && !bc_id_declared_as_array(exp->e.expid.id))
+                || (!exp->e.expid.exproot
+                    && bc_id_declared_as_function(exp->e.expid.id))) {
+                bc_compile_native_expr(ctx, exp);
+                return;
+            }
+
             idx = bc_id_index(ctx, exp->e.expid.id);
 
             if (exp->e.expid.exproot)
@@ -1437,6 +1533,14 @@ PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp) {
             return;
 
         case T_SID:
+            if ((exp->e.expsid.exproot
+                 && !bc_id_declared_as_array(exp->e.expsid.id))
+                || (!exp->e.expsid.exproot
+                    && bc_id_declared_as_function(exp->e.expsid.id))) {
+                bc_compile_native_expr(ctx, exp);
+                return;
+            }
+
             idx = bc_id_index(ctx, exp->e.expsid.id);
 
             if (exp->e.expsid.exproot)
@@ -1450,6 +1554,11 @@ PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp) {
                 bc_code_emit(ctx, BC_OP_SUBSTR, 1, sflags, 0, 0, 0);
             }
 
+            return;
+
+        case T_ARRAY:
+        case T_SARRAY:
+            bc_compile_native_expr(ctx, exp);
             return;
 
         case T_UNARY:
@@ -2964,6 +3073,11 @@ PUBLIC void bytecode_compiler(void) {
     bytecode_invalidate(curenv);
     curenv->bytecode_data = image.data;
     curenv->bytecode_size = image.size;
+    curenv->bytecode_exprs = ctx.expr_refs;
+    curenv->bytecode_nr_exprs = ctx.nr_expr_refs;
+    ctx.expr_refs = NULL;
+    ctx.nr_expr_refs = 0;
+    ctx.cap_expr_refs = 0;
 
     for (i = 0; i < nr_secs; i++)
         bc_section_free(&secs[i]);
@@ -4730,6 +4844,23 @@ PRIVATE struct comal_line *bc_runtime_stmt_line(unsigned long lineno,
     return line;
 }
 
+PRIVATE struct expression *bc_runtime_expr_ref(unsigned long expr_idx,
+                                               const char *opname) {
+    struct expression *exp;
+
+    if (!curenv->bytecode_exprs || expr_idx >= curenv->bytecode_nr_exprs)
+        run_error(COMPILE_ERR, "Bytecode %s expression index out of range",
+                  opname);
+
+    exp = curenv->bytecode_exprs[expr_idx];
+
+    if (!exp)
+        run_error(COMPILE_ERR, "Bytecode %s expression reference is null",
+                  opname);
+
+    return exp;
+}
+
 struct bc_rt_trap_scope {
     unsigned long handler_pc;
     unsigned long end_pc;
@@ -4801,6 +4932,7 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
     int trap_jmp;
     void *call_result = NULL;
     enum VAL_TYPE call_type = V_ERROR;
+    struct expression *native_exp = NULL;
 
     memset(&st, 0, sizeof(st));
 
@@ -5154,6 +5286,48 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 r.v.s = str_make3(RUN_POOL, to - from + 1);
                 str_partcpy(r.v.s, a.v.s, from, to);
                 bc_value_free(&a);
+                bc_stack_push(&st, r);
+                pc++;
+                break;
+
+            case BC_OP_EXPR_NATIVE:
+                native_exp = bc_runtime_expr_ref(instr.op0, "EXPR_NATIVE");
+                call_result = NULL;
+                call_type = V_ERROR;
+                calc_exp(native_exp, &call_result, &call_type);
+
+                if (call_type == V_INT) {
+                    if (!call_result)
+                        run_error(COMPILE_ERR,
+                                  "Bytecode EXPR_NATIVE returned null integer value");
+
+                    r.type = V_INT;
+                    r.owns_string = 0;
+                    r.v.i = *(long *) call_result;
+                    cell_free(call_result);
+                } else if (call_type == V_FLOAT) {
+                    if (!call_result)
+                        run_error(COMPILE_ERR,
+                                  "Bytecode EXPR_NATIVE returned null float value");
+
+                    r.type = V_FLOAT;
+                    r.owns_string = 0;
+                    r.v.f = *(double *) call_result;
+                    cell_free(call_result);
+                } else if (call_type == V_STRING) {
+                    r.type = V_STRING;
+                    r.owns_string = 1;
+                    r.v.s = (struct string *) call_result;
+
+                    if (!r.v.s)
+                        r.v.s = str_make(RUN_POOL, "", 0);
+                } else if (call_type == V_ARRAY)
+                    run_error(ARRAY_ERR,
+                              "Array values not yet supported in bytecode VM");
+                else
+                    run_error(COMPILE_ERR,
+                              "Bytecode EXPR_NATIVE returned unsupported type");
+
                 bc_stack_push(&st, r);
                 pc++;
                 break;
@@ -5683,6 +5857,9 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_IMPORT:
             return "IMPORT";
+
+        case BC_OP_EXPR_NATIVE:
+            return "EXPR_NATIVE";
 
         case BC_OP_HALT:
             return "HALT";
