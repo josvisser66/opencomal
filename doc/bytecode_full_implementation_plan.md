@@ -48,7 +48,7 @@ Exit criteria:
 ## Phase 1: Complete Expression And Lvalue Lowering
 
 - [x] Add expression lowering for function calls and array element access.
-- [ ] Add lvalue lowering for array elements and full substring assignment variants.
+- [x] Add lvalue lowering for array elements and full substring assignment variants.
 - [ ] Add remaining expression forms currently rejected by `bc_expr_supported(...)`.
 - [ ] Ensure coercion and type behavior match interpreter semantics.
 
@@ -208,6 +208,22 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-13 (Phase 1 item 2 completed)
+
+- Implemented bytecode lvalue lowering/runtime support for full array/substring assignment variants:
+  - extended assignment target lowering to support `T_ARRAY`/`T_SARRAY` lvalues and `T_SID` substring lvalues in shared store/load helpers.
+  - removed special-case substring assignment emission from `bc_compile_assign_line(...)` and routed all `:=` assignments through `bc_compile_store_lval(...)`.
+  - enabled `:+` on substring lvalues by lowering substring lvalue loads (`LOAD_*` + `SUBSTR`) and allowing substring lvalues in support gating for `becplus`.
+  - extended VM value transport so `BC_OP_EXPR_NATIVE` can carry `V_ARRAY` results.
+  - implemented whole-array assignment semantics in `BC_OP_STORE_SYM` for numeric and string arrays, including scalar fill and array-to-array copy with interpreter-compatible size/type checks.
+- Tests run:
+  - `make -C src`
+  - `make -C src test_build`
+  - focused phase tests: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_phase1_item2` (with `arr1.lst`, `read#1.lst`, `ref1.lst`, `substr1.lst`, `substr2.lst`, `func1.lst`, `func2.lst`, plus required `.prl` libraries; exit `0`)
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (exit `0`)
+- Result: Validation Gate passed; `arr1.lst`, `read#1.lst`, and `ref1.lst` now execute successfully in `CRUN` without the prior whole-array assignment runtime error.
+- Next concrete item: continue Phase 1 item 3 (add remaining expression forms currently rejected by `bc_expr_supported(...)`).
 
 ### 2026-02-13 (Phase 1 item 1 completed)
 

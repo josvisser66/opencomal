@@ -199,6 +199,7 @@ struct bc_value {
         long i;
         double f;
         struct string *s;
+        struct var_item *a;
     } v;
 };
 
@@ -956,8 +957,15 @@ PRIVATE unsigned long bc_compile_indices(struct bc_ctx *ctx,
 PRIVATE void bc_compile_store_lval(struct bc_ctx *ctx, struct expression *lval) {
     unsigned long id_idx;
     unsigned long nr_indices;
+    unsigned int sflags;
 
-    if (lval->optype == T_ID) {
+    if (!lval)
+        run_error(COMPILE_ERR, "Missing assignment target");
+
+    if (lval->optype == T_EXP_IS_NUM || lval->optype == T_EXP_IS_STRING)
+        lval = lval->e.exp;
+
+    if (lval->optype == T_ID || lval->optype == T_ARRAY) {
         id_idx = bc_id_index(ctx, lval->e.expid.id);
 
         if (lval->e.expid.exproot) {
@@ -970,14 +978,31 @@ PRIVATE void bc_compile_store_lval(struct bc_ctx *ctx, struct expression *lval) 
     }
 
     if (lval->optype == T_SID) {
-        if (lval->e.expsid.twoexp)
-            run_error(COMPILE_ERR,
-                      "String slices/arrays in lvalue not yet supported");
-
         id_idx = bc_id_index(ctx, lval->e.expsid.id);
 
-        if (lval->e.expsid.exproot) {
+        if (lval->e.expsid.twoexp) {
+            nr_indices = 0;
+            sflags = bc_compile_substr_bounds(ctx, lval->e.expsid.twoexp);
+
+            if (lval->e.expsid.exproot)
+                nr_indices = bc_compile_indices(ctx, lval->e.expsid.exproot);
+
+            bc_code_emit(ctx, BC_OP_STORE_SUBSTR, 2, sflags, id_idx,
+                         nr_indices, 0);
+        } else if (lval->e.expsid.exproot) {
             nr_indices = bc_compile_indices(ctx, lval->e.expsid.exproot);
+            bc_code_emit(ctx, BC_OP_STORE_ELEM, 2, 0, id_idx, nr_indices, 0);
+        } else
+            bc_code_emit(ctx, BC_OP_STORE_SYM, 1, 0, id_idx, 0, 0);
+
+        return;
+    }
+
+    if (lval->optype == T_SARRAY) {
+        id_idx = bc_id_index(ctx, lval->e.expid.id);
+
+        if (lval->e.expid.exproot) {
+            nr_indices = bc_compile_indices(ctx, lval->e.expid.exproot);
             bc_code_emit(ctx, BC_OP_STORE_ELEM, 2, 0, id_idx, nr_indices, 0);
         } else
             bc_code_emit(ctx, BC_OP_STORE_SYM, 1, 0, id_idx, 0, 0);
@@ -991,8 +1016,15 @@ PRIVATE void bc_compile_store_lval(struct bc_ctx *ctx, struct expression *lval) 
 PRIVATE void bc_compile_load_lval(struct bc_ctx *ctx, struct expression *lval) {
     unsigned long id_idx;
     unsigned long nr_indices;
+    unsigned int sflags;
 
-    if (lval->optype == T_ID) {
+    if (!lval)
+        run_error(COMPILE_ERR, "Missing assignment target");
+
+    if (lval->optype == T_EXP_IS_NUM || lval->optype == T_EXP_IS_STRING)
+        lval = lval->e.exp;
+
+    if (lval->optype == T_ID || lval->optype == T_ARRAY) {
         id_idx = bc_id_index(ctx, lval->e.expid.id);
 
         if (lval->e.expid.exproot) {
@@ -1005,14 +1037,27 @@ PRIVATE void bc_compile_load_lval(struct bc_ctx *ctx, struct expression *lval) {
     }
 
     if (lval->optype == T_SID) {
-        if (lval->e.expsid.twoexp)
-            run_error(COMPILE_ERR,
-                      "String slices/arrays in lvalue not yet supported");
-
         id_idx = bc_id_index(ctx, lval->e.expsid.id);
 
         if (lval->e.expsid.exproot) {
             nr_indices = bc_compile_indices(ctx, lval->e.expsid.exproot);
+            bc_code_emit(ctx, BC_OP_LOAD_ELEM, 2, 0, id_idx, nr_indices, 0);
+        } else
+            bc_code_emit(ctx, BC_OP_LOAD_SYM, 1, 0, id_idx, 0, 0);
+
+        if (lval->e.expsid.twoexp) {
+            sflags = bc_compile_substr_bounds(ctx, lval->e.expsid.twoexp);
+            bc_code_emit(ctx, BC_OP_SUBSTR, 1, sflags, 0, 0, 0);
+        }
+
+        return;
+    }
+
+    if (lval->optype == T_SARRAY) {
+        id_idx = bc_id_index(ctx, lval->e.expid.id);
+
+        if (lval->e.expid.exproot) {
+            nr_indices = bc_compile_indices(ctx, lval->e.expid.exproot);
             bc_code_emit(ctx, BC_OP_LOAD_ELEM, 2, 0, id_idx, nr_indices, 0);
         } else
             bc_code_emit(ctx, BC_OP_LOAD_SYM, 1, 0, id_idx, 0, 0);
@@ -1149,7 +1194,7 @@ PRIVATE int bc_lval_supported(struct expression *lval, int allow_substr) {
     if (lval->optype == T_EXP_IS_NUM || lval->optype == T_EXP_IS_STRING)
         lval = lval->e.exp;
 
-    if (lval->optype == T_ID) {
+    if (lval->optype == T_ID || lval->optype == T_ARRAY) {
         if (!lval->e.expid.exproot)
             return 1;
 
@@ -1167,6 +1212,14 @@ PRIVATE int bc_lval_supported(struct expression *lval, int allow_substr) {
             return 1;
 
         return allow_substr && bc_substr_bounds_supported(lval->e.expsid.twoexp);
+    }
+
+    if (lval->optype == T_SARRAY) {
+        if (!lval->e.expid.exproot)
+            return 1;
+
+        return bc_id_declared_as_array(lval->e.expid.id)
+               && bc_explist_supported(lval->e.expid.exproot);
     }
 
     return 0;
@@ -1344,7 +1397,10 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
                 if (a->op == becomesSYM) {
                     if (!bc_lval_supported(a->lval, 1))
                         return 0;
-                } else if (a->op == becplusSYM || a->op == becminusSYM) {
+                } else if (a->op == becplusSYM) {
+                    if (!bc_lval_supported(a->lval, 1))
+                        return 0;
+                } else if (a->op == becminusSYM) {
                     if (!bc_lval_supported(a->lval, 0))
                         return 0;
                 } else
@@ -1673,34 +1729,11 @@ PRIVATE void bc_compile_inline_stmt(struct bc_ctx *ctx, struct comal_line *line,
 
 PRIVATE void bc_compile_assign_line(struct bc_ctx *ctx, struct comal_line *line) {
     struct assign_list *work = line->lc.assignroot;
-    struct expression *lval;
-    unsigned long id_idx;
-    unsigned long nr_indices;
-    unsigned int sflags;
 
     while (work) {
         if (work->op == becomesSYM) {
-            lval = work->lval;
-
-            if (lval
-                && (lval->optype == T_EXP_IS_NUM || lval->optype == T_EXP_IS_STRING))
-                lval = lval->e.exp;
-
-            if (lval && lval->optype == T_SID && lval->e.expsid.twoexp) {
-                id_idx = bc_id_index(ctx, lval->e.expsid.id);
-                nr_indices = 0;
-                bc_compile_expression(ctx, work->exp);
-                sflags = bc_compile_substr_bounds(ctx, lval->e.expsid.twoexp);
-
-                if (lval->e.expsid.exproot)
-                    nr_indices = bc_compile_indices(ctx, lval->e.expsid.exproot);
-
-                bc_code_emit(ctx, BC_OP_STORE_SUBSTR, 2, sflags, id_idx,
-                             nr_indices, 0);
-            } else {
-                bc_compile_expression(ctx, work->exp);
-                bc_compile_store_lval(ctx, work->lval);
-            }
+            bc_compile_expression(ctx, work->exp);
+            bc_compile_store_lval(ctx, work->lval);
         } else if (work->op == becplusSYM || work->op == becminusSYM) {
             bc_compile_load_lval(ctx, work->lval);
             bc_compile_expression(ctx, work->exp);
@@ -4472,8 +4505,12 @@ PRIVATE struct bc_value bc_load_elem(struct bc_rt_id *ids, unsigned long nr_ids,
 PRIVATE void bc_store_sym(struct bc_rt_id *ids, unsigned long nr_ids,
                           unsigned long idx, struct bc_value *v) {
     struct var_item *var;
+    struct var_item *from_var;
     void *ptr;
+    long nr;
     struct string **spp;
+    struct string **from;
+    struct string **to;
     struct string *copy;
 
     if (idx >= nr_ids)
@@ -4481,8 +4518,116 @@ PRIVATE void bc_store_sym(struct bc_rt_id *ids, unsigned long nr_ids,
 
     var = bc_lookup_var(&ids[idx], 1);
 
-    if (var->array)
-        run_error(ARRAY_ERR, "Array values not yet supported in bytecode VM");
+    if (var->array) {
+        nr = var->array->nritems;
+
+        if (var->type == V_INT) {
+            if (v->type == V_INT) {
+                long *out = (long *) var_data(var);
+                long i;
+
+                for (i = 0; i < nr; i++)
+                    out[i] = v->v.i;
+            } else if (v->type == V_FLOAT) {
+                long *out = (long *) var_data(var);
+                long val = d2int(v->v.f, 0);
+                long i;
+
+                for (i = 0; i < nr; i++)
+                    out[i] = val;
+            } else if (v->type == V_ARRAY) {
+                from_var = v->v.a;
+
+                if (!from_var || !from_var->array)
+                    run_error(ARRAY_ERR, "Arrays are of unequal sizes");
+
+                if (from_var->array->nritems != var->array->nritems)
+                    run_error(ARRAY_ERR, "Arrays are of unequal sizes");
+
+                if (from_var->type != var->type)
+                    run_error(ARRAY_ERR,
+                              "Arrays are of different type (int/float mismatch)");
+
+                memcpy(var_data(var), var_data(from_var),
+                       (size_t) (nr * type_size(var->type)));
+            } else
+                run_error(TYPE_ERR, "Type mismatch in assignment (numeric expected)");
+        } else if (var->type == V_FLOAT) {
+            if (v->type == V_INT) {
+                double *out = (double *) var_data(var);
+                double val = (double) v->v.i;
+                long i;
+
+                for (i = 0; i < nr; i++)
+                    out[i] = val;
+            } else if (v->type == V_FLOAT) {
+                double *out = (double *) var_data(var);
+                long i;
+
+                for (i = 0; i < nr; i++)
+                    out[i] = v->v.f;
+            } else if (v->type == V_ARRAY) {
+                from_var = v->v.a;
+
+                if (!from_var || !from_var->array)
+                    run_error(ARRAY_ERR, "Arrays are of unequal sizes");
+
+                if (from_var->array->nritems != var->array->nritems)
+                    run_error(ARRAY_ERR, "Arrays are of unequal sizes");
+
+                if (from_var->type != var->type)
+                    run_error(ARRAY_ERR,
+                              "Arrays are of different type (int/float mismatch)");
+
+                memcpy(var_data(var), var_data(from_var),
+                       (size_t) (nr * type_size(var->type)));
+            } else
+                run_error(TYPE_ERR, "Type mismatch in assignment (numeric expected)");
+        } else {
+            to = (struct string **) var_data(var);
+
+            if (v->type == V_STRING) {
+                for (; nr; --nr) {
+                    if (*to)
+                        mem_free(*to);
+
+                    *to = str_dup(RUN_POOL, v->v.s);
+                    to++;
+                }
+            } else if (v->type == V_ARRAY) {
+                from_var = v->v.a;
+
+                if (!from_var || !from_var->array)
+                    run_error(ARRAY_ERR, "Arrays are of unequal sizes");
+
+                if (from_var->array->nritems != var->array->nritems)
+                    run_error(ARRAY_ERR, "Arrays are of unequal sizes");
+
+                if (from_var->type != var->type)
+                    run_error(ARRAY_ERR,
+                              "Arrays are of different type (int/float mismatch)");
+
+                from = (struct string **) var_data(from_var);
+
+                for (; nr; --nr) {
+                    if (*to)
+                        mem_free(*to);
+
+                    *to = str_dup(RUN_POOL, *from);
+                    to++;
+                    from++;
+                }
+            } else
+                run_error(TYPE_ERR, "Type mismatch in assignment (string expected)");
+        }
+
+        return;
+    }
+
+    if (v->type == V_ARRAY)
+        run_error(ARRAY_ERR,
+                  "You are trying to assign an array to simple variable %s. Why?",
+                  ids[idx].id->id_name);
 
     ptr = var_data(var);
 
@@ -5321,9 +5466,15 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
 
                     if (!r.v.s)
                         r.v.s = str_make(RUN_POOL, "", 0);
-                } else if (call_type == V_ARRAY)
-                    run_error(ARRAY_ERR,
-                              "Array values not yet supported in bytecode VM");
+                } else if (call_type == V_ARRAY) {
+                    if (!call_result)
+                        run_error(COMPILE_ERR,
+                                  "Bytecode EXPR_NATIVE returned null array value");
+
+                    r.type = V_ARRAY;
+                    r.owns_string = 0;
+                    r.v.a = (struct var_item *) call_result;
+                }
                 else
                     run_error(COMPILE_ERR,
                               "Bytecode EXPR_NATIVE returned unsupported type");
