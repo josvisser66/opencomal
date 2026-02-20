@@ -1266,6 +1266,10 @@ PRIVATE int bc_expr_supported(struct expression *exp) {
 
             return 1;
 
+        case T_SYS:
+        case T_SYSS:
+            return exp->e.exproot && bc_explist_supported(exp->e.exproot);
+
         case T_UNARY:
             if (exp->op == _INKEY)
                 return !exp->e.exp || bc_expr_supported(exp->e.exp);
@@ -1614,6 +1618,11 @@ PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp) {
 
         case T_ARRAY:
         case T_SARRAY:
+            bc_compile_native_expr(ctx, exp);
+            return;
+
+        case T_SYS:
+        case T_SYSS:
             bc_compile_native_expr(ctx, exp);
             return;
 

@@ -1,7 +1,7 @@
 # OpenComal Full Bytecode Implementation Plan
 
 Status: active  
-Last updated: 2026-02-13  
+Last updated: 2026-02-15  
 Scope: make bytecode compile+runtime the complete execution path for Comal programs.
 
 ## 1. End State (Definition Of Done)
@@ -20,7 +20,7 @@ All of the following must be true:
 - Fallback inventory is documented in `doc/bytecode_native_line_status.md`.
 - Compiler support gate: `bc_stmt_supported(...)` in `src/pdcbyte.c`.
 - Runtime fallback path: `BC_OP_EXEC_LINE` currently dispatches back into `exec_line()`.
-- Expression lowering is partial (notably function calls and whole-array value forms are still unsupported).
+- Expression lowering now covers all current expression optypes; coercion/type-parity work remains.
 
 ## 3. Execution Strategy
 
@@ -49,7 +49,7 @@ Exit criteria:
 
 - [x] Add expression lowering for function calls and array element access.
 - [x] Add lvalue lowering for array elements and full substring assignment variants.
-- [ ] Add remaining expression forms currently rejected by `bc_expr_supported(...)`.
+- [x] Add remaining expression forms currently rejected by `bc_expr_supported(...)`.
 - [ ] Ensure coercion and type behavior match interpreter semantics.
 
 Primary files:
@@ -208,6 +208,19 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-15 (Phase 1 item 3 completed)
+
+- Implemented bytecode expression support for the remaining expression optypes rejected by `bc_expr_supported(...)`:
+  - added `T_SYS` and `T_SYSS` to compiler expression support gating (`bc_expr_supported(...)`) with argument-expression validation.
+  - added lowering for `T_SYS` and `T_SYSS` in `bc_compile_expression(...)` through `BC_OP_EXPR_NATIVE`, reusing runtime expression semantics from `calc_exp(...)`.
+- Tests run:
+  - focused expression test: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_phase1_item3` (with `oc_phase1_sys_expr.lst`; exit `0`)
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (exit `0`)
+- Result: Validation Gate passed; `SYS(...)` and `SYS$(...)` expression forms now compile and run in `CRUN` via bytecode lowering.
+- Next concrete item: continue Phase 1 item 4 (ensure coercion and type behavior match interpreter semantics).
 
 ### 2026-02-13 (Phase 1 item 2 completed)
 
