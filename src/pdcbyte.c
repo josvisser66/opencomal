@@ -5846,12 +5846,7 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 if (!line->lc.exp)
                     run_error(COMPILE_ERR, "Malformed EXEC line in bytecode VM");
 
-                call_result = NULL;
-                call_type = V_ERROR;
-                exec_call(line->lc.exp, procSYM, &call_result, &call_type);
-
-                if (call_result != NULL)
-                    fatal("Internal bytecode EXEC error: unexpected return value");
+                exec_proc_call(line);
 
                 pc++;
                 break;
@@ -5859,7 +5854,7 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
             case BC_OP_RETURN_CALL:
                 line = bc_runtime_stmt_line(instr.op0, "RETURN");
                 curenv->curline = line;
-                native_ret = exec_line(line);
+                native_ret = exec_return_stmt(line);
 
                 if (native_ret != returnSYM)
                     run_error(COMPILE_ERR, "Malformed RETURN execution in bytecode VM");
@@ -5879,11 +5874,7 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
             case BC_OP_IMPORT:
                 line = bc_runtime_stmt_line(instr.op0, "IMPORT");
                 curenv->curline = line;
-                native_ret = exec_line(line);
-
-                if (native_ret)
-                    run_error(COMPILE_ERR,
-                              "Malformed IMPORT execution in bytecode VM");
+                exec_import_stmt(line);
 
                 pc++;
                 break;

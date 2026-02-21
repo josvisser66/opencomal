@@ -504,6 +504,13 @@ PRIVATE void do_call(struct expression *exp, int calltype) {
         fatal("Internal error in do_call(), pdcexec.c");
 }
 
+PUBLIC void exec_proc_call(struct comal_line *line) {
+    if (!line || !line->lc.exp)
+        fatal("Malformed EXEC statement");
+
+    do_call(line->lc.exp, procSYM);
+}
+
 
 PRIVATE void run_chain(struct comal_line *line, int endsym) {
     while (line->cmd != endsym)
@@ -1778,7 +1785,7 @@ PUBLIC void exec_select_input(struct comal_line *line) {
 }
 
 
-PRIVATE void exec_import(struct comal_line *line) {
+PUBLIC void exec_import_stmt(struct comal_line *line) {
     struct import_list *work = line->lc.importrec.importroot;
     struct sym_item *importsym;
     struct var_item *var;
@@ -2063,7 +2070,7 @@ PRIVATE void exec_run(struct comal_line *line) {
 }
 
 
-PRIVATE int exec_return(struct comal_line *line) {
+PUBLIC int exec_return_stmt(struct comal_line *line) {
     void *result;
     enum VAL_TYPE type;
 
@@ -2315,11 +2322,11 @@ PUBLIC int exec_line(struct comal_line *line) {
             return exec_for(line);
 
         case execSYM:
-            do_call(line->lc.exp, procSYM);
+            exec_proc_call(line);
             break;
 
         case returnSYM:
-            return exec_return(line);
+            return exec_return_stmt(line);
 
         case caseSYM:
             exec_case(line);
@@ -2334,7 +2341,7 @@ PUBLIC int exec_line(struct comal_line *line) {
             break;
 
         case importSYM:
-            exec_import(line);
+            exec_import_stmt(line);
             break;
 
         case select_outputSYM:

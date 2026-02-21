@@ -149,7 +149,7 @@ Suggested tests:
 
 - [x] Remove compiler emission of `BC_OP_NATIVE_LINE`.
 - [x] Remove VM handling of `BC_OP_NATIVE_LINE`.
-- [ ] Decouple bytecode runtime implementation from interpreter execution entrypoints.
+- [x] Decouple bytecode runtime implementation from interpreter execution entrypoints.
 - [ ] Keep interpreter path available for comparison until final parity sign-off.
 
 Exit criteria:
@@ -208,6 +208,36 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-21 (Phase 5 item 1 completed)
+
+- Decoupled lowered bytecode runtime execution from interpreter entrypoints for
+  routine/import flow:
+  - added dedicated `pdcexec` helpers:
+    - `exec_proc_call(...)`
+    - `exec_return_stmt(...)`
+    - `exec_import_stmt(...)`
+  - interpreter `exec_line(...)` now routes `EXEC`, `RETURN`, and `IMPORT`
+    through those helpers.
+  - bytecode VM now uses those helpers for:
+    - `BC_OP_EXEC_CALL`
+    - `BC_OP_RETURN_CALL`
+    - `BC_OP_IMPORT`
+  - removed direct bytecode dispatch dependency on `exec_call(...)` and
+    `exec_line(...)` for these lowered opcodes.
+  - explicit compatibility fallback `BC_OP_EXEC_LINE` remains unchanged.
+- Tests run:
+  - focused differential:
+    `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --diff proc1.lst proc2.lst proc3.lst proc4.lst proc5.lst ref1.lst ref2.lst name1.lst import1.lst import2.lst externa1.lst externa2.lst externa3.lst externa4.lst externa5.lst`
+    (all `MATCH`/`MATCH`/`OK`)
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+    (captured to `/tmp/oc-validation-phase5-decouple.log`, exit `0`)
+- Result: Validation Gate passed; lowered bytecode routine/import execution no
+  longer uses interpreter entrypoints directly.
+- Next concrete item: continue Phase 5 item 2 (keep interpreter path available
+  for comparison until final parity sign-off).
 
 ### 2026-02-21 (Phase 4 item 3 completed)
 

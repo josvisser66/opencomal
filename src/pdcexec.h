@@ -15,6 +15,12 @@ extern void run_error(int error, char *s, ...);
 extern void exec_call(struct expression *exp, int calltype, void **result,
                       enum VAL_TYPE *type);
 
+extern void exec_proc_call(struct comal_line *line);
+
+extern int exec_return_stmt(struct comal_line *line);
+
+extern void exec_import_stmt(struct comal_line *line);
+
 extern int exec_trap(struct comal_line *line);
 
 extern struct file_rec *fsearch(long i);
