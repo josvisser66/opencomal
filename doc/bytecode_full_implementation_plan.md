@@ -72,7 +72,7 @@ Suggested tests:
 - [x] `DIM`/`LOCAL`/`STATIC` declarations.
 - [x] `INPUT`/`READ`/`WRITE`.
 - [x] `OPEN`/`CLOSE` and `SELECT INPUT`/`SELECT OUTPUT`.
-- [ ] `RESTORE` and DATA cursor behavior parity.
+- [x] `RESTORE` and DATA cursor behavior parity.
 - [ ] `PAGE`/`CURSOR`/`COPY`.
 - [ ] System/file commands: `OS`, `DEL`, `CHDIR`, `MKDIR`, `RMDIR`, `DIR`, `UNIT`.
 - [ ] `TRACE` semantics parity.
@@ -208,6 +208,26 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-21 (Phase 2 item 2 completed)
+
+- Implemented bytecode compiler/runtime support for `RESTORE` with DATA cursor
+  behavior parity:
+  - enabled `restoreSYM` in `bc_stmt_supported(...)` (long and short forms).
+  - added `BC_OP_RESTORE` lowering in `bc_compile_simple_stmt(...)`.
+  - lowered `RESTORE` using bytecode statement references so inline/short-form
+    statements resolve correctly at runtime.
+  - added VM dispatch for `BC_OP_RESTORE` that resolves the statement reference
+    and calls `exec_restore(...)`.
+  - exported `exec_restore(...)` through `src/pdcexec.h` for bytecode runtime use.
+- Tests run:
+  - focused differential: `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --diff restore1.lst read1.lst read2.lst eod1.lst`
+    (`restore1.sq`, `read1.sq`, `read2.sq`, `eod1.sq` all `MATCH`/`MATCH`/`OK`)
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (exit `0`)
+- Result: Validation Gate passed; `RESTORE` no longer needs `BC_OP_EXEC_LINE`.
+- Next concrete item: continue Phase 2 item 3 (`PAGE`/`CURSOR`/`COPY`).
 
 ### 2026-02-21 (Phase 2 item 1 completed)
 

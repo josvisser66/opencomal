@@ -104,6 +104,7 @@ extern double round(double x);
 #define BC_OP_READ         0x58
 #define BC_OP_WRITE        0x59
 #define BC_OP_PRINT_STMT   0x5A
+#define BC_OP_RESTORE      0x5B
 #define BC_OP_STOP         0x75
 #define BC_OP_TRAP_ENTER   0x76
 #define BC_OP_TRAP_ARM     0x77
@@ -1583,6 +1584,9 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
              * Short-form variants keep fallback behavior for now. */
             return !short_form;
 
+        case restoreSYM:
+            return 1;
+
         default:
             return 0;
     }
@@ -2318,6 +2322,14 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
 
             bc_code_emit(ctx, BC_OP_WRITE, 1, 0,
                          (unsigned long) line->ld->lineno, 0, 0);
+            return;
+
+        case restoreSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_RESTORE, 1, 0,
+                         bc_stmt_ref_index(ctx, line), 0, 0);
             return;
 
         default:
@@ -5888,6 +5900,13 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 pc++;
                 break;
 
+            case BC_OP_RESTORE:
+                line = bc_runtime_stmt_ref(instr.op0, "RESTORE");
+                curenv->curline = line;
+                exec_restore(line);
+                pc++;
+                break;
+
             case BC_OP_STOP:
                 if (instr.op0) {
                     a = bc_stack_pop(&st);
@@ -6115,6 +6134,9 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_WRITE:
             return "WRITE";
+
+        case BC_OP_RESTORE:
+            return "RESTORE";
 
         case BC_OP_STOP:
             return "STOP";

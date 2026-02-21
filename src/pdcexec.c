@@ -513,7 +513,7 @@ PRIVATE void run_chain(struct comal_line *line, int endsym) {
 }
 
 
-PRIVATE void exec_restore(struct comal_line *line) {
+PUBLIC void exec_restore(struct comal_line *line) {
     struct comal_line *walk;
 
     if (line->ld) {

@@ -19,6 +19,7 @@ the `BC_OP_EXEC_LINE` fallback in the current bytecode compiler/VM.
 - `DIM`, `LOCAL`, `STATIC` (with supported bound/length expressions)
 - `OPEN`, `CLOSE`, `SELECT INPUT`, `SELECT OUTPUT`
 - `INPUT`, `READ`, `WRITE`
+- `RESTORE`
 - `CASE`, `WHEN`, `OTHERWISE`, `ENDCASE`
 - `LOOP`, `ENDLOOP`, `EXIT`, `EXIT WHEN` (when `EXIT` is inside an active
   bytecode-compiled `LOOP` scope)
@@ -44,7 +45,6 @@ The following statement families are not yet fully lowered and still run via
 - `PAGE`
 - `COPY`
 - `CURSOR`
-- `RESTORE`
 - `RUN`
 - `EXIT` outside an active bytecode `LOOP` scope
 - `TRACE`
