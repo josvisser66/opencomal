@@ -116,7 +116,7 @@ Suggested tests:
 - [x] Implement routine calls with Comal parameter modes (`VALUE`, `REF`, `NAME`, routine params).
 - [x] Module semantics: `MODULE`/`USE`/`EXPORT` and import visibility.
 - [x] `IMPORT` statement behavior parity.
-- [ ] Static/dynamic `EXTERNAL` loading semantics parity.
+- [x] Static/dynamic `EXTERNAL` loading semantics parity.
 
 Primary files:
 
@@ -208,6 +208,27 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-21 (Phase 4 item 3 completed)
+
+- Fixed bytecode runtime parity for static/dynamic `EXTERNAL` calls by
+  preserving active-program bytecode images during external segment teardown:
+  - `prog_del(...)` now invalidates bytecode only for main-program edits
+    (`mainprog=1`), not for external segment cleanup (`mainprog=0`).
+  - this prevents statement/expression reference invalidation after dynamic
+    external calls, removing CRUN-only index errors in external test flows.
+- Tests run:
+  - focused differential:
+    `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --diff externa1.lst externa2.lst externa3.lst externa4.lst externa5.lst`
+    (all `MATCH`/`MATCH`/`OK`)
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+    (captured to `/tmp/oc-validation-phase4-external.log`, exit `0`)
+- Result: Validation Gate passed; static/dynamic external loading behavior now
+  matches interpreter expectations under bytecode execution.
+- Next concrete item: continue Phase 5 item 1 (decouple bytecode runtime
+  implementation from interpreter execution entrypoints).
 
 ### 2026-02-21 (Phase 4 item 2 completed)
 

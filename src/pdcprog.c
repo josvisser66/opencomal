@@ -69,7 +69,10 @@ PUBLIC int prog_del(struct comal_line **root, long from, long to, int mainprog) 
     struct comal_line *next;
     int scan = 0;
 
-    bytecode_invalidate(curenv);
+    /* External segment teardown reuses prog_del() with mainprog=0; keep
+     * the active program's compiled bytecode intact in that case. */
+    if (mainprog)
+        bytecode_invalidate(curenv);
 
     while (work && work->ld->lineno < from) {
         last = work;
