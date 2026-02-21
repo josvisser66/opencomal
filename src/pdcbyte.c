@@ -109,6 +109,7 @@ extern double round(double x);
 #define BC_OP_COPY         0x5D
 #define BC_OP_CURSOR       0x5E
 #define BC_OP_SYS_FILE     0x5F
+#define BC_OP_TRACE        0x60
 #define BC_OP_STOP         0x75
 #define BC_OP_TRAP_ENTER   0x76
 #define BC_OP_TRAP_ARM     0x77
@@ -1602,6 +1603,9 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
         case dirSYM:
             return !line->lc.exp || bc_expr_supported(line->lc.exp);
 
+        case traceSYM:
+            return line->lc.exp != NULL;
+
         case pageSYM:
             return 1;
 
@@ -2368,6 +2372,15 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
 
             bc_code_emit(ctx, BC_OP_SYS_FILE, 1, 0,
                          bc_stmt_ref_index(ctx, line), 0, 0);
+            return;
+
+        case traceSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_TRACE, 0, 0,
+                         (unsigned long) (strcmp(exp_cmd(line->lc.exp), "on") == 0),
+                         0, 0);
             return;
 
         case pageSYM:
@@ -5999,6 +6012,11 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 pc++;
                 break;
 
+            case BC_OP_TRACE:
+                curenv->trace = instr.op0 ? 1 : 0;
+                pc++;
+                break;
+
             case BC_OP_STOP:
                 if (instr.op0) {
                     a = bc_stack_pop(&st);
@@ -6241,6 +6259,9 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_SYS_FILE:
             return "SYS_FILE";
+
+        case BC_OP_TRACE:
+            return "TRACE";
 
         case BC_OP_STOP:
             return "STOP";

@@ -2161,6 +2161,12 @@ PUBLIC void exec_sysfile(struct comal_line *line) {
     }
 }
 
+PUBLIC void exec_trace(struct comal_line *line) {
+    char *cmd = exp_cmd(line->lc.exp);
+
+    curenv->trace = (strcmp(cmd, "on") == 0);
+}
+
 PUBLIC void exec_copy(struct two_exp *exp) {
     struct string *from;
     struct string *to;
@@ -2383,7 +2389,7 @@ PUBLIC int exec_line(struct comal_line *line) {
             break;
 
         case traceSYM:
-            curenv->trace = (strcmp(exp_cmd(line->lc.exp), "on") == 0);
+            exec_trace(line);
             break;
 
         case exitSYM:

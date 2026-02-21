@@ -75,7 +75,7 @@ Suggested tests:
 - [x] `RESTORE` and DATA cursor behavior parity.
 - [x] `PAGE`/`CURSOR`/`COPY`.
 - [x] System/file commands: `OS`, `DEL`, `CHDIR`, `MKDIR`, `RMDIR`, `DIR`, `UNIT`.
-- [ ] `TRACE` semantics parity.
+- [x] `TRACE` semantics parity.
 
 Suggested tests:
 
@@ -208,6 +208,26 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-21 (Phase 2 item 5 completed)
+
+- Implemented bytecode compiler/runtime support for `TRACE` without
+  `BC_OP_EXEC_LINE` fallback:
+  - added `BC_OP_TRACE` opcode lowering for `traceSYM` with `on/off` payload.
+  - added VM dispatch for `BC_OP_TRACE` that updates `curenv->trace`.
+  - added `exec_trace(...)` helper in `pdcexec` and reused it from
+    interpreter dispatch to keep semantics unified.
+  - added opcode-name support for `TRACE` in `CLIST`/bytecode trace output.
+- Tests run:
+  - focused: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_phase2_trace`
+    (`trace1.sq` `RUN=OK`, `CRUN=OK`)
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+    (captured to `/tmp/oc-validation-phase2-trace.log`, exit `0`)
+- Result: Validation Gate passed; `TRACE` no longer needs `BC_OP_EXEC_LINE`.
+- Next concrete item: continue Phase 4 item 2 (routine calls with Comal
+  parameter modes parity).
 
 ### 2026-02-21 (Phase 2 item 4 completed)
 
