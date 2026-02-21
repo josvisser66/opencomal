@@ -1728,7 +1728,7 @@ PRIVATE void print_using(struct expression *str,
 }
 
 
-PRIVATE void exec_print(struct comal_line *line) {
+PUBLIC void exec_print(struct comal_line *line) {
     struct print_rec *p = &line->lc.printrec;
 
     if (p->modifier)

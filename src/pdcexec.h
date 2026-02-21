@@ -37,6 +37,8 @@ extern void exec_read(struct comal_line *line);
 
 extern void exec_write(struct comal_line *line);
 
+extern void exec_print(struct comal_line *line);
+
 extern void print_file(struct two_exp *twoexp,
                        struct print_list *printroot);
 

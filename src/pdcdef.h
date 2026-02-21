@@ -428,6 +428,8 @@ struct comal_env {
     unsigned long bytecode_size;
     struct expression **bytecode_exprs;
     unsigned long bytecode_nr_exprs;
+    struct comal_line **bytecode_stmt_refs;
+    unsigned long bytecode_nr_stmt_refs;
 
     int running;
     int trace;

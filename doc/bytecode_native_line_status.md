@@ -13,7 +13,7 @@ the `BC_OP_EXEC_LINE` fallback in the current bytecode compiler/VM.
 ## Fully Lowered Statements (No `exec_line` when constraints are met)
 
 - `ID`, `DATA`, `NULL`, `USE`, `EXPORT`
-- `PRINT` (only without print modifiers)
+- `PRINT` (including `USING` and `FILE` modifier forms)
 - `SYS` (only for `assert`, `env_changed`, `listvars`)
 - Assignment statements (`:=`, `:+`, `:-`) with supported lvalues/expressions
 - `DIM`, `LOCAL`, `STATIC` (with supported bound/length expressions)
@@ -54,7 +54,6 @@ The following statement families are not yet fully lowered and still run via
 Even in statement families listed as "fully lowered", `exec_line` can still
 be used when specific forms are unsupported. Current examples:
 
-- `PRINT` with modifiers
 - `SYS` commands other than `assert`, `env_changed`, `listvars`
 - Whole-array value assignments/reads (`a:=...`, `a():=...`, passing arrays by value)
 - Function call expression forms

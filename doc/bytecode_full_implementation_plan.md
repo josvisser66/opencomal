@@ -1,7 +1,7 @@
 # OpenComal Full Bytecode Implementation Plan
 
 Status: active  
-Last updated: 2026-02-20  
+Last updated: 2026-02-21  
 Scope: make bytecode compile+runtime the complete execution path for Comal programs.
 
 ## 1. End State (Definition Of Done)
@@ -68,7 +68,7 @@ Suggested tests:
 
 ## Phase 2: Complete Statement Lowering (Core Imperative + I/O)
 
-- [ ] `PRINT` full support, including modifiers (`USING`, file variants).
+- [x] `PRINT` full support, including modifiers (`USING`, file variants).
 - [x] `DIM`/`LOCAL`/`STATIC` declarations.
 - [x] `INPUT`/`READ`/`WRITE`.
 - [x] `OPEN`/`CLOSE` and `SELECT INPUT`/`SELECT OUTPUT`.
@@ -208,6 +208,25 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-21 (Phase 2 item 1 completed)
+
+- Implemented full bytecode support for `PRINT` statements, including modifier forms:
+  - `PRINT USING ...`
+  - `PRINT FILE ...`
+  - short-form inline `PRINT FILE` inside control-flow statements (for example in `FOR ... DO PRINT FILE ...`)
+- Compiler/runtime changes:
+  - extended `bc_stmt_supported(...)` for `printSYM` to accept and validate `USING` and `FILE` modifiers.
+  - kept plain `PRINT` on the existing stack-VM fast path (`BC_OP_PRINT`).
+  - added `BC_OP_PRINT_STMT` for full `exec_print(...)` semantics without `BC_OP_EXEC_LINE` fallback.
+  - added bytecode statement-reference tracking (`bytecode_stmt_refs`) so inline/short-form print statements can be executed by reference in the VM.
+- Tests run:
+  - focused: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_phase2_print` (with `print#1.lst`, `using1.lst`, `random1.lst`, `random2.lst`, plus `deliet.prl`)
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (exit `0`)
+- Result: Validation Gate passed; `PRINT` modifier forms now execute under bytecode without `exec_line` fallback.
+- Next concrete item: continue Phase 2 item 2 (`RESTORE` and DATA cursor behavior parity).
 
 ### 2026-02-20 (Phase 1 item 4 completed)
 

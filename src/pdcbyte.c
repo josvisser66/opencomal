@@ -103,6 +103,7 @@ extern double round(double x);
 #define BC_OP_INPUT        0x57
 #define BC_OP_READ         0x58
 #define BC_OP_WRITE        0x59
+#define BC_OP_PRINT_STMT   0x5A
 #define BC_OP_STOP         0x75
 #define BC_OP_TRAP_ENTER   0x76
 #define BC_OP_TRAP_ARM     0x77
@@ -197,6 +198,9 @@ struct bc_ctx {
     struct expression **expr_refs;
     unsigned long nr_expr_refs;
     unsigned long cap_expr_refs;
+    struct comal_line **stmt_refs;
+    unsigned long nr_stmt_refs;
+    unsigned long cap_stmt_refs;
 };
 
 struct bc_value {
@@ -219,11 +223,16 @@ PUBLIC void bytecode_invalidate(struct comal_env *env) {
     if (env && env->bytecode_exprs)
         free(env->bytecode_exprs);
 
+    if (env && env->bytecode_stmt_refs)
+        free(env->bytecode_stmt_refs);
+
     if (env) {
         env->bytecode_data = NULL;
         env->bytecode_size = 0;
         env->bytecode_exprs = NULL;
         env->bytecode_nr_exprs = 0;
+        env->bytecode_stmt_refs = NULL;
+        env->bytecode_nr_stmt_refs = 0;
     }
 }
 
@@ -479,6 +488,9 @@ PRIVATE void bc_ctx_free(struct bc_ctx *ctx) {
     if (ctx->expr_refs)
         free(ctx->expr_refs);
 
+    if (ctx->stmt_refs)
+        free(ctx->stmt_refs);
+
     memset(ctx, 0, sizeof(*ctx));
 }
 
@@ -660,6 +672,52 @@ PRIVATE unsigned long bc_expr_ref_index(struct bc_ctx *ctx, struct expression *e
     bc_ctx_reserve_expr_refs(ctx, 1);
     ctx->expr_refs[ctx->nr_expr_refs] = exp;
     return ctx->nr_expr_refs++;
+}
+
+PRIVATE void bc_ctx_reserve_stmt_refs(struct bc_ctx *ctx, unsigned long add) {
+    unsigned long need;
+    unsigned long cap;
+    struct comal_line **newrefs;
+
+    if (ctx->nr_stmt_refs > ULONG_MAX - add)
+        run_error(COMPILE_ERR, "Bytecode statement reference overflow");
+
+    need = ctx->nr_stmt_refs + add;
+
+    if (need <= ctx->cap_stmt_refs)
+        return;
+
+    cap = ctx->cap_stmt_refs ? ctx->cap_stmt_refs : 32;
+
+    while (cap < need) {
+        if (cap > ULONG_MAX / 2) {
+            cap = need;
+            break;
+        }
+
+        cap *= 2;
+    }
+
+    newrefs = (struct comal_line **) realloc(ctx->stmt_refs,
+                                             cap * sizeof(struct comal_line *));
+
+    if (!newrefs)
+        run_error(COMPILE_ERR, "Out of memory while compiling bytecode");
+
+    ctx->stmt_refs = newrefs;
+    ctx->cap_stmt_refs = cap;
+}
+
+PRIVATE unsigned long bc_stmt_ref_index(struct bc_ctx *ctx, struct comal_line *line) {
+    unsigned long i;
+
+    for (i = 0; i < ctx->nr_stmt_refs; i++)
+        if (ctx->stmt_refs[i] == line)
+            return i;
+
+    bc_ctx_reserve_stmt_refs(ctx, 1);
+    ctx->stmt_refs[ctx->nr_stmt_refs] = line;
+    return ctx->nr_stmt_refs++;
 }
 
 PRIVATE unsigned long bc_string_index(struct bc_ctx *ctx, const char *s) {
@@ -1356,6 +1414,7 @@ PRIVATE int bc_dim_decl_supported(struct dim_list *dimroot, int require_dims) {
 PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
     struct assign_list *a;
     struct print_list *p;
+    struct print_modifier *pm;
     struct exp_list *x;
     struct expression *cond;
 
@@ -1379,8 +1438,23 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
             return bc_dim_decl_supported(line->lc.dimroot, 0);
 
         case printSYM:
-            if (line->lc.printrec.modifier)
-                return 0;
+            pm = line->lc.printrec.modifier;
+
+            if (pm) {
+                if (pm->type == usingSYM) {
+                    if (!pm->data.str || !bc_expr_supported(pm->data.str))
+                        return 0;
+                } else if (pm->type == fileSYM) {
+                    if (!pm->data.twoexp.exp1
+                        || !bc_expr_supported(pm->data.twoexp.exp1))
+                        return 0;
+
+                    if (pm->data.twoexp.exp2
+                        && !bc_expr_supported(pm->data.twoexp.exp2))
+                        return 0;
+                } else
+                    return 0;
+            }
 
             for (p = line->lc.printrec.printroot; p; p = p->next)
                 if (!bc_expr_supported(p->exp))
@@ -1768,9 +1842,13 @@ PRIVATE void bc_compile_print_line(struct bc_ctx *ctx, struct comal_line *line) 
     struct print_list *work;
     unsigned long count = 0;
 
-    if (line->lc.printrec.modifier)
-        run_error(COMPILE_ERR,
-                  "PRINT modifiers (USING/FILE) not yet supported in bytecode compiler");
+    if (line->lc.printrec.modifier) {
+        /* Reuse full interpreter PRINT semantics without falling back through
+         * exec_line(), while keeping plain PRINT on the stack VM fast path. */
+        bc_code_emit(ctx, BC_OP_PRINT_STMT, 1, 0,
+                     bc_stmt_ref_index(ctx, line), 0, 0);
+        return;
+    }
 
     for (work = line->lc.printrec.printroot; work; work = work->next) {
         bc_compile_expression(ctx, work->exp);
@@ -3124,9 +3202,14 @@ PUBLIC void bytecode_compiler(void) {
     curenv->bytecode_size = image.size;
     curenv->bytecode_exprs = ctx.expr_refs;
     curenv->bytecode_nr_exprs = ctx.nr_expr_refs;
+    curenv->bytecode_stmt_refs = ctx.stmt_refs;
+    curenv->bytecode_nr_stmt_refs = ctx.nr_stmt_refs;
     ctx.expr_refs = NULL;
     ctx.nr_expr_refs = 0;
     ctx.cap_expr_refs = 0;
+    ctx.stmt_refs = NULL;
+    ctx.nr_stmt_refs = 0;
+    ctx.cap_stmt_refs = 0;
 
     for (i = 0; i < nr_secs; i++)
         bc_section_free(&secs[i]);
@@ -5008,6 +5091,24 @@ PRIVATE struct comal_line *bc_runtime_stmt_line(unsigned long lineno,
     return line;
 }
 
+PRIVATE struct comal_line *bc_runtime_stmt_ref(unsigned long stmt_idx,
+                                               const char *opname) {
+    struct comal_line *line;
+
+    if (!curenv->bytecode_stmt_refs
+        || stmt_idx >= curenv->bytecode_nr_stmt_refs)
+        run_error(COMPILE_ERR, "Bytecode %s statement index out of range",
+                  opname);
+
+    line = curenv->bytecode_stmt_refs[stmt_idx];
+
+    if (!line)
+        run_error(COMPILE_ERR, "Bytecode %s statement reference is null",
+                  opname);
+
+    return line;
+}
+
 PRIVATE struct expression *bc_runtime_expr_ref(unsigned long expr_idx,
                                                const char *opname) {
     struct expression *exp;
@@ -5707,6 +5808,13 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 pc++;
                 break;
 
+            case BC_OP_PRINT_STMT:
+                line = bc_runtime_stmt_ref(instr.op0, "PRINT");
+                curenv->curline = line;
+                exec_print(line);
+                pc++;
+                break;
+
             case BC_OP_SYS_STAT:
                 count = instr.op1;
 
@@ -5977,6 +6085,9 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_PRINT:
             return "PRINT";
+
+        case BC_OP_PRINT_STMT:
+            return "PRINT_STMT";
 
         case BC_OP_SYS_STAT:
             return "SYS_STAT";
