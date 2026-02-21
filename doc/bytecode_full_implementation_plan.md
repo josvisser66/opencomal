@@ -113,7 +113,7 @@ Suggested tests:
 ## Phase 4: Routines, Modules, And Externals
 
 - [x] Compile and execute `PROC`/`FUNC`/`RETURN`/`ENDPROC`/`ENDFUNC` without native fallback.
-- [ ] Implement routine calls with Comal parameter modes (`VALUE`, `REF`, `NAME`, routine params).
+- [x] Implement routine calls with Comal parameter modes (`VALUE`, `REF`, `NAME`, routine params).
 - [x] Module semantics: `MODULE`/`USE`/`EXPORT` and import visibility.
 - [x] `IMPORT` statement behavior parity.
 - [ ] Static/dynamic `EXTERNAL` loading semantics parity.
@@ -208,6 +208,35 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-21 (Phase 4 item 2 completed)
+
+- Extended bytecode lowering/runtime support for routine calls with Comal
+  parameter modes across short-form control statements:
+  - enabled short-form `EXEC` support in compiler statement gating.
+  - lowered `EXEC` via statement references (`BC_OP_EXEC_CALL`) for both
+    long-form and short-form statements.
+  - added line-number fallback metadata to `BC_OP_EXEC_CALL` so runtime call
+    dispatch remains stable when dynamic external loading invalidates
+    bytecode statement-reference tables.
+  - runtime now resolves short-form call bodies via parent-line lookup
+    (`line_2line(...)`) when statement refs are unavailable.
+- Tests run:
+  - focused: `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_phase4_call`
+    (includes short-form `IF ... THEN` routine call using `REF`, `NAME`,
+    `PROC`, and `FUNC` parameter modes; `RUN=OK`, `CRUN=OK`, bytecode trace
+    shows `EXEC_CALL`, not `EXEC_LINE`)
+  - focused differential:
+    `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --diff proc1.lst proc2.lst proc3.lst proc4.lst proc5.lst ref1.lst ref2.lst name1.lst func1.lst func2.lst`
+    (all `MATCH`/`MATCH`/`OK`)
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+    (captured to `/tmp/oc-validation-phase4-routine-call.log`, exit `0`)
+- Result: Validation Gate passed; routine-call lowering now covers short-form
+  `EXEC` while preserving parameter-mode semantics.
+- Next concrete item: continue Phase 4 item 3 (static/dynamic `EXTERNAL`
+  loading semantics parity).
 
 ### 2026-02-21 (Phase 2 item 5 completed)
 

@@ -27,7 +27,8 @@ the `BC_OP_EXEC_LINE` fallback in the current bytecode compiler/VM.
 - `LOOP`, `ENDLOOP`, `EXIT`, `EXIT WHEN` (when `EXIT` is inside an active
   bytecode-compiled `LOOP` scope)
 - `TRAP`, `HANDLER`, `ENDTRAP`, `RETRY` (for supported long-form trap blocks)
-- `EXEC`, `RETURN` (long-form statements)
+- `EXEC` (long-form and short-form inline statements)
+- `RETURN` (long-form statements)
 - `IMPORT` (long-form statements)
 - `PROC`, `ENDPROC`, `FUNC`, `ENDFUNC` (routine-definition flow on long-form lines)
 - `MODULE`, `ENDMODULE` (module-definition flow on long-form lines)

@@ -1560,7 +1560,7 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
             return 1;
 
         case execSYM:
-            return !short_form && line->lc.exp != NULL;
+            return line->lc.exp != NULL;
 
         case returnSYM:
             return !short_form;
@@ -2035,6 +2035,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                                     unsigned long line_idx, int emit_line) {
     unsigned long jfalse;
     unsigned long loop_pc;
+    unsigned long caller_lineno;
 
     if (!bc_stmt_supported(line, line->ld == NULL)) {
         if (!line->ld)
@@ -2276,8 +2277,13 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
 
-            bc_code_emit(ctx, BC_OP_EXEC_CALL, 1, 0,
-                         (unsigned long) line->ld->lineno, 0, 0);
+            caller_lineno = (ctx->lines[line_idx].line
+                             && ctx->lines[line_idx].line->ld)
+                            ? (unsigned long) ctx->lines[line_idx].line->ld->lineno
+                            : 0;
+
+            bc_code_emit(ctx, BC_OP_EXEC_CALL, 2, 0,
+                         bc_stmt_ref_index(ctx, line), caller_lineno, 0);
             return;
 
         case returnSYM:
@@ -5196,6 +5202,14 @@ PRIVATE struct comal_line *bc_runtime_stmt_ref(unsigned long stmt_idx,
     return line;
 }
 
+PRIVATE struct comal_line *bc_runtime_stmt_ref_try(unsigned long stmt_idx) {
+    if (!curenv->bytecode_stmt_refs
+        || stmt_idx >= curenv->bytecode_nr_stmt_refs)
+        return NULL;
+
+    return curenv->bytecode_stmt_refs[stmt_idx];
+}
+
 PRIVATE struct expression *bc_runtime_expr_ref(unsigned long expr_idx,
                                                const char *opname) {
     struct expression *exp;
@@ -5811,8 +5825,23 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 break;
 
             case BC_OP_EXEC_CALL:
-                line = bc_runtime_stmt_line(instr.op0, "EXEC");
-                curenv->curline = line;
+                line = bc_runtime_stmt_ref_try(instr.op0);
+
+                if (!line && instr.op1) {
+                    line = bc_runtime_stmt_line(instr.op1, "EXEC");
+
+                    if (line_2line(line) && line_2line(line)->cmd == execSYM)
+                        line = line_2line(line);
+                }
+
+                if (!line)
+                    run_error(COMPILE_ERR,
+                              "Bytecode EXEC statement index out of range");
+
+                if (line->ld)
+                    curenv->curline = line;
+                else if (instr.op1)
+                    curenv->curline = bc_runtime_stmt_line(instr.op1, "EXEC");
 
                 if (!line->lc.exp)
                     run_error(COMPILE_ERR, "Malformed EXEC line in bytecode VM");
