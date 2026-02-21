@@ -1,7 +1,7 @@
 # OpenComal Full Bytecode Implementation Plan
 
 Status: active  
-Last updated: 2026-02-15  
+Last updated: 2026-02-20  
 Scope: make bytecode compile+runtime the complete execution path for Comal programs.
 
 ## 1. End State (Definition Of Done)
@@ -20,7 +20,7 @@ All of the following must be true:
 - Fallback inventory is documented in `doc/bytecode_native_line_status.md`.
 - Compiler support gate: `bc_stmt_supported(...)` in `src/pdcbyte.c`.
 - Runtime fallback path: `BC_OP_EXEC_LINE` currently dispatches back into `exec_line()`.
-- Expression lowering now covers all current expression optypes; coercion/type-parity work remains.
+- Expression lowering covers all current expression optypes, and Phase 1 coercion/type parity work is complete.
 
 ## 3. Execution Strategy
 
@@ -50,7 +50,7 @@ Exit criteria:
 - [x] Add expression lowering for function calls and array element access.
 - [x] Add lvalue lowering for array elements and full substring assignment variants.
 - [x] Add remaining expression forms currently rejected by `bc_expr_supported(...)`.
-- [ ] Ensure coercion and type behavior match interpreter semantics.
+- [x] Ensure coercion and type behavior match interpreter semantics.
 
 Primary files:
 
@@ -208,6 +208,21 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-20 (Phase 1 item 4 completed)
+
+- Aligned bytecode coercion/type behavior with interpreter semantics in key runtime paths:
+  - `ROUND(...)` now uses the same platform-dependent rounding function selection as the interpreter (`HAS_ROUND` path), fixing negative rounding parity.
+  - `SYS env_changed` now enforces integer argument type parity (`TYPE_ERR` for non-integer values).
+  - `GET$(...)` now enforces integer file-number and byte-count argument types, matching interpreter checks.
+  - `INKEY(delay)` now truncates numeric delay the same way interpreter code does, instead of requiring a whole-valued float.
+- Tests run:
+  - `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_phase1_item4`
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (exit `0`)
+- Result: Validation Gate passed; coercion/type behavior for these bytecode-executed paths matches interpreter behavior.
+- Next concrete item: start Phase 2 item 1 (`PRINT` full support, including `USING` and file variants).
 
 ### 2026-02-15 (Phase 1 item 3 completed)
 

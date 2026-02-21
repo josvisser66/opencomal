@@ -33,6 +33,13 @@
 #include <unistd.h>
 #endif
 
+#ifdef HAS_ROUND
+extern double round(double x);
+#define BC_ROUND round
+#else
+#define BC_ROUND my_round
+#endif
+
 #define BC_NONE_IDX        0xFFFFFFFFUL
 
 /* OCB1 section kinds */
@@ -3947,7 +3954,7 @@ PRIVATE struct bc_value bc_value_unary_func(unsigned long sym, int has_arg,
 
     if ((int) sym == _INKEY) {
         if (has_arg)
-            l = bc_value_to_long(a, 1);
+            l = (long) bc_value_to_double(a);
         else
             l = -1;
 
@@ -4102,7 +4109,7 @@ PRIVATE struct bc_value bc_value_unary_func(unsigned long sym, int has_arg,
             d = my_frac(bc_value_to_double(a));
             break;
         case _ROUND:
-            d = my_round(bc_value_to_double(a));
+            d = BC_ROUND(bc_value_to_double(a));
             break;
         case _ABS:
             d = fabs(bc_value_to_double(a));
@@ -4788,7 +4795,10 @@ PRIVATE void bc_exec_sys_stat(char **strings, unsigned long nr_strings,
         if (argc != 1)
             run_error(SYS_ERR, "SYS env_changed expects exactly one argument");
 
-        curenv->changed = bc_value_to_long(&args[0], 1);
+        if (args[0].type != V_INT)
+            run_error(TYPE_ERR, "Parameter should be an integer");
+
+        curenv->changed = args[0].v.i;
         return;
     }
 
@@ -5374,13 +5384,17 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
             case BC_OP_GETS:
                 b = bc_stack_pop(&st);
                 a = bc_stack_pop(&st);
-                ltmp = bc_value_to_long(&a, 1);
-                from = bc_value_to_long(&b, 1);
+
+                if (a.type != V_INT)
+                    run_error(GETS_ERR, "File number not an integer number");
+
+                if (b.type != V_INT)
+                    run_error(GETS_ERR, "Bytes-to-read not an integer number");
+
+                ltmp = a.v.i;
+                from = b.v.i;
                 bc_value_free(&a);
                 bc_value_free(&b);
-
-                if (from < 0)
-                    run_error(GETS_ERR, "Bytes-to-read not an integer number");
 
                 f = fsearch(ltmp);
 
