@@ -150,7 +150,7 @@ Suggested tests:
 - [x] Remove compiler emission of `BC_OP_NATIVE_LINE`.
 - [x] Remove VM handling of `BC_OP_NATIVE_LINE`.
 - [x] Decouple bytecode runtime implementation from interpreter execution entrypoints.
-- [ ] Keep interpreter path available for comparison until final parity sign-off.
+- [x] Keep interpreter path available for comparison until final parity sign-off.
 
 Exit criteria:
 
@@ -208,6 +208,29 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-21 (Phase 5 item 2 completed)
+
+- Kept interpreter/bytecode comparison path explicitly available by extending
+  `opencomal_tests` with full-suite deterministic parity mode:
+  - added `--diff-all` option (`opencomal_tests <tests-dir> --diff-all`)
+    that runs normalized `RUN` vs `CRUN` output/error matching over the
+    entire `.sq` test set.
+  - refactored test-name collection into shared helper so normal run and
+    diff-all paths use the same deterministic ordering and skip rules.
+  - preserved existing `--diff <selected files...>` behavior for targeted checks.
+- Tests run:
+  - focused parity check:
+    `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_phase5_compare --diff-all`
+    (`import1.sq` and `proc1.sq` both `MATCH`/`MATCH`/`OK`)
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+    (captured to `/tmp/oc-validation-phase5-compare.log`, exit `0`)
+- Result: Validation Gate passed; full interpreter-vs-bytecode comparison is
+  now directly available as a first-class harness mode.
+- Next concrete item: continue Phase 6 item 1 (run full integration repeatedly
+  under ASan and resolve remaining bytecode-path leaks/crashes).
 
 ### 2026-02-21 (Phase 5 item 1 completed)
 

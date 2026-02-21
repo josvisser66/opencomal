@@ -835,19 +835,15 @@ PRIVATE int cmp_test_names(const void *a, const void *b) {
     return strcmp(name_a, name_b);
 }
 
-PRIVATE int run_all(char *test_dir) {
+PRIVATE void collect_test_names(char *test_dir, char ***names_out,
+                                int *nr_names_out) {
     DIR *dir = opendir(test_dir);
     struct dirent *de;
     char *dot;
-    char buf[128];
     char **names = NULL;
     int nr_names = 0;
     int cap_names = 0;
-    struct test_report *reports = NULL;
-    int i;
-    int fail = 0;
 
-    puts("Running all test programs");
     EXIT_WHEN(!dir, test_dir, "opendir");
 
     while ((de = readdir(dir)) != NULL) {
@@ -874,8 +870,21 @@ PRIVATE int run_all(char *test_dir) {
     }
 
     EXIT_WHEN(closedir(dir) < 0, test_dir, "closedir");
-
     qsort(names, nr_names, sizeof(char *), cmp_test_names);
+    *names_out = names;
+    *nr_names_out = nr_names;
+}
+
+PRIVATE int run_all(char *test_dir) {
+    char buf[128];
+    char **names = NULL;
+    int nr_names = 0;
+    struct test_report *reports = NULL;
+    int i;
+    int fail = 0;
+
+    puts("Running all test programs");
+    collect_test_names(test_dir, &names, &nr_names);
     reports = (struct test_report *) calloc(nr_names ? nr_names : 1,
                                             sizeof(struct test_report));
     EXIT_WHEN(!reports, "calloc", "reports");
@@ -888,6 +897,45 @@ PRIVATE int run_all(char *test_dir) {
 
     print_report(reports, nr_names);
     free_reports(reports, nr_names);
+    free(reports);
+    free(names);
+
+    return fail;
+}
+
+PRIVATE int run_diff_all(char *test_dir) {
+    struct diff_report *reports;
+    char capture_dir_template[] = "/tmp/oc-diff.XXXXXXXX";
+    char *capture_dir;
+    char **names = NULL;
+    int nr_names = 0;
+    int fail = 0;
+    int i;
+
+    collect_test_names(test_dir, &names, &nr_names);
+    reports = (struct diff_report *) calloc(nr_names ? nr_names : 1,
+                                            sizeof(struct diff_report));
+    EXIT_WHEN(!reports, "calloc", "diff reports");
+
+    capture_dir = mkdtemp(capture_dir_template);
+    EXIT_WHEN(!capture_dir, "mkdtemp", "diff");
+
+    for (i = 0; i < nr_names; i++) {
+        char filename[PATH_MAX];
+
+        sprintf(filename, "%s/%s", test_dir, names[i]);
+        fail |= run_diff_test(filename, capture_dir, &reports[i]);
+        free(names[i]);
+    }
+
+    print_diff_report(reports, nr_names);
+
+    if (fail)
+        printf("Captured RUN/CRUN output files kept in %s\n", capture_dir);
+    else
+        cleanup_capture_dir(capture_dir);
+
+    free_diff_reports(reports, nr_names);
     free(reports);
     free(names);
 
@@ -915,6 +963,7 @@ PUBLIC int main(int argc, char *argv[]) {
     int fail = 0;
     int i;
     int diff_mode = 0;
+    int diff_all_mode = 0;
     int bench_mode = 0;
     int bench_iterations = 5;
     int first_arg = 2;
@@ -936,6 +985,15 @@ PUBLIC int main(int argc, char *argv[]) {
 
         if (argc <= first_arg) {
             fputs("Please provide selected tests after --diff\n", stderr);
+            exit(1);
+        }
+    } else if (argc > 2 && strcmp(argv[2], "--diff-all") == 0) {
+        diff_mode = 1;
+        diff_all_mode = 1;
+        first_arg = 3;
+
+        if (argc > first_arg) {
+            fputs("Usage: opencomal_tests <dir> --diff-all\n", stderr);
             exit(1);
         }
     } else if (argc > 2 && strcmp(argv[2], "--bench-bigstr") == 0) {
@@ -979,7 +1037,10 @@ PUBLIC int main(int argc, char *argv[]) {
     }
 
     if (diff_mode) {
-        fail = run_diff_selected(test_dir, argc, argv, first_arg);
+        if (diff_all_mode)
+            fail = run_diff_all(test_dir);
+        else
+            fail = run_diff_selected(test_dir, argc, argv, first_arg);
         free_skip_names();
         remove_test_dir(test_dir);
         return fail;
