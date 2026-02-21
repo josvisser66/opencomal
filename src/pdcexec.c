@@ -2096,82 +2096,11 @@ PRIVATE int exec_return(struct comal_line *line) {
     return returnSYM;
 }
 
-PUBLIC void exec_copy(struct two_exp *exp) {
-    struct string *from;
-    struct string *to;
-    enum VAL_TYPE type;
-    int fin, fout;
-    char buf[1024];
-    size_t n;
-
-    calc_exp(exp->exp1, (void **) &from, &type);
-    calc_exp(exp->exp2, (void **) &to, &type);
-
-    if ((fin = open(from->s, O_RDONLY, 0644)) < 0)
-        run_error(OPEN_ERR, "Input file does not exist");
-
-    mem_free(from);
-
-    if ((fout = open(to->s, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) {
-        close(fin);
-        run_error(OPEN_ERR, "Cannot create output file");
-    }
-
-    mem_free(to);
-
-    while ((n = read(fin, buf, 1024)) > 0) {
-        if (write(fout, buf, n) != n)
-            run_error(WRITE_ERR, "Write error");
-    }
-
-    if (n < 0)
-        run_error(READ_ERR, "Read error");
-
-    close(fin);
-    close(fout);
-}
-
-PUBLIC int exec_line(struct comal_line *line) {
+PUBLIC void exec_sysfile(struct comal_line *line) {
     enum VAL_TYPE type;
     struct string *result;
 
-    if (sys_escape() && curenv->escallowed)
-        exec_temphalt("Escape");
-
-    if (!line)
-        exec_end();
-
-    if (curenv->trace && curenv->running == RUNNING) {
-        puts_line(MSG_TRACE, curenv->curline);
-        trace_trace();
-    }
-
     switch (line->cmd) {
-        case 0:
-        case idSYM:
-        case dataSYM:
-        case endcaseSYM:
-        case endifSYM:
-        case nullSYM:
-        case useSYM:
-        case exportSYM:
-            break;
-
-        case repeatSYM:
-            if (line->lc.ifwhilerec.exp)
-                exec_repeat(line);
-
-            break;
-
-        case untilSYM:
-            if (!calc_logexp(line->lc.exp))
-                curenv->curline = line->lineptr;
-
-            break;
-
-        case loopSYM:
-            return exec_loop(line);
-
         case osSYM:
             calc_exp(line->lc.exp, (void **) &result, &type);
 
@@ -2225,6 +2154,94 @@ PUBLIC int exec_line(struct comal_line *line) {
             } else
                 sys_dir("");
 
+            break;
+
+        default:
+            run_error(COMPILE_ERR, "Internal error: invalid system/file statement");
+    }
+}
+
+PUBLIC void exec_copy(struct two_exp *exp) {
+    struct string *from;
+    struct string *to;
+    enum VAL_TYPE type;
+    int fin, fout;
+    char buf[1024];
+    size_t n;
+
+    calc_exp(exp->exp1, (void **) &from, &type);
+    calc_exp(exp->exp2, (void **) &to, &type);
+
+    if ((fin = open(from->s, O_RDONLY, 0644)) < 0)
+        run_error(OPEN_ERR, "Input file does not exist");
+
+    mem_free(from);
+
+    if ((fout = open(to->s, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) {
+        close(fin);
+        run_error(OPEN_ERR, "Cannot create output file");
+    }
+
+    mem_free(to);
+
+    while ((n = read(fin, buf, 1024)) > 0) {
+        if (write(fout, buf, n) != n)
+            run_error(WRITE_ERR, "Write error");
+    }
+
+    if (n < 0)
+        run_error(READ_ERR, "Read error");
+
+    close(fin);
+    close(fout);
+}
+
+PUBLIC int exec_line(struct comal_line *line) {
+    if (sys_escape() && curenv->escallowed)
+        exec_temphalt("Escape");
+
+    if (!line)
+        exec_end();
+
+    if (curenv->trace && curenv->running == RUNNING) {
+        puts_line(MSG_TRACE, curenv->curline);
+        trace_trace();
+    }
+
+    switch (line->cmd) {
+        case 0:
+        case idSYM:
+        case dataSYM:
+        case endcaseSYM:
+        case endifSYM:
+        case nullSYM:
+        case useSYM:
+        case exportSYM:
+            break;
+
+        case repeatSYM:
+            if (line->lc.ifwhilerec.exp)
+                exec_repeat(line);
+
+            break;
+
+        case untilSYM:
+            if (!calc_logexp(line->lc.exp))
+                curenv->curline = line->lineptr;
+
+            break;
+
+        case loopSYM:
+            return exec_loop(line);
+
+        case osSYM:
+        case delSYM:
+        case chdirSYM:
+        case mkdirSYM:
+        case rmdirSYM:
+        case unitSYM:
+        case dirSYM:
+            exec_sysfile(line);
             break;
 
         case staticSYM:

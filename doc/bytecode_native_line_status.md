@@ -21,6 +21,7 @@ the `BC_OP_EXEC_LINE` fallback in the current bytecode compiler/VM.
 - `INPUT`, `READ`, `WRITE`
 - `RESTORE`
 - `PAGE`, `COPY`, `CURSOR`
+- `OS`, `DEL`, `CHDIR`, `MKDIR`, `RMDIR`, `DIR`, `UNIT`
 - `CASE`, `WHEN`, `OTHERWISE`, `ENDCASE`
 - `LOOP`, `ENDLOOP`, `EXIT`, `EXIT WHEN` (when `EXIT` is inside an active
   bytecode-compiled `LOOP` scope)
@@ -39,10 +40,6 @@ the `BC_OP_EXEC_LINE` fallback in the current bytecode compiler/VM.
 The following statement families are not yet fully lowered and still run via
 `BC_OP_EXEC_LINE`:
 
-- `OS`
-- `DEL`
-- `CHDIR`, `MKDIR`, `RMDIR`
-- `UNIT`, `DIR`
 - `RUN`
 - `EXIT` outside an active bytecode `LOOP` scope
 - `TRACE`

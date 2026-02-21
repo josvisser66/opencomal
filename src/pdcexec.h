@@ -41,6 +41,8 @@ extern void exec_print(struct comal_line *line);
 
 extern void exec_restore(struct comal_line *line);
 
+extern void exec_sysfile(struct comal_line *line);
+
 extern void exec_copy(struct two_exp *exp);
 
 extern void print_file(struct two_exp *twoexp,

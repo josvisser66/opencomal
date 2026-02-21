@@ -108,6 +108,7 @@ extern double round(double x);
 #define BC_OP_PAGE         0x5C
 #define BC_OP_COPY         0x5D
 #define BC_OP_CURSOR       0x5E
+#define BC_OP_SYS_FILE     0x5F
 #define BC_OP_STOP         0x75
 #define BC_OP_TRAP_ENTER   0x76
 #define BC_OP_TRAP_ARM     0x77
@@ -1590,6 +1591,17 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
         case restoreSYM:
             return 1;
 
+        case osSYM:
+        case delSYM:
+        case chdirSYM:
+        case mkdirSYM:
+        case rmdirSYM:
+        case unitSYM:
+            return line->lc.exp && bc_expr_supported(line->lc.exp);
+
+        case dirSYM:
+            return !line->lc.exp || bc_expr_supported(line->lc.exp);
+
         case pageSYM:
             return 1;
 
@@ -2341,6 +2353,20 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 bc_emit_line_instr(ctx, line_idx);
 
             bc_code_emit(ctx, BC_OP_RESTORE, 1, 0,
+                         bc_stmt_ref_index(ctx, line), 0, 0);
+            return;
+
+        case osSYM:
+        case delSYM:
+        case chdirSYM:
+        case mkdirSYM:
+        case rmdirSYM:
+        case unitSYM:
+        case dirSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_SYS_FILE, 1, 0,
                          bc_stmt_ref_index(ctx, line), 0, 0);
             return;
 
@@ -5966,6 +5992,13 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 pc++;
                 break;
 
+            case BC_OP_SYS_FILE:
+                line = bc_runtime_stmt_ref(instr.op0, "SYSTEM/FILE");
+                curenv->curline = line;
+                exec_sysfile(line);
+                pc++;
+                break;
+
             case BC_OP_STOP:
                 if (instr.op0) {
                     a = bc_stack_pop(&st);
@@ -6205,6 +6238,9 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_CURSOR:
             return "CURSOR";
+
+        case BC_OP_SYS_FILE:
+            return "SYS_FILE";
 
         case BC_OP_STOP:
             return "STOP";

@@ -74,7 +74,7 @@ Suggested tests:
 - [x] `OPEN`/`CLOSE` and `SELECT INPUT`/`SELECT OUTPUT`.
 - [x] `RESTORE` and DATA cursor behavior parity.
 - [x] `PAGE`/`CURSOR`/`COPY`.
-- [ ] System/file commands: `OS`, `DEL`, `CHDIR`, `MKDIR`, `RMDIR`, `DIR`, `UNIT`.
+- [x] System/file commands: `OS`, `DEL`, `CHDIR`, `MKDIR`, `RMDIR`, `DIR`, `UNIT`.
 - [ ] `TRACE` semantics parity.
 
 Suggested tests:
@@ -208,6 +208,32 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-21 (Phase 2 item 4 completed)
+
+- Implemented bytecode compiler/runtime support for system/file command
+  statements without `BC_OP_EXEC_LINE` fallback:
+  - `OS`, `DEL`, `CHDIR`, `MKDIR`, `RMDIR`, `DIR`, `UNIT`.
+  - added `BC_OP_SYS_FILE` lowering and VM dispatch.
+  - added `exec_sysfile(...)` helper in `pdcexec` and reused it from both
+    interpreter `exec_line(...)` and bytecode VM dispatch to keep semantics
+    unified.
+- Compiler/runtime changes:
+  - `bc_stmt_supported(...)` now validates expression support for these
+    commands (`DIR` allows optional expression).
+  - `bc_compile_simple_stmt(...)` lowers this statement family via statement
+    references (`BC_OP_SYS_FILE`) so short/inline forms execute correctly.
+  - VM executes `BC_OP_SYS_FILE` via `exec_sysfile(...)`.
+- Tests run:
+  - focused differential:
+    `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_phase2_sysfile --diff syscmds1.lst syscmds2.lst`
+    (`syscmds1.sq` and `syscmds2.sq` both `MATCH`/`MATCH`/`OK`)
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (exit `0`)
+- Result: Validation Gate passed; system/file command family no longer needs
+  `BC_OP_EXEC_LINE`.
+- Next concrete item: continue Phase 2 item 5 (`TRACE` semantics parity).
 
 ### 2026-02-21 (Phase 2 item 3 completed)
 
