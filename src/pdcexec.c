@@ -2096,7 +2096,7 @@ PRIVATE int exec_return(struct comal_line *line) {
     return returnSYM;
 }
 
-PRIVATE void exec_copy(struct two_exp *exp) {
+PUBLIC void exec_copy(struct two_exp *exp) {
     struct string *from;
     struct string *to;
     enum VAL_TYPE type;

@@ -105,6 +105,9 @@ extern double round(double x);
 #define BC_OP_WRITE        0x59
 #define BC_OP_PRINT_STMT   0x5A
 #define BC_OP_RESTORE      0x5B
+#define BC_OP_PAGE         0x5C
+#define BC_OP_COPY         0x5D
+#define BC_OP_CURSOR       0x5E
 #define BC_OP_STOP         0x75
 #define BC_OP_TRAP_ENTER   0x76
 #define BC_OP_TRAP_ARM     0x77
@@ -1587,6 +1590,15 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
         case restoreSYM:
             return 1;
 
+        case pageSYM:
+            return 1;
+
+        case copySYM:
+        case cursorSYM:
+            return line->lc.twoexp.exp1 && line->lc.twoexp.exp2
+                   && bc_expr_supported(line->lc.twoexp.exp1)
+                   && bc_expr_supported(line->lc.twoexp.exp2);
+
         default:
             return 0;
     }
@@ -2329,6 +2341,30 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 bc_emit_line_instr(ctx, line_idx);
 
             bc_code_emit(ctx, BC_OP_RESTORE, 1, 0,
+                         bc_stmt_ref_index(ctx, line), 0, 0);
+            return;
+
+        case pageSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_PAGE, 1, 0,
+                         bc_stmt_ref_index(ctx, line), 0, 0);
+            return;
+
+        case copySYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_COPY, 1, 0,
+                         bc_stmt_ref_index(ctx, line), 0, 0);
+            return;
+
+        case cursorSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_CURSOR, 1, 0,
                          bc_stmt_ref_index(ctx, line), 0, 0);
             return;
 
@@ -5907,6 +5943,29 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 pc++;
                 break;
 
+            case BC_OP_PAGE:
+                line = bc_runtime_stmt_ref(instr.op0, "PAGE");
+                curenv->curline = line;
+                sys_page(sel_outfile);
+                pc++;
+                break;
+
+            case BC_OP_COPY:
+                line = bc_runtime_stmt_ref(instr.op0, "COPY");
+                curenv->curline = line;
+                exec_copy(&line->lc.twoexp);
+                pc++;
+                break;
+
+            case BC_OP_CURSOR:
+                line = bc_runtime_stmt_ref(instr.op0, "CURSOR");
+                curenv->curline = line;
+                sys_cursor(sel_outfile,
+                           calc_intexp(line->lc.twoexp.exp1),
+                           calc_intexp(line->lc.twoexp.exp2));
+                pc++;
+                break;
+
             case BC_OP_STOP:
                 if (instr.op0) {
                     a = bc_stack_pop(&st);
@@ -6137,6 +6196,15 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_RESTORE:
             return "RESTORE";
+
+        case BC_OP_PAGE:
+            return "PAGE";
+
+        case BC_OP_COPY:
+            return "COPY";
+
+        case BC_OP_CURSOR:
+            return "CURSOR";
 
         case BC_OP_STOP:
             return "STOP";

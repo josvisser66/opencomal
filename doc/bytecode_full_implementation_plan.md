@@ -73,7 +73,7 @@ Suggested tests:
 - [x] `INPUT`/`READ`/`WRITE`.
 - [x] `OPEN`/`CLOSE` and `SELECT INPUT`/`SELECT OUTPUT`.
 - [x] `RESTORE` and DATA cursor behavior parity.
-- [ ] `PAGE`/`CURSOR`/`COPY`.
+- [x] `PAGE`/`CURSOR`/`COPY`.
 - [ ] System/file commands: `OS`, `DEL`, `CHDIR`, `MKDIR`, `RMDIR`, `DIR`, `UNIT`.
 - [ ] `TRACE` semantics parity.
 
@@ -208,6 +208,30 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-21 (Phase 2 item 3 completed)
+
+- Implemented bytecode compiler/runtime support for `PAGE`, `COPY`, and
+  `CURSOR` without `BC_OP_EXEC_LINE` fallback:
+  - added opcode support in the compiler/VM (`BC_OP_PAGE`, `BC_OP_COPY`,
+    `BC_OP_CURSOR`).
+  - enabled statement support gating in `bc_stmt_supported(...)`:
+    `PAGE` always supported; `COPY`/`CURSOR` supported when both expressions
+    are bytecode-supported.
+  - lowered these statements through statement references so long- and
+    short-form usage can run in bytecode mode with correct line context.
+  - exported `exec_copy(...)` for bytecode runtime dispatch reuse.
+- Tests run:
+  - focused differential:
+    `/Users/josv/opencomal/bin/opencomal_tests /tmp/oc_phase2_pagecopycursor --diff copy_only.lst page_cursor.lst`
+    (`copy_only.sq` and `page_cursor.sq` both `MATCH`/`MATCH`/`OK`)
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests` (exit `0`)
+- Result: Validation Gate passed; `PAGE`, `COPY`, and `CURSOR` no longer need
+  `BC_OP_EXEC_LINE`.
+- Next concrete item: continue Phase 2 item 4 (system/file commands:
+  `OS`, `DEL`, `CHDIR`, `MKDIR`, `RMDIR`, `DIR`, `UNIT`).
 
 ### 2026-02-21 (Phase 2 item 2 completed)
 
