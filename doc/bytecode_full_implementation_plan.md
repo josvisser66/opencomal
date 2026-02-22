@@ -161,7 +161,7 @@ Exit criteria:
 - [x] Run full integration suite repeatedly under ASan; resolve leaks/crashes in bytecode path.
 - [x] Address performance hotspots (starting with `bigstr.lst`) via profiling-guided optimizations.
 - [x] Document architecture and maintenance rules in `doc/bytecode.md`.
-- [ ] Keep `CLIST` readable for debugging all newly-added opcodes.
+- [x] Keep `CLIST` readable for debugging all newly-added opcodes.
 
 ## 5. Priority Backlog (Strict Order)
 
@@ -208,6 +208,31 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-22 (Phase 6 item 4 completed)
+
+- Improved `CLIST` readability for current opcode set in
+  `/Users/josv/opencomal/src/pdcbyte.c`:
+  - added opcode-specific detail decoding in `bc_list_code(...)` output
+    (symbol names, constant values, line/pc fields, mode flags, statement refs).
+  - added section-backed metadata loading (`STRINGS`/`IDS`/`CONST`) in
+    `bytecode_list()` so code listing can show meaningful names instead of only
+    raw numeric operands.
+  - added statement-reference description helpers to show originating line/cmd
+    information for statement-wrapper opcodes.
+- Tests run:
+  - focused CLIST smoke:
+    `/Users/josv/opencomal/bin/opencomal_defsys < /tmp/oc-clist-check3.cmd`
+    (captured to `/tmp/oc-clist-check3-kill.out`; listing now includes detail
+    fragments such as `| line=...`, `| const[...]`, `| id[...]`).
+  - `make -C /Users/josv/opencomal/src`
+  - `make -C /Users/josv/opencomal/src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+    (captured to `/tmp/oc-validation-phase6-clist.log`, exit `0`)
+- Result: Validation Gate passed; CLIST output is now materially more readable
+  for debugging lowered bytecode.
+- Next concrete item: no unchecked items remain in this plan; take next
+  priority from user direction.
 
 ### 2026-02-22 (Phase 6 item 3 completed)
 

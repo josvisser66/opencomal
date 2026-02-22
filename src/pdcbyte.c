@@ -129,6 +129,7 @@ extern double round(double x);
 #define BC_SECTION_SIZE    32UL
 #define BC_INSTR_SIZE      16UL
 #define BC_STMT_LINE_CACHE_SIZE 32U
+#define BC_CLIST_DETAIL_SIZE 256U
 
 struct bc_buf {
     unsigned char *data;
@@ -6436,8 +6437,328 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
     }
 }
 
+PRIVATE const char *bc_const_kind_name(unsigned char kind) {
+    switch (kind) {
+        case BC_CONST_INT:
+            return "INT";
+        case BC_CONST_FLOAT:
+            return "FLOAT";
+        case BC_CONST_STRING:
+            return "STRING";
+        default:
+            return "UNKNOWN";
+    }
+}
+
+PRIVATE const char *bc_runtime_const_name(unsigned long sym) {
+    switch ((int) sym) {
+        case _TRUE:
+            return "TRUE";
+        case _FALSE:
+            return "FALSE";
+        case _PI:
+            return "PI";
+        case _EOD:
+            return "EOD";
+        case _ERR:
+            return "ERR";
+        case _ERRLINE:
+            return "ERRLINE";
+        case _ERRTEXT:
+            return "ERRTEXT$";
+        case _DIR:
+            return "DIR$";
+        case _UNIT:
+            return "UNIT$";
+        case _KEY:
+            return "KEY$";
+        default:
+            return NULL;
+    }
+}
+
+PRIVATE const char *bc_id_name_for_list(struct bc_rt_id *ids,
+                                        unsigned long nr_ids,
+                                        unsigned long idx) {
+    if (!ids || idx >= nr_ids || !ids[idx].id || !ids[idx].id->id_name)
+        return NULL;
+
+    return ids[idx].id->id_name;
+}
+
+PRIVATE struct comal_line *bc_stmt_ref_try_for_list(unsigned long stmt_idx) {
+    if (!curenv->bytecode_stmt_refs
+        || stmt_idx >= curenv->bytecode_nr_stmt_refs)
+        return NULL;
+
+    return curenv->bytecode_stmt_refs[stmt_idx];
+}
+
+PRIVATE void bc_stmt_ref_desc(unsigned long stmt_idx,
+                              char *out, size_t out_size) {
+    struct comal_line *line = bc_stmt_ref_try_for_list(stmt_idx);
+    long lineno = 0;
+    const char *cmd_name = "UNKNOWN";
+
+    if (!line) {
+        snprintf(out, out_size, "stmt_ref=%lu", stmt_idx);
+        return;
+    }
+
+    if (line->ld)
+        lineno = line->ld->lineno;
+    else if (line_2line(line) && line_2line(line)->ld)
+        lineno = line_2line(line)->ld->lineno;
+
+    cmd_name = lex_sym(line->cmd);
+    if (!cmd_name || !*cmd_name)
+        cmd_name = "UNKNOWN";
+
+    if (lineno)
+        snprintf(out, out_size, "stmt_ref=%lu line=%ld cmd=%s",
+                 stmt_idx, lineno, cmd_name);
+    else
+        snprintf(out, out_size, "stmt_ref=%lu cmd=%s", stmt_idx, cmd_name);
+}
+
+PRIVATE void bc_format_const_for_list(char *out, size_t out_size,
+                                      unsigned long idx,
+                                      struct bc_rt_const *consts,
+                                      unsigned long nr_consts,
+                                      char **strings,
+                                      unsigned long nr_strings) {
+    const char *kind_name;
+    const char *s;
+    unsigned long slen;
+
+    if (!consts || idx >= nr_consts) {
+        snprintf(out, out_size, "const[%lu]=<out-of-range>", idx);
+        return;
+    }
+
+    kind_name = bc_const_kind_name(consts[idx].kind);
+
+    if (consts[idx].kind == BC_CONST_INT) {
+        snprintf(out, out_size, "const[%lu]=%s %ld",
+                 idx, kind_name, consts[idx].ival);
+        return;
+    }
+
+    if (consts[idx].kind == BC_CONST_FLOAT) {
+        snprintf(out, out_size, "const[%lu]=%s %g",
+                 idx, kind_name, consts[idx].fval);
+        return;
+    }
+
+    if (consts[idx].kind == BC_CONST_STRING) {
+        if (!strings || consts[idx].str_idx >= nr_strings) {
+            snprintf(out, out_size, "const[%lu]=STRING <bad-str-idx:%lu>",
+                     idx, consts[idx].str_idx);
+            return;
+        }
+
+        s = strings[consts[idx].str_idx] ? strings[consts[idx].str_idx] : "";
+        slen = (unsigned long) strlen(s);
+
+        if (slen <= 40)
+            snprintf(out, out_size, "const[%lu]=STRING \"%s\"", idx, s);
+        else
+            snprintf(out, out_size, "const[%lu]=STRING \"%.37s...\"",
+                     idx, s);
+
+        return;
+    }
+
+    snprintf(out, out_size, "const[%lu]=%s", idx, kind_name);
+}
+
+PRIVATE void bc_format_substr_flags(char *out, size_t out_size,
+                                    unsigned int flags) {
+    snprintf(out, out_size, "from=%s to=%s one=%s",
+             (flags & 1) ? "expr" : "1",
+             (flags & 2) ? ((flags & 4) ? "same-as-from" : "expr") : "end",
+             (flags & 4) ? "yes" : "no");
+}
+
+PRIVATE void bc_opcode_detail(char *out, size_t out_size,
+                              unsigned int opcode, unsigned int flags,
+                              unsigned long op0, unsigned long op1,
+                              unsigned long op2, char **strings,
+                              unsigned long nr_strings,
+                              struct bc_rt_id *ids, unsigned long nr_ids,
+                              struct bc_rt_const *consts,
+                              unsigned long nr_consts) {
+    const char *id_name;
+    const char *mode_name;
+    const char *runtime_name;
+    char tmp[BC_CLIST_DETAIL_SIZE];
+
+    out[0] = '\0';
+
+    switch (opcode) {
+        case BC_OP_LINE:
+            snprintf(out, out_size, "line=%lu src_idx=%lu", op0, op1);
+            break;
+
+        case BC_OP_EXEC_LINE:
+            snprintf(out, out_size, "line=%lu", op0);
+            break;
+
+        case BC_OP_JMP:
+        case BC_OP_JMP_T:
+        case BC_OP_JMP_F:
+        case BC_OP_RETRY:
+            snprintf(out, out_size, "target_pc=%lu", op0);
+            break;
+
+        case BC_OP_PUSH_CONST:
+            bc_format_const_for_list(out, out_size, op0,
+                                     consts, nr_consts, strings, nr_strings);
+            break;
+
+        case BC_OP_PUSH_RCONST:
+            runtime_name = bc_runtime_const_name(op0);
+            if (!runtime_name)
+                runtime_name = lex_sym((int) op0);
+            if (!runtime_name || !*runtime_name)
+                runtime_name = "<unknown>";
+            snprintf(out, out_size, "runtime_const=%s(%lu)", runtime_name, op0);
+            break;
+
+        case BC_OP_LOAD_SYM:
+        case BC_OP_STORE_SYM:
+            id_name = bc_id_name_for_list(ids, nr_ids, op0);
+            if (id_name)
+                snprintf(out, out_size, "id[%lu]=%s", op0, id_name);
+            else
+                snprintf(out, out_size, "id[%lu]", op0);
+            break;
+
+        case BC_OP_LOAD_ELEM:
+        case BC_OP_STORE_ELEM:
+            id_name = bc_id_name_for_list(ids, nr_ids, op0);
+            if (id_name)
+                snprintf(out, out_size, "id[%lu]=%s dims=%lu",
+                         op0, id_name, op1);
+            else
+                snprintf(out, out_size, "id[%lu] dims=%lu", op0, op1);
+            break;
+
+        case BC_OP_SUBSTR:
+            bc_format_substr_flags(tmp, sizeof(tmp), flags);
+            snprintf(out, out_size, "%s", tmp);
+            break;
+
+        case BC_OP_STORE_SUBSTR:
+            id_name = bc_id_name_for_list(ids, nr_ids, op0);
+            bc_format_substr_flags(tmp, sizeof(tmp), flags);
+            if (id_name)
+                snprintf(out, out_size, "id[%lu]=%s dims=%lu %s",
+                         op0, id_name, op1, tmp);
+            else
+                snprintf(out, out_size, "id[%lu] dims=%lu %s",
+                         op0, op1, tmp);
+            break;
+
+        case BC_OP_UNARY_FUNC:
+            mode_name = lex_sym((int) op0);
+            if (!mode_name || !*mode_name)
+                mode_name = "<unknown>";
+            snprintf(out, out_size, "func=%s has_arg=%lu", mode_name, op1);
+            break;
+
+        case BC_OP_RND:
+            if (op0 == 0)
+                mode_name = "RND()";
+            else if (op0 == 1)
+                mode_name = "RND(x)";
+            else if (op0 == 2)
+                mode_name = "RND(x,y)";
+            else
+                mode_name = "RND(?)";
+
+            snprintf(out, out_size, "mode=%s", mode_name);
+            break;
+
+        case BC_OP_PRINT:
+            snprintf(out, out_size, "items=%lu newline=%s",
+                     op0, op1 ? "yes" : "no");
+            break;
+
+        case BC_OP_PRINT_STMT:
+        case BC_OP_RESTORE:
+        case BC_OP_PAGE:
+        case BC_OP_COPY:
+        case BC_OP_CURSOR:
+        case BC_OP_SYS_FILE:
+            bc_stmt_ref_desc(op0, out, out_size);
+            break;
+
+        case BC_OP_SYS_STAT:
+            if (strings && op0 < nr_strings && strings[op0])
+                snprintf(out, out_size, "cmd=\"%s\" argc=%lu", strings[op0], op1);
+            else
+                snprintf(out, out_size, "cmd_idx=%lu argc=%lu", op0, op1);
+            break;
+
+        case BC_OP_DIM:
+            id_name = bc_id_name_for_list(ids, nr_ids, op0);
+            mode_name = lex_sym((int) op2);
+            if (!mode_name || !*mode_name)
+                mode_name = "<unknown>";
+            if (id_name)
+                snprintf(out, out_size, "id[%lu]=%s dims=%lu scope=%s",
+                         op0, id_name, op1, mode_name);
+            else
+                snprintf(out, out_size, "id[%lu] dims=%lu scope=%s",
+                         op0, op1, mode_name);
+            break;
+
+        case BC_OP_EXEC_CALL:
+            bc_stmt_ref_desc(op0, tmp, sizeof(tmp));
+            snprintf(out, out_size, "%s caller_line=%lu", tmp, op1);
+            break;
+
+        case BC_OP_RETURN_CALL:
+        case BC_OP_IMPORT:
+        case BC_OP_OPEN:
+        case BC_OP_CLOSE:
+        case BC_OP_SELECT_IN:
+        case BC_OP_SELECT_OUT:
+        case BC_OP_INPUT:
+        case BC_OP_READ:
+        case BC_OP_WRITE:
+            snprintf(out, out_size, "line=%lu", op0);
+            break;
+
+        case BC_OP_TRACE:
+            snprintf(out, out_size, "trace=%s", op0 ? "on" : "off");
+            break;
+
+        case BC_OP_STOP:
+            snprintf(out, out_size, "has_message=%s", op0 ? "yes" : "no");
+            break;
+
+        case BC_OP_TRAP_ENTER:
+            snprintf(out, out_size, "handler_pc=%lu end_pc=%lu arm_pc=%lu",
+                     op0, op1, op2);
+            break;
+
+        case BC_OP_EXPR_NATIVE:
+            snprintf(out, out_size, "expr_ref=%lu", op0);
+            break;
+
+        default:
+            break;
+    }
+}
+
 PRIVATE void bc_list_code(const unsigned char *data, unsigned long total,
-                          unsigned long offset, unsigned long size) {
+                          unsigned long offset, unsigned long size,
+                          char **strings, unsigned long nr_strings,
+                          struct bc_rt_id *ids, unsigned long nr_ids,
+                          struct bc_rt_const *consts,
+                          unsigned long nr_consts) {
     unsigned long count;
     unsigned long payload_size;
     unsigned long pos;
@@ -6449,6 +6770,7 @@ PRIVATE void bc_list_code(const unsigned char *data, unsigned long total,
     unsigned long op1;
     unsigned long op2;
     const char *opname;
+    char detail[BC_CLIST_DETAIL_SIZE];
 
     if (size < 4)
         run_error(COMPILE_ERR, "Corrupt bytecode: CODE section too short");
@@ -6482,10 +6804,20 @@ PRIVATE void bc_list_code(const unsigned char *data, unsigned long total,
             run_error(COMPILE_ERR, "Corrupt bytecode: invalid instruction");
 
         opname = bc_opcode_name(opcode);
-        my_printf(MSG_DIALOG, 1,
-                  "  %5lu: %-10s op=0x%02x arity=%u flags=0x%04x "
-                  "op0=%lu op1=%lu op2=%lu",
-                  i, opname, opcode, arity, flags, op0, op1, op2);
+        bc_opcode_detail(detail, sizeof(detail),
+                         opcode, flags, op0, op1, op2,
+                         strings, nr_strings, ids, nr_ids,
+                         consts, nr_consts);
+        if (detail[0])
+            my_printf(MSG_DIALOG, 1,
+                      "  %5lu: %-10s op=0x%02x arity=%u flags=0x%04x "
+                      "op0=%lu op1=%lu op2=%lu | %s",
+                      i, opname, opcode, arity, flags, op0, op1, op2, detail);
+        else
+            my_printf(MSG_DIALOG, 1,
+                      "  %5lu: %-10s op=0x%02x arity=%u flags=0x%04x "
+                      "op0=%lu op1=%lu op2=%lu",
+                      i, opname, opcode, arity, flags, op0, op1, op2);
         pos += BC_INSTR_SIZE;
     }
 
@@ -6597,8 +6929,20 @@ PUBLIC void bytecode_list(void) {
     unsigned long data_offset = 0;
     unsigned long data_size = 0;
     unsigned long align = 0;
+    unsigned long strings_offset = BC_NONE_IDX;
+    unsigned long strings_size = 0;
+    unsigned long ids_offset = BC_NONE_IDX;
+    unsigned long ids_size = 0;
+    unsigned long const_offset = BC_NONE_IDX;
+    unsigned long const_size = 0;
     unsigned long code_offset = BC_NONE_IDX;
     unsigned long code_size = 0;
+    char **strings = NULL;
+    unsigned long nr_strings = 0;
+    struct bc_rt_id *ids = NULL;
+    unsigned long nr_ids = 0;
+    struct bc_rt_const *consts = NULL;
+    unsigned long nr_consts = 0;
 
     if (!data || total == 0)
         run_error(CMD_ERR, "No bytecode in memory (run COMPILE first)");
@@ -6673,8 +7017,33 @@ PUBLIC void bytecode_list(void) {
                   data_size, align, section_flags);
     }
 
+    bc_find_section(data, total, BC_SEC_STRINGS, &strings_offset, &strings_size, 0);
+    bc_find_section(data, total, BC_SEC_IDS, &ids_offset, &ids_size, 0);
+    bc_find_section(data, total, BC_SEC_CONST, &const_offset, &const_size, 0);
+
+    if (strings_offset != BC_NONE_IDX)
+        bc_load_strings(data, total, strings_offset, strings_size,
+                        &strings, &nr_strings);
+
+    if (ids_offset != BC_NONE_IDX && strings)
+        bc_load_ids(data, total, ids_offset, ids_size,
+                    strings, nr_strings, &ids, &nr_ids);
+
+    if (const_offset != BC_NONE_IDX && strings)
+        bc_load_consts(data, total, const_offset, const_size,
+                       strings, nr_strings, &consts, &nr_consts);
+
     if (code_offset == BC_NONE_IDX)
         my_printf(MSG_DIALOG, 1, "No CODE section in bytecode image");
     else
-        bc_list_code(data, total, code_offset, code_size);
+        bc_list_code(data, total, code_offset, code_size,
+                     strings, nr_strings, ids, nr_ids, consts, nr_consts);
+
+    if (ids)
+        free(ids);
+
+    if (consts)
+        free(consts);
+
+    bc_free_string_table(strings, nr_strings);
 }
