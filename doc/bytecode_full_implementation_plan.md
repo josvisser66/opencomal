@@ -160,7 +160,7 @@ Exit criteria:
 
 - [x] Run full integration suite repeatedly under ASan; resolve leaks/crashes in bytecode path.
 - [x] Address performance hotspots (starting with `bigstr.lst`) via profiling-guided optimizations.
-- [ ] Document architecture and maintenance rules in `doc/bytecode.md`.
+- [x] Document architecture and maintenance rules in `doc/bytecode.md`.
 - [ ] Keep `CLIST` readable for debugging all newly-added opcodes.
 
 ## 5. Priority Backlog (Strict Order)
@@ -208,6 +208,25 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-22 (Phase 6 item 3 completed)
+
+- Replaced `doc/bytecode.md` proposal-style content with a current
+  implementation maintenance guide covering:
+  - real command/runtime entry points (`COMPILE`/`CRUN`/`CSAVE`/`CLIST`)
+  - compiler/runtime architecture in `src/pdcbyte.c`
+  - OCB1 sections/opcode container as currently implemented
+  - ownership/invalidation rules for bytecode image and runtime values
+  - maintenance checklists for adding opcodes and removing fallback paths
+  - validation expectations for build/regression/perf/asan-sensitive changes
+- Tests run:
+  - `make -C /Users/josv/opencomal/src`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+    (captured to `/tmp/oc-validation-phase6-doc.log`, exit `0`)
+- Result: Validation Gate passed; architecture/maintenance documentation is now
+  aligned with the implemented bytecode system.
+- Next concrete item: continue Phase 6 item 4 (keep `CLIST` readable for
+  debugging all newly-added opcodes).
 
 ### 2026-02-22 (Phase 6 item 2 completed)
 
