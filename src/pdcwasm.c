@@ -194,7 +194,9 @@ PUBLIC void sys_screen_readjust() {
 }
 
 
-PUBLIC int sys_yn(int stream, char *s) {
+PUBLIC int sys_yn(int stream, char *s, int default_value) {
+    (void) stream;
+    (void) default_value;
     return js_confirm(s);
 }
 

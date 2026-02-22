@@ -333,8 +333,16 @@ PUBLIC void sys_screen_readjust() {
 }
 
 
-PUBLIC int sys_yn(int stream, char *prompt) {
-    char c;
+PUBLIC int sys_yn(int stream, char *prompt, int default_value) {
+    int c;
+    int fallback = default_value ? 1 : 0;
+
+    if (!isatty(STDIN_FILENO)) {
+        do_put(stream, prompt, strlen(prompt));
+        addstr(fallback ? "Yes\n" : "No\n");
+        refresh();
+        return fallback;
+    }
 
     do_put(stream, prompt, strlen(prompt));
 

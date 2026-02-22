@@ -18,6 +18,8 @@
 
 #ifdef MSDOS
 #include "alloc.h"
+#else
+#include <unistd.h>
 #endif
 
 
@@ -69,14 +71,25 @@ PUBLIC void sys_nl(int stream) {
 PUBLIC void sys_screen_readjust() {
 }
 
-PUBLIC int sys_yn(int stream, char *s) {
+PUBLIC int sys_yn(int stream, char *s, int default_value) {
     char buf[80];
+    int fallback;
+
+    fallback = default_value ? 1 : 0;
+
+#ifndef MSDOS
+    if (!isatty(fileno(stdin)))
+        return fallback;
+#endif
 
     for (;;) {
         char *p;
 
         my_printf(stream, 0, s);
-        fgets(buf, 79, stdin);
+        if (!fgets(buf, 79, stdin)) {
+            clearerr(stdin);
+            return fallback;
+        }
 
         for (p = buf; *p == ' '; p++);
 

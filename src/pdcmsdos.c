@@ -412,8 +412,10 @@ PUBLIC void sys_screen_readjust() {
 }
 
 
-PUBLIC int sys_yn(int stream, char *title) {
+PUBLIC int sys_yn(int stream, char *title, int default_value) {
     char s[2];
+
+    (void) default_value;
 
     sys_put(stream, title, strlen(title));
     s[1] = '\0';

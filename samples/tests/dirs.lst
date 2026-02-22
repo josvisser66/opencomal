@@ -1,14 +1,45 @@
-       10 // DIR$, DIR, MKDIR, CHDIR, RMDIR test program
-       20 //
-       30 org$:=DIR$
-       40 IF SYS$(host)="Linux" OR SYS$(host)="MacOS" THEN CHDIR "/tmp"
-       50 PRINT "Directory of ";DIR$
-       60 DIR 
-       70 MKDIR "a"
-       80 CHDIR "a"
-       90 PRINT "Directory of ";DIR$
-      100 DIR 
-      110 CHDIR ".."
-      120 RMDIR "a"
-      130 CHDIR org$
-      140 PRINT "Ok"
+      10 // DIR$, DIR, MKDIR, CHDIR, RMDIR test program
+      20 // Keep output deterministic: only list controlled test directories.
+      30 org$:=DIR$
+      40 MKDIR "dirs_tmp"
+      50 CHDIR "dirs_tmp"
+      60 PRINT "Directory of ";DIR$
+      70 DIR
+      80 MKDIR "a"
+      90 MKDIR "b"
+     100 CHDIR "a"
+     110 PRINT "Directory of ";DIR$
+     120 DIR
+     130 MKDIR "nested"
+     140 OPEN FILE 1, "a1.txt", WRITE
+     150 PRINT FILE 1: "A-ONE"
+     160 CLOSE
+     170 CHDIR "nested"
+     180 OPEN FILE 1, "deep.txt", WRITE
+     190 PRINT FILE 1: "DEEP"
+     200 CLOSE
+     210 CHDIR ".."
+     220 PRINT "Directory of ";DIR$
+     230 DIR
+     240 OPEN FILE 1, "a1.txt", READ
+     250 READ FILE 1: a$
+     260 CLOSE
+     270 SYS assert, a$="A-ONE"
+     280 CHDIR ".."
+     290 CHDIR "b"
+     300 OPEN FILE 1, "b1.txt", WRITE
+     310 PRINT FILE 1: "B-ONE"
+     320 CLOSE
+     330 CHDIR ".."
+     340 PRINT "Directory of ";DIR$
+     350 DIR
+     360 DELETE "a/nested/deep.txt"
+     370 DELETE "a/a1.txt"
+     380 DELETE "b/b1.txt"
+     390 RMDIR "a/nested"
+     400 RMDIR "a"
+     410 RMDIR "b"
+     420 CHDIR ".."
+     430 RMDIR "dirs_tmp"
+     440 CHDIR org$
+     450 PRINT "Ok"

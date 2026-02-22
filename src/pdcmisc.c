@@ -133,7 +133,7 @@ PUBLIC int check_changed() {
         return 1;
 
     return sys_yn(MSG_DIALOG,
-                  "Latest changes have not yet been saved! Proceed? ");
+                  "Latest changes have not yet been saved! Proceed? ", 1);
 }
 
 PUBLIC int check_changed_any() {
@@ -152,7 +152,7 @@ PUBLIC int check_changed_any() {
     }
 
     if (any_changes)
-        return sys_yn(MSG_DIALOG, "Proceed? ");
+        return sys_yn(MSG_DIALOG, "Proceed? ", 1);
 
     return 1;
 }

@@ -375,12 +375,18 @@ PRIVATE int get_key() {
     }
 }
 
-PUBLIC int sys_yn(int stream, char *s) {
-    char c;
+PUBLIC int sys_yn(int stream, char *s, int default_value) {
+    int c;
+    int fallback = default_value ? 1 : 0;
 
     my_printf(MSG_DIALOG, 0, s);
 
     c = get_key();
+
+    if (c == -1) {
+        do_put(stream, fallback ? "yes\n" : "no\n", fallback ? 4L : 3L);
+        return fallback;
+    }
 
     if (c == 'y' || c == 'Y') {
         do_put(stream, "yes\n", 4L);

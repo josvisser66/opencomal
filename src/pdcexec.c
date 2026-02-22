@@ -907,7 +907,7 @@ PRIVATE void exec_assign(struct comal_line *line) {
 
 PRIVATE void exec_end() {
     if (curenv->running != RUNNING)
-        if (!sys_yn(MSG_DIALOG, "Are you sure? "))
+        if (!sys_yn(MSG_DIALOG, "Are you sure? ", 0))
             return;
 
     longjmp(RESTART, PROG_END);
@@ -2054,7 +2054,8 @@ PRIVATE void exec_run(struct comal_line *line) {
 
         if (!sys_yn
                 (MSG_DIALOG,
-                 "Current environment contains unsaved changes! RUN anyway? "))
+                 "Current environment contains unsaved changes! RUN anyway? ",
+                 0))
             run_error(RUN_ERR, "RUN aborted");
     }
 

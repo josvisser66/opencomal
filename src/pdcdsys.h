@@ -39,7 +39,7 @@ extern void sys_nl(int stream);
 
 extern void sys_screen_readjust(void);
 
-extern int sys_yn(int stream, char *s);
+extern int sys_yn(int stream, char *s, int default_value);
 
 extern int sys_get(int stream, char *line, int maxlen, char *prompt);
 
