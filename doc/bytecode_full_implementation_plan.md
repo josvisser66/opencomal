@@ -1,7 +1,7 @@
 # OpenComal Full Bytecode Implementation Plan
 
 Status: active  
-Last updated: 2026-02-21  
+Last updated: 2026-02-22  
 Scope: make bytecode compile+runtime the complete execution path for Comal programs.
 
 ## 1. End State (Definition Of Done)
@@ -159,7 +159,7 @@ Exit criteria:
 ## Phase 6: Hardening, Performance, And Cleanup
 
 - [x] Run full integration suite repeatedly under ASan; resolve leaks/crashes in bytecode path.
-- [ ] Address performance hotspots (starting with `bigstr.lst`) via profiling-guided optimizations.
+- [x] Address performance hotspots (starting with `bigstr.lst`) via profiling-guided optimizations.
 - [ ] Document architecture and maintenance rules in `doc/bytecode.md`.
 - [ ] Keep `CLIST` readable for debugging all newly-added opcodes.
 
@@ -208,6 +208,36 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-22 (Phase 6 item 2 completed)
+
+- Profile-guided bytecode runtime hot-path optimizations focused on
+  `samples/tests/bigstr.lst`:
+  - added a small line-number lookup cache for bytecode runtime line mapping to
+    avoid repeated linear `search_line(...)` scans in hot execution paths.
+  - added fast-path handling for single-character substring assignment/read
+    (`x$(i:i)` form) to avoid generic bounds/copy work in the common one-char case.
+  - added one-character string caching in the bytecode VM for `CHR$` and
+    one-character substring expression results to avoid repeated transient
+    allocations in tight loops.
+  - reduced escape polling overhead by switching from per-instruction polling
+    to bounded-interval polling in the bytecode instruction loop while keeping
+    interrupt responsiveness.
+- Tests run:
+  - baseline benchmark (before):
+    `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --bench-bigstr 5`
+    (captured to `/tmp/oc-phase6-bigstr-before.log`, ratio `1.708`)
+  - post-change benchmark:
+    `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --bench-bigstr 5`
+    (captured to `/tmp/oc-phase6-bigstr-after-final2.log`, ratio `1.621`)
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+    (captured to `/tmp/oc-validation-phase6-perf-final.log`, exit `0`)
+- Result: Validation Gate passed; VM hotspots identified and optimized with
+  stability maintained under ASan.
+- Next concrete item: continue Phase 6 item 3 (document architecture and
+  maintenance rules in `doc/bytecode.md`).
 
 ### 2026-02-21 (Phase 6 item 1 completed)
 

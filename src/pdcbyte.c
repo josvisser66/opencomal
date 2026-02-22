@@ -128,6 +128,7 @@ extern double round(double x);
 #define BC_HEADER_SIZE     48UL
 #define BC_SECTION_SIZE    32UL
 #define BC_INSTR_SIZE      16UL
+#define BC_STMT_LINE_CACHE_SIZE 32U
 
 struct bc_buf {
     unsigned char *data;
@@ -4936,6 +4937,26 @@ PRIVATE void bc_store_substr_sym(struct bc_rt_id *ids, unsigned long nr_ids,
         free_src = 1;
     }
 
+    if ((flags & 4) && (flags & 1)) {
+        from = raw_from;
+
+        if (from < 0)
+            from = (*spp)->len + from + 1;
+
+        if (from < 1)
+            run_error(SUBSTR_ERR, "Substring specifier start < 1");
+
+        if ((*spp)->len < from)
+            str_extend(RUN_POOL, spp, from);
+
+        (*spp)->s[from - 1] = src->len ? src->s[0] : ' ';
+
+        if (free_src)
+            mem_free(src);
+
+        return;
+    }
+
     bc_substr_bounds_assign(*spp, flags, raw_from, raw_to, &from, &to);
 
     if ((*spp)->len < to)
@@ -5167,6 +5188,66 @@ PRIVATE struct bc_value bc_const_value(struct bc_rt_const *consts,
     return v;
 }
 
+struct bc_stmt_line_cache_entry {
+    unsigned long lineno;
+    struct comal_line *line;
+};
+
+PRIVATE struct bc_stmt_line_cache_entry
+        bc_stmt_line_cache[BC_STMT_LINE_CACHE_SIZE];
+PRIVATE unsigned int bc_stmt_line_cache_next = 0;
+PRIVATE struct string *bc_char_cache[256];
+
+PRIVATE void bc_stmt_line_cache_reset() {
+    unsigned int i;
+
+    for (i = 0; i < BC_STMT_LINE_CACHE_SIZE; i++) {
+        bc_stmt_line_cache[i].lineno = BC_NONE_IDX;
+        bc_stmt_line_cache[i].line = NULL;
+    }
+
+    bc_stmt_line_cache_next = 0;
+}
+
+PRIVATE struct comal_line *bc_stmt_line_cache_lookup(unsigned long lineno) {
+    unsigned int i;
+
+    for (i = 0; i < BC_STMT_LINE_CACHE_SIZE; i++)
+        if (bc_stmt_line_cache[i].line
+            && bc_stmt_line_cache[i].lineno == lineno)
+            return bc_stmt_line_cache[i].line;
+
+    return NULL;
+}
+
+PRIVATE void bc_stmt_line_cache_store(unsigned long lineno,
+                                      struct comal_line *line) {
+    bc_stmt_line_cache[bc_stmt_line_cache_next].lineno = lineno;
+    bc_stmt_line_cache[bc_stmt_line_cache_next].line = line;
+    bc_stmt_line_cache_next++;
+
+    if (bc_stmt_line_cache_next >= BC_STMT_LINE_CACHE_SIZE)
+        bc_stmt_line_cache_next = 0;
+}
+
+PRIVATE void bc_char_cache_reset() {
+    memset(bc_char_cache, 0, sizeof(bc_char_cache));
+}
+
+PRIVATE struct string *bc_char_cache_get(unsigned char ch) {
+    struct string *s = bc_char_cache[(unsigned int) ch];
+
+    if (!s) {
+        s = str_make3(RUN_POOL, 1);
+        s->len = 1;
+        s->s[0] = (char) ch;
+        s->s[1] = '\0';
+        bc_char_cache[(unsigned int) ch] = s;
+    }
+
+    return s;
+}
+
 PRIVATE struct comal_line *bc_runtime_stmt_line(unsigned long lineno,
                                                 const char *opname) {
     struct comal_line *line;
@@ -5174,7 +5255,14 @@ PRIVATE struct comal_line *bc_runtime_stmt_line(unsigned long lineno,
     if (lineno > LONG_MAX)
         run_error(COMPILE_ERR, "Bytecode %s line out of range", opname);
 
-    line = search_line((long) lineno, 1);
+    line = bc_stmt_line_cache_lookup(lineno);
+
+    if (!line) {
+        line = search_line((long) lineno, 1);
+
+        if (line)
+            bc_stmt_line_cache_store(lineno, line);
+    }
 
     if (!line)
         run_error(COMPILE_ERR,
@@ -5299,24 +5387,32 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
     void *call_result = NULL;
     enum VAL_TYPE call_type = V_ERROR;
     struct expression *native_exp = NULL;
+    unsigned int escape_poll = 0;
 
     memset(&st, 0, sizeof(st));
+    bc_stmt_line_cache_reset();
+    bc_char_cache_reset();
 
     while (1) {
-        if (sys_escape() && curenv->escallowed) {
-            bc_rt_trap_unwind(trap_scopes, &nr_trap_scopes);
+        if (escape_poll == 0) {
+            escape_poll = 63;
 
-            while (st.size > 0) {
-                a = bc_stack_pop(&st);
-                bc_value_free(&a);
+            if (curenv->escallowed && sys_escape()) {
+                bc_rt_trap_unwind(trap_scopes, &nr_trap_scopes);
+
+                while (st.size > 0) {
+                    a = bc_stack_pop(&st);
+                    bc_value_free(&a);
+                }
+
+                if (st.data)
+                    free(st.data);
+
+                my_printf(MSG_DIALOG, 1, "Escape");
+                return stopSYM;
             }
-
-            if (st.data)
-                free(st.data);
-
-            my_printf(MSG_DIALOG, 1, "Escape");
-            return stopSYM;
-        }
+        } else
+            escape_poll--;
 
         bc_get_instr(data, total, code_offset, nr_instr, pc, &instr);
 
@@ -5334,26 +5430,14 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 break;
 
             case BC_OP_LINE:
-                if (instr.op0 <= LONG_MAX) {
-                    line = search_line((long) instr.op0, 1);
-
-                    if (line)
-                        curenv->curline = line;
-                }
+                line = bc_runtime_stmt_line(instr.op0, "LINE");
+                curenv->curline = line;
 
                 pc++;
                 break;
 
             case BC_OP_EXEC_LINE:
-                if (instr.op0 > LONG_MAX)
-                    run_error(COMPILE_ERR, "Bytecode exec-line target out of range");
-
-                line = search_line((long) instr.op0, 1);
-
-                if (!line)
-                    run_error(COMPILE_ERR,
-                              "Bytecode exec-line target %lu not found in program",
-                              instr.op0);
+                line = bc_runtime_stmt_line(instr.op0, "EXEC_LINE");
 
                 curenv->curline = line;
                 eline = line;
@@ -5512,7 +5596,18 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 break;
 
             case BC_OP_UNARY_FUNC:
-                if (instr.op1) {
+                if (instr.op0 == _CHR && instr.op1) {
+                    a = bc_stack_pop(&st);
+                    ltmp = bc_value_to_long(&a, 1);
+                    bc_value_free(&a);
+
+                    if (ltmp <= 0 || ltmp > 255)
+                        run_error(CHR_ERR, "Illegal value for CHR$ (0<x<=255)");
+
+                    r.type = V_STRING;
+                    r.owns_string = 0;
+                    r.v.s = bc_char_cache_get((unsigned char) ltmp);
+                } else if (instr.op1) {
                     a = bc_stack_pop(&st);
                     r = bc_value_unary_func(instr.op0, 1, &a);
                     bc_value_free(&a);
@@ -5650,11 +5745,31 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 if (a.type != V_STRING)
                     run_error(TYPE_ERR, "Substring source must be a string");
 
-                bc_substr_bounds_expr(a.v.s, sflags, raw_from, raw_to, &from, &to);
-                r.type = V_STRING;
-                r.owns_string = 1;
-                r.v.s = str_make3(RUN_POOL, to - from + 1);
-                str_partcpy(r.v.s, a.v.s, from, to);
+                if ((sflags & 4) && (sflags & 1)) {
+                    unsigned char ch;
+
+                    from = raw_from;
+
+                    if (from < 0)
+                        from = a.v.s->len + from + 1;
+
+                    if (from < 1)
+                        run_error(SUBSTR_ERR, "Substring specifier start < 1");
+                    else if (from > a.v.s->len)
+                        run_error(SUBSTR_ERR,
+                                  "Substring specifier end > string length");
+
+                    ch = (unsigned char) a.v.s->s[from - 1];
+                    r.type = V_STRING;
+                    r.owns_string = 0;
+                    r.v.s = bc_char_cache_get(ch);
+                } else {
+                    bc_substr_bounds_expr(a.v.s, sflags, raw_from, raw_to, &from, &to);
+                    r.type = V_STRING;
+                    r.owns_string = 1;
+                    r.v.s = str_make3(RUN_POOL, to - from + 1);
+                    str_partcpy(r.v.s, a.v.s, from, to);
+                }
                 bc_value_free(&a);
                 bc_stack_push(&st, r);
                 pc++;
