@@ -158,7 +158,7 @@ Exit criteria:
 
 ## Phase 6: Hardening, Performance, And Cleanup
 
-- [ ] Run full integration suite repeatedly under ASan; resolve leaks/crashes in bytecode path.
+- [x] Run full integration suite repeatedly under ASan; resolve leaks/crashes in bytecode path.
 - [ ] Address performance hotspots (starting with `bigstr.lst`) via profiling-guided optimizations.
 - [ ] Document architecture and maintenance rules in `doc/bytecode.md`.
 - [ ] Keep `CLIST` readable for debugging all newly-added opcodes.
@@ -208,6 +208,28 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-21 (Phase 6 item 1 completed)
+
+- Added repeated full-suite ASan validation support to `opencomal_tests`:
+  `--asan-repeat [iterations]` (default `3`) to run deterministic repeated
+  `run_all(...)` passes in one invocation.
+- Fixed repeat-mode execution context to match normal harness behavior by
+  changing into the generated test directory before running repeated passes;
+  this preserves relative `RUN "..."` test semantics (for example `run1.sq` ->
+  `run1a.sq`) and avoids false ASan crashes from bad path resolution.
+- Tests run:
+  - `make -C src`
+  - `make -C src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --asan-repeat 2`
+    (captured to `/tmp/oc-validation-phase6-asan-repeat.log`, exit `0`,
+    no `AddressSanitizer`/`LeakSanitizer` signatures)
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+    (captured to `/tmp/oc-validation-phase6-standard.log`, exit `0`)
+- Result: Validation Gate passed; repeated ASan integration run is now
+  available and clean for current bytecode/runtime paths.
+- Next concrete item: continue Phase 6 item 2 (profile and optimize
+  `samples/tests/bigstr.lst` hotspots).
 
 ### 2026-02-21 (Phase 5 item 2 completed)
 

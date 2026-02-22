@@ -942,6 +942,23 @@ PRIVATE int run_diff_all(char *test_dir) {
     return fail;
 }
 
+PRIVATE int run_asan_repeat(char *test_dir, int iterations) {
+    int i;
+    int fail = 0;
+
+    puts("Running repeated ASan validation passes");
+
+    for (i = 0; i < iterations; i++) {
+        printf("\nASan pass %d/%d\n", i + 1, iterations);
+        fail |= run_all(test_dir);
+
+        if (fail)
+            break;
+    }
+
+    return fail;
+}
+
 #ifdef MSDOS
 
 PRIVATE char *mkdtemp(char *ignored_template) {
@@ -964,6 +981,8 @@ PUBLIC int main(int argc, char *argv[]) {
     int i;
     int diff_mode = 0;
     int diff_all_mode = 0;
+    int asan_repeat_mode = 0;
+    int asan_repeat_iterations = 3;
     int bench_mode = 0;
     int bench_iterations = 5;
     int first_arg = 2;
@@ -1011,6 +1030,21 @@ PUBLIC int main(int argc, char *argv[]) {
             fputs("Iterations must be a positive integer\n", stderr);
             exit(1);
         }
+    } else if (argc > 2 && strcmp(argv[2], "--asan-repeat") == 0) {
+        asan_repeat_mode = 1;
+        first_arg = 3;
+
+        if (argc > 4) {
+            fputs("Usage: opencomal_tests <dir> --asan-repeat [iterations]\n",
+                  stderr);
+            exit(1);
+        }
+
+        if (argc == 4 &&
+            !parse_positive_int(argv[3], &asan_repeat_iterations)) {
+            fputs("Iterations must be a positive integer\n", stderr);
+            exit(1);
+        }
     }
 
     EXIT_WHEN(!test_dir, "", "mkdtemp");
@@ -1041,6 +1075,14 @@ PUBLIC int main(int argc, char *argv[]) {
             fail = run_diff_all(test_dir);
         else
             fail = run_diff_selected(test_dir, argc, argv, first_arg);
+        free_skip_names();
+        remove_test_dir(test_dir);
+        return fail;
+    }
+
+    if (asan_repeat_mode) {
+        EXIT_WHEN(chdir(test_dir) < 0, test_dir, "chdir");
+        fail = run_asan_repeat(".", asan_repeat_iterations);
         free_skip_names();
         remove_test_dir(test_dir);
         return fail;
