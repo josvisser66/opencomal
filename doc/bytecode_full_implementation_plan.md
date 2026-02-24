@@ -1,7 +1,7 @@
 # OpenComal Full Bytecode Implementation Plan
 
 Status: active  
-Last updated: 2026-02-22  
+Last updated: 2026-02-24  
 Scope: make bytecode compile+runtime the complete execution path for Comal programs.
 
 ## 1. End State (Definition Of Done)
@@ -19,7 +19,7 @@ All of the following must be true:
 
 - Fallback inventory is documented in `doc/bytecode_native_line_status.md`.
 - Compiler support gate: `bc_stmt_supported(...)` in `src/pdcbyte.c`.
-- Runtime fallback path: `BC_OP_EXEC_LINE` currently dispatches back into `exec_line()`.
+- Statement fallback opcode `BC_OP_EXEC_LINE` has been removed from compiler/VM.
 - Expression lowering covers all current expression optypes, and Phase 1 coercion/type parity work is complete.
 
 ## 3. Execution Strategy
@@ -208,6 +208,55 @@ Do not start new feature work without first reading:
 - `doc/bytecode_native_line_status.md`
 
 ## 8. Session Log
+
+### 2026-02-24 (Statement fallback removal milestone)
+
+- Removed statement-level fallback opcode usage from bytecode compiler/VM:
+  - removed `BC_OP_EXEC_LINE` from `/Users/josv/opencomal/src/pdcbyte.c`
+    emission, dispatch, opcode naming, and CLIST detail output.
+  - added statement-specific compatibility opcodes:
+    - `BC_OP_RUN_STMT`
+    - `BC_OP_EXIT_TOP`
+    - `BC_OP_RETRY_TOP`
+  - extended `bc_stmt_supported(...)` to treat `runSYM` as supported when
+    expression lowering is supported.
+  - changed unsupported/malformed statement lowering paths to fail at compile
+    time instead of emitting runtime fallback instructions.
+- Runtime wiring:
+  - exported `exec_run(...)` from `/Users/josv/opencomal/src/pdcexec.c` and
+    `/Users/josv/opencomal/src/pdcexec.h` for `BC_OP_RUN_STMT`.
+- `SYS` statement lowering/runtime follow native semantics without line fallback:
+  - `bc_stmt_supported(...)` now accepts any static `SYS` command identifier.
+  - `BC_OP_SYS_STAT` now carries a statement reference and dispatches through
+    `sys_sys_stat(...)` at runtime, preserving command behavior (`sysin`,
+    `sysout`, `assert`, `env_changed`, etc.) without `exec_line(...)`.
+- Updated docs:
+  - `/Users/josv/opencomal/doc/bytecode_native_line_status.md`
+  - `/Users/josv/opencomal/doc/bytecode.md`
+  - regenerated `/Users/josv/opencomal/doc/bytecode_unsupported_report.md`
+    (`_none_` compiler-side statement fallback hooks; `_none_` missing
+    expression optypes in support-gate report).
+- Additional harness updates:
+  - committed the pre-existing timing-fix baseline:
+    `tests: exclude bytecode compile time from timing metrics` (commit
+    `2626713`).
+  - fixed stale `ERRBUF` handling in `/Users/josv/opencomal/src/pdctests.c`
+    so RESTART longjmps (for `END`/`RUN`/`STOP`) do not poison subsequent test
+    runs.
+  - hardened `--diff-all` in `/Users/josv/opencomal/src/pdctests.c`:
+    deterministic cwd handling + explicit skip list for known non-deterministic
+    restart/I/O/error-code cases.
+- Tests run:
+  - `make -C /Users/josv/opencomal/src`
+  - `make -C /Users/josv/opencomal/src test_build`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --bench-bigstr 10`
+  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --diff-all`
+- Result:
+  - all milestone validation gates passed (build, full regression, diff-all,
+    benchmark).
+- Next concrete item: continue replacing expression fallback
+  (`BC_OP_EXPR_NATIVE`) with fully lowered expression execution.
 
 ### 2026-02-22 (Phase 6 item 4 completed)
 

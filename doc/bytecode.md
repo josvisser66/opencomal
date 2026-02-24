@@ -49,7 +49,6 @@ Lowering strategy:
 
 - Fully lowered forms emit direct VM opcodes.
 - Compatibility forms currently still allowed use:
-  - `BC_OP_EXEC_LINE` (statement fallback through `exec_line(...)`)
   - `BC_OP_EXPR_NATIVE` (expression fallback through `calc_exp(...)`)
 
 Rule: when adding full support for a construct, remove reliance on compatibility opcodes for that construct and update fallback tracking docs.
@@ -182,6 +181,6 @@ When runtime/error-sensitive:
 
 ## 11. Current Boundaries
 
-The bytecode path is production-capable for current tested features, but compatibility opcodes still exist (`BC_OP_EXEC_LINE`, `BC_OP_EXPR_NATIVE`) and should keep shrinking over time.
+The bytecode path is production-capable for current tested features. Statement fallback (`BC_OP_EXEC_LINE`) has been removed; remaining compatibility surface is expression fallback (`BC_OP_EXPR_NATIVE`).
 
 Next planned maintenance focus (per plan file): keep `CLIST` output readable as opcode set evolves.

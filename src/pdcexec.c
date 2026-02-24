@@ -2044,7 +2044,7 @@ PUBLIC void exec_input(struct comal_line *line) {
 }
 
 
-PRIVATE void exec_run(struct comal_line *line) {
+PUBLIC void exec_run(struct comal_line *line) {
     extern char *runfilename;
     struct string *result;
     enum VAL_TYPE type;

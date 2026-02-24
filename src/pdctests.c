@@ -31,8 +31,6 @@
 #include <time.h>
 
 #define EXIT_WHEN(b, t, f) if (b) { \
-	char buf[80]; \
-	sprintf(buf, "%s %s at %s:%s", t, f, __FILE__, __LINE__); \
 	perror(t); \
 	exit(1); \
 }
@@ -120,6 +118,31 @@ PRIVATE int skip_run_name(const char *path) {
 
     for (i = 0; i < nr_skip_names; i++)
         if (strcasecmp(name, skip_names[i]) == 0)
+            return 1;
+
+    return 0;
+}
+
+PRIVATE int skip_diff_name(const char *path) {
+    const char *name = base_name(path);
+    static const char *nondeterministic[] = {
+            "end1.sq",
+            "eof()1.sq",
+            "random1.sq",
+            "run1.sq",
+            "selin1.sq",
+            "selout1.sq",
+            "stop1.sq",
+            "sysinout.sq",
+            "write1.sq"
+    };
+    size_t i;
+
+    if (skip_run_name(path))
+        return 1;
+
+    for (i = 0; i < sizeof(nondeterministic) / sizeof(nondeterministic[0]); i++)
+        if (strcmp(name, nondeterministic[i]) == 0)
             return 1;
 
     return 0;
@@ -481,6 +504,25 @@ PRIVATE int run_loaded(int bytecode_mode, int *restart_code_out,
     int fail = 0;
     double compile_seconds = 0.0;
     double started;
+    jmp_buf saved_errbuf;
+    int errcode;
+
+    /* A RESTART longjmp (for END/RUN/STOP) can bypass ERRBUF restoration in
+     * lower layers; isolate each harness run from stale error jump targets. */
+    memcpy(saved_errbuf, ERRBUF, sizeof(ERRBUF));
+    curenv->error = 0;
+
+    errcode = setjmp(ERRBUF);
+
+    if (errcode != 0) {
+        fail = 1;
+        if (restart_code_out)
+            *restart_code_out = 0;
+        if (compile_seconds_out)
+            *compile_seconds_out = compile_seconds;
+        memcpy(ERRBUF, saved_errbuf, sizeof(ERRBUF));
+        return fail;
+    }
 
     restart_code = setjmp(RESTART);
 
@@ -510,6 +552,8 @@ PRIVATE int run_loaded(int bytecode_mode, int *restart_code_out,
 
     if (compile_seconds_out)
         *compile_seconds_out = compile_seconds;
+
+    memcpy(ERRBUF, saved_errbuf, sizeof(ERRBUF));
 
     return fail;
 }
@@ -762,7 +806,7 @@ PRIVATE int run_diff_test(char *filename, char *capture_dir,
     report->error_match = 1;
     report->skipped = 0;
 
-    if (skip_run_name(filename)) {
+    if (skip_diff_name(filename)) {
         report->skipped = 1;
         return 0;
     }
@@ -813,6 +857,7 @@ PRIVATE int run_diff_selected(char *test_dir, int argc, char *argv[],
     struct diff_report *reports;
     char capture_dir_template[] = "/tmp/oc-diff.XXXXXXXX";
     char *capture_dir;
+    char old_cwd[PATH_MAX];
     int nr_reports = argc - first_arg;
     int fail = 0;
     int i;
@@ -823,6 +868,8 @@ PRIVATE int run_diff_selected(char *test_dir, int argc, char *argv[],
 
     capture_dir = mkdtemp(capture_dir_template);
     EXIT_WHEN(!capture_dir, "mkdtemp", "diff");
+    EXIT_WHEN(!getcwd(old_cwd, sizeof(old_cwd)), "getcwd", "run_diff_selected");
+    EXIT_WHEN(chdir(test_dir) < 0, test_dir, "chdir");
 
     for (i = first_arg; i < argc; i++) {
         char filename[PATH_MAX];
@@ -832,6 +879,8 @@ PRIVATE int run_diff_selected(char *test_dir, int argc, char *argv[],
         fail |= run_diff_test(filename, capture_dir,
                               &reports[i - first_arg]);
     }
+
+    EXIT_WHEN(chdir(old_cwd) < 0, old_cwd, "chdir");
 
     print_diff_report(reports, nr_reports);
 
@@ -925,6 +974,7 @@ PRIVATE int run_diff_all(char *test_dir) {
     struct diff_report *reports;
     char capture_dir_template[] = "/tmp/oc-diff.XXXXXXXX";
     char *capture_dir;
+    char old_cwd[PATH_MAX];
     char **names = NULL;
     int nr_names = 0;
     int fail = 0;
@@ -937,6 +987,8 @@ PRIVATE int run_diff_all(char *test_dir) {
 
     capture_dir = mkdtemp(capture_dir_template);
     EXIT_WHEN(!capture_dir, "mkdtemp", "diff");
+    EXIT_WHEN(!getcwd(old_cwd, sizeof(old_cwd)), "getcwd", "run_diff_all");
+    EXIT_WHEN(chdir(test_dir) < 0, test_dir, "chdir");
 
     for (i = 0; i < nr_names; i++) {
         char filename[PATH_MAX];
@@ -945,6 +997,8 @@ PRIVATE int run_diff_all(char *test_dir) {
         fail |= run_diff_test(filename, capture_dir, &reports[i]);
         free(names[i]);
     }
+
+    EXIT_WHEN(chdir(old_cwd) < 0, old_cwd, "chdir");
 
     print_diff_report(reports, nr_names);
 

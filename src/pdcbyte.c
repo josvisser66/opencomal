@@ -92,7 +92,9 @@ extern double round(double x);
 #define BC_OP_GETS         0x45
 #define BC_OP_SUBSTR       0x46
 #define BC_OP_STORE_SUBSTR 0x47
-#define BC_OP_EXEC_LINE    0x48
+#define BC_OP_RUN_STMT     0x48
+#define BC_OP_EXIT_TOP     0x49
+#define BC_OP_RETRY_TOP    0x4A
 #define BC_OP_PRINT        0x50
 #define BC_OP_SYS_STAT     0x51
 #define BC_OP_DIM          0x52
@@ -1231,12 +1233,7 @@ PRIVATE unsigned int bc_binary_opcode(int op) {
 PRIVATE int bc_sys_stmt_cmd_supported(struct expression *exp) {
     struct id_rec *cmd = exp ? exp_of_id(exp) : NULL;
 
-    if (!cmd)
-        return 0;
-
-    return strcmp(cmd->id_name, "assert") == 0
-           || strcmp(cmd->id_name, "env_changed") == 0
-           || strcmp(cmd->id_name, "listvars") == 0;
+    return cmd != NULL;
 }
 
 PRIVATE int bc_expr_supported(struct expression *exp);
@@ -1522,10 +1519,6 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
             if (!x || !bc_sys_stmt_cmd_supported(x->exp))
                 return 0;
 
-            for (x = x->next; x; x = x->next)
-                if (!bc_expr_supported(x->exp))
-                    return 0;
-
             return 1;
 
         case becomesSYM:
@@ -1550,6 +1543,9 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
 
         case endSYM:
             return 1;
+
+        case runSYM:
+            return line->lc.exp && bc_expr_supported(line->lc.exp);
 
         case stopSYM:
             return !line->lc.exp || bc_expr_supported(line->lc.exp);
@@ -1943,8 +1939,6 @@ PRIVATE void bc_compile_sys_stat_line(struct bc_ctx *ctx,
                                       struct comal_line *line) {
     struct exp_list *arg = line->lc.exproot;
     struct id_rec *cmd;
-    unsigned long argc = 0;
-    unsigned long cmd_idx;
 
     if (!arg)
         run_error(COMPILE_ERR, "SYS statement without command");
@@ -1955,16 +1949,8 @@ PRIVATE void bc_compile_sys_stat_line(struct bc_ctx *ctx,
         run_error(COMPILE_ERR,
                   "SYS command must be a static identifier for bytecode");
 
-    cmd_idx = bc_string_index(ctx, cmd->id_name);
-    arg = arg->next;
-
-    while (arg) {
-        bc_compile_expression(ctx, arg->exp);
-        argc++;
-        arg = arg->next;
-    }
-
-    bc_code_emit(ctx, BC_OP_SYS_STAT, 2, 0, cmd_idx, argc, 0);
+    bc_code_emit(ctx, BC_OP_SYS_STAT, 1, 0,
+                 bc_stmt_ref_index(ctx, line), 0, 0);
 }
 
 PRIVATE void bc_compile_dim_line(struct bc_ctx *ctx, struct comal_line *line) {
@@ -2086,17 +2072,14 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
     unsigned long caller_lineno;
 
     if (!bc_stmt_supported(line, line->ld == NULL)) {
-        if (!line->ld)
+        if (line->ld)
+            run_error(COMPILE_ERR,
+                      "Bytecode compiler does not yet support %s at line %ld",
+                      lex_sym(line->cmd), line->ld->lineno);
+        else
             run_error(COMPILE_ERR,
                       "Bytecode compiler does not yet support short-form %s",
                       lex_sym(line->cmd));
-
-        if (emit_line)
-            bc_emit_line_instr(ctx, line_idx);
-
-        bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
-                     (unsigned long) line->ld->lineno, 0, 0);
-        return;
     }
 
     switch (line->cmd) {
@@ -2177,19 +2160,18 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
 
             return;
 
+        case runSYM:
+            if (emit_line)
+                bc_emit_line_instr(ctx, line_idx);
+
+            bc_code_emit(ctx, BC_OP_RUN_STMT, 1, 0,
+                         bc_stmt_ref_index(ctx, line), 0, 0);
+            return;
+
         case ifSYM:
-            if (!line->lc.ifwhilerec.stat) {
-                if (!line->ld)
-                    run_error(COMPILE_ERR,
-                              "Internal compiler error: expected short IF statement");
-
-                if (emit_line)
-                    bc_emit_line_instr(ctx, line_idx);
-
-                bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
-                             (unsigned long) line->ld->lineno, 0, 0);
-                return;
-            }
+            if (!line->lc.ifwhilerec.stat)
+                run_error(COMPILE_ERR,
+                          "Malformed IF statement for bytecode lowering");
 
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
@@ -2201,18 +2183,9 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             return;
 
         case whileSYM:
-            if (!line->lc.ifwhilerec.stat) {
-                if (!line->ld)
-                    run_error(COMPILE_ERR,
-                              "Internal compiler error: expected short WHILE statement");
-
-                if (emit_line)
-                    bc_emit_line_instr(ctx, line_idx);
-
-                bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
-                             (unsigned long) line->ld->lineno, 0, 0);
-                return;
-            }
+            if (!line->lc.ifwhilerec.stat)
+                run_error(COMPILE_ERR,
+                          "Malformed WHILE statement for bytecode lowering");
 
             loop_pc = ctx->nr_code;
 
@@ -2227,18 +2200,9 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             return;
 
         case repeatSYM:
-            if (!line->lc.ifwhilerec.exp || !line->lc.ifwhilerec.stat) {
-                if (!line->ld)
-                    run_error(COMPILE_ERR,
-                              "Internal compiler error: expected short REPEAT statement");
-
-                if (emit_line)
-                    bc_emit_line_instr(ctx, line_idx);
-
-                bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
-                             (unsigned long) line->ld->lineno, 0, 0);
-                return;
-            }
+            if (!line->lc.ifwhilerec.exp || !line->lc.ifwhilerec.stat)
+                run_error(COMPILE_ERR,
+                          "Malformed REPEAT/UNTIL statement for bytecode lowering");
 
             loop_pc = ctx->nr_code;
 
@@ -2251,18 +2215,9 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             return;
 
         case forSYM:
-            if (!line->lc.forrec.stat) {
-                if (!line->ld)
-                    run_error(COMPILE_ERR,
-                              "Internal compiler error: expected short FOR statement");
-
-                if (emit_line)
-                    bc_emit_line_instr(ctx, line_idx);
-
-                bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
-                             (unsigned long) line->ld->lineno, 0, 0);
-                return;
-            }
+            if (!line->lc.forrec.stat)
+                run_error(COMPILE_ERR,
+                          "Malformed FOR statement for bytecode lowering");
 
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
@@ -2272,15 +2227,14 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
 
         case exitSYM:
             if (ctx->nr_loop_scopes == 0) {
-                if (!line->ld)
-                    run_error(COMPILE_ERR,
-                              "Short-form EXIT outside LOOP is not yet supported in bytecode");
-
                 if (emit_line)
                     bc_emit_line_instr(ctx, line_idx);
 
-                bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
-                             (unsigned long) line->ld->lineno, 0, 0);
+                if (line->lc.exp)
+                    bc_compile_expression(ctx, line->lc.exp);
+
+                bc_code_emit(ctx, BC_OP_EXIT_TOP, 1, 0,
+                             line->lc.exp ? 1 : 0, 0, 0);
                 return;
             }
 
@@ -2302,15 +2256,10 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
 
         case retrySYM:
             if (ctx->nr_retry_scopes == 0) {
-                if (!line->ld)
-                    run_error(COMPILE_ERR,
-                              "Short-form RETRY outside HANDLER is not yet supported in bytecode");
-
                 if (emit_line)
                     bc_emit_line_instr(ctx, line_idx);
 
-                bc_code_emit(ctx, BC_OP_EXEC_LINE, 1, 0,
-                             (unsigned long) line->ld->lineno, 0, 0);
+                bc_code_emit(ctx, BC_OP_RETRY_TOP, 0, 0, 0, 0, 0);
                 return;
             }
 
@@ -3604,35 +3553,6 @@ PRIVATE void bc_load_code(const unsigned char *data, unsigned long total,
 
     *out = code;
     *out_count = count;
-}
-
-PRIVATE unsigned long bc_find_pc_for_lineno(struct bc_instr *code,
-                                            unsigned long nr_instr,
-                                            long lineno) {
-    unsigned long i;
-    unsigned long nearest = BC_NONE_IDX;
-    unsigned long prev_line = 0;
-
-    for (i = 0; i < nr_instr; i++) {
-        if (code[i].opcode != BC_OP_LINE)
-            continue;
-
-        if (code[i].op0 == (unsigned long) lineno)
-            return i;
-
-        if (code[i].op0 > (unsigned long) lineno) {
-            if (nearest == BC_NONE_IDX)
-                nearest = i;
-            else {
-                prev_line = code[nearest].op0;
-
-                if (code[i].op0 < prev_line)
-                    nearest = i;
-            }
-        }
-    }
-
-    return nearest;
 }
 
 struct bc_rt_id {
@@ -5025,49 +4945,6 @@ PRIVATE void bc_store_substr_sym(struct bc_rt_id *ids, unsigned long nr_ids,
         mem_free(src);
 }
 
-PRIVATE void bc_exec_sys_stat(char **strings, unsigned long nr_strings,
-                              unsigned long cmd_idx,
-                              struct bc_value *args, unsigned long argc) {
-    const char *cmd;
-    unsigned long i;
-
-    if (cmd_idx >= nr_strings)
-        run_error(COMPILE_ERR, "Invalid SYS command index");
-
-    cmd = strings[cmd_idx];
-
-    if (strcmp(cmd, "assert") == 0) {
-        for (i = 0; i < argc; i++) {
-            if (args[i].type != V_INT || args[i].v.i == 0)
-                run_error(SYS_ERR, "Assertion failed");
-        }
-
-        return;
-    }
-
-    if (strcmp(cmd, "env_changed") == 0) {
-        if (argc != 1)
-            run_error(SYS_ERR, "SYS env_changed expects exactly one argument");
-
-        if (args[0].type != V_INT)
-            run_error(TYPE_ERR, "Parameter should be an integer");
-
-        curenv->changed = args[0].v.i;
-        return;
-    }
-
-    if (strcmp(cmd, "listvars") == 0) {
-        if (argc != 0)
-            run_error(SYS_ERR, "SYS listvars does not take arguments");
-
-        sym_list(curenv->curenv, 1);
-        return;
-    }
-
-    run_error(SYS_ERR, "Unsupported SYS statement command in bytecode VM: %s",
-              cmd);
-}
-
 PRIVATE void bc_load_strings(const unsigned char *data, unsigned long total,
                              unsigned long offset, unsigned long size,
                              char ***out, unsigned long *out_count) {
@@ -5417,12 +5294,10 @@ PRIVATE int bc_exec_seq(struct bc_instr *code, unsigned long nr_instr,
     unsigned long target;
     struct bc_value *tmp;
     struct bc_value print_inline[16];
-    struct bc_value sys_inline[8];
     long *indices;
     unsigned long nr_indices;
     int truth;
     struct comal_line *line;
-    struct comal_line *eline;
     int native_ret;
     struct file_rec *f;
     unsigned int sflags;
@@ -5446,8 +5321,6 @@ PRIVATE int bc_exec_seq(struct bc_instr *code, unsigned long nr_instr,
     enum VAL_TYPE call_type = V_ERROR;
     struct expression *native_exp = NULL;
     unsigned int escape_poll = 0;
-    const char *sys_cmd;
-    int assert_failed;
 
     memset(&st, 0, sizeof(st));
     bc_stmt_line_cache_reset();
@@ -5499,38 +5372,34 @@ PRIVATE int bc_exec_seq(struct bc_instr *code, unsigned long nr_instr,
                 pc++;
                 break;
 
-            case BC_OP_EXEC_LINE:
-                line = bc_runtime_stmt_line(instr.op0, "EXEC_LINE");
-
+            case BC_OP_RUN_STMT:
+                line = bc_runtime_stmt_ref(instr.op0, "RUN");
                 curenv->curline = line;
-                eline = line;
-                native_ret = exec_line(line);
+                exec_run(line);
+                pc++;
+                break;
 
-                if (native_ret) {
-                    bc_rt_trap_unwind(trap_scopes, &nr_trap_scopes);
-                    return native_ret;
-                }
+            case BC_OP_EXIT_TOP:
+                if (instr.op0) {
+                    a = bc_stack_pop(&st);
+                    truth = bc_value_truth(&a);
+                    bc_value_free(&a);
 
-                if (curenv->curline != eline)
-                    line = curenv->curline;
-                else
-                    line = eline->ld ? eline->ld->next : NULL;
-
-                if (!line)
-                    return endSYM;
-
-                if (line->ld) {
-                    target = bc_find_pc_for_lineno(code, nr_instr,
-                                                   line->ld->lineno);
-
-                    if (target != BC_NONE_IDX) {
-                        pc = target;
-                        break;
+                    if (truth) {
+                        bc_rt_trap_unwind(trap_scopes, &nr_trap_scopes);
+                        return exitSYM;
                     }
+                } else {
+                    bc_rt_trap_unwind(trap_scopes, &nr_trap_scopes);
+                    return exitSYM;
                 }
 
                 pc++;
                 break;
+
+            case BC_OP_RETRY_TOP:
+                bc_rt_trap_unwind(trap_scopes, &nr_trap_scopes);
+                return retrySYM;
 
             case BC_OP_PUSH_CONST:
                 r = bc_const_value(consts, nr_consts, strings, instr.op0);
@@ -6106,52 +5975,9 @@ PRIVATE int bc_exec_seq(struct bc_instr *code, unsigned long nr_instr,
                 break;
 
             case BC_OP_SYS_STAT:
-                count = instr.op1;
-
-                if (count > st.size)
-                    run_error(COMPILE_ERR, "Bytecode stack underflow on SYS");
-
-                if (instr.op0 >= nr_strings)
-                    run_error(COMPILE_ERR, "Invalid SYS command index");
-
-                sys_cmd = strings[instr.op0];
-
-                if (strcmp(sys_cmd, "assert") == 0) {
-                    assert_failed = 0;
-
-                    for (i = 0; i < count; i++) {
-                        a = bc_stack_pop(&st);
-
-                        if (a.type != V_INT || a.v.i == 0)
-                            assert_failed = 1;
-
-                        bc_value_free(&a);
-                    }
-
-                    if (assert_failed)
-                        run_error(SYS_ERR, "Assertion failed");
-                } else {
-                    if (count <= sizeof(sys_inline) / sizeof(sys_inline[0]))
-                        tmp = sys_inline;
-                    else {
-                        tmp = (struct bc_value *) calloc(count ? count : 1,
-                                                         sizeof(struct bc_value));
-
-                        if (!tmp)
-                            run_error(COMPILE_ERR, "Out of memory while running SYS");
-                    }
-
-                    for (i = count; i > 0; i--)
-                        tmp[i - 1] = bc_stack_pop(&st);
-
-                    bc_exec_sys_stat(strings, nr_strings, instr.op0, tmp, count);
-
-                    for (i = 0; i < count; i++)
-                        bc_value_free(&tmp[i]);
-
-                    if (tmp != sys_inline)
-                        free(tmp);
-                }
+                line = bc_runtime_stmt_ref(instr.op0, "SYS");
+                curenv->curline = line;
+                sys_sys_stat(line->lc.exproot);
                 pc++;
                 break;
 
@@ -6369,8 +6195,14 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
         case BC_OP_STORE_SUBSTR:
             return "STORE_SUBSTR";
 
-        case BC_OP_EXEC_LINE:
-            return "EXEC_LINE";
+        case BC_OP_RUN_STMT:
+            return "RUN_STMT";
+
+        case BC_OP_EXIT_TOP:
+            return "EXIT_TOP";
+
+        case BC_OP_RETRY_TOP:
+            return "RETRY_TOP";
 
         case BC_OP_ADD:
             return "ADD";
@@ -6693,10 +6525,6 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
             snprintf(out, out_size, "line=%lu src_idx=%lu", op0, op1);
             break;
 
-        case BC_OP_EXEC_LINE:
-            snprintf(out, out_size, "line=%lu", op0);
-            break;
-
         case BC_OP_JMP:
         case BC_OP_JMP_T:
         case BC_OP_JMP_F:
@@ -6779,6 +6607,7 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
             break;
 
         case BC_OP_PRINT_STMT:
+        case BC_OP_RUN_STMT:
         case BC_OP_RESTORE:
         case BC_OP_PAGE:
         case BC_OP_COPY:
@@ -6787,11 +6616,16 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
             bc_stmt_ref_desc(op0, out, out_size);
             break;
 
+        case BC_OP_EXIT_TOP:
+            snprintf(out, out_size, "has_condition=%s", op0 ? "yes" : "no");
+            break;
+
+        case BC_OP_RETRY_TOP:
+            snprintf(out, out_size, "top_level_retry=yes");
+            break;
+
         case BC_OP_SYS_STAT:
-            if (strings && op0 < nr_strings && strings[op0])
-                snprintf(out, out_size, "cmd=\"%s\" argc=%lu", strings[op0], op1);
-            else
-                snprintf(out, out_size, "cmd_idx=%lu argc=%lu", op0, op1);
+            bc_stmt_ref_desc(op0, out, out_size);
             break;
 
         case BC_OP_DIM:

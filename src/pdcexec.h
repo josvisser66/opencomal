@@ -21,6 +21,8 @@ extern int exec_return_stmt(struct comal_line *line);
 
 extern void exec_import_stmt(struct comal_line *line);
 
+extern void exec_run(struct comal_line *line);
+
 extern int exec_trap(struct comal_line *line);
 
 extern struct file_rec *fsearch(long i);
