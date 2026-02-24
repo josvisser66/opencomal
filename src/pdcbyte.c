@@ -990,6 +990,51 @@ PRIVATE struct id_rec *bc_lval_simple_id(struct expression *exp) {
     return id;
 }
 
+PRIVATE struct expression *bc_strip_exp_wrapper(struct expression *exp) {
+    while (exp
+           && (exp->optype == T_EXP_IS_NUM || exp->optype == T_EXP_IS_STRING))
+        exp = exp->e.exp;
+
+    return exp;
+}
+
+PRIVATE int bc_substr_onechar_same_expr(struct expression *exp1,
+                                        struct expression *exp2) {
+    exp1 = bc_strip_exp_wrapper(exp1);
+    exp2 = bc_strip_exp_wrapper(exp2);
+
+    if (!exp1 || !exp2)
+        return 0;
+
+    if (exp1 == exp2)
+        return 1;
+
+    if (exp1->optype != exp2->optype)
+        return 0;
+
+    switch (exp1->optype) {
+        case T_INTNUM:
+            return exp1->e.num == exp2->e.num;
+
+        case T_FLOAT:
+            return exp1->e.fnum.val == exp2->e.fnum.val;
+
+        case T_STRING:
+            if (!exp1->e.str || !exp2->e.str)
+                return exp1->e.str == exp2->e.str;
+
+            return str_cmp(exp1->e.str, exp2->e.str) == 0;
+
+        case T_ID:
+            return exp1->e.expid.id == exp2->e.expid.id
+                   && !exp1->e.expid.exproot
+                   && !exp2->e.expid.exproot;
+
+        default:
+            return 0;
+    }
+}
+
 PRIVATE unsigned int bc_compile_substr_bounds(struct bc_ctx *ctx,
                                               struct two_exp *twoexp) {
     unsigned int flags = 0;
@@ -1005,7 +1050,8 @@ PRIVATE unsigned int bc_compile_substr_bounds(struct bc_ctx *ctx,
     if (twoexp->exp2) {
         flags |= 2;
 
-        if (twoexp->exp1 && twoexp->exp2 == twoexp->exp1)
+        if (twoexp->exp1
+            && bc_substr_onechar_same_expr(twoexp->exp1, twoexp->exp2))
             flags |= 4;
         else
             bc_compile_expression(ctx, twoexp->exp2);
@@ -3521,56 +3567,66 @@ PRIVATE unsigned long bc_code_instruction_count(const unsigned char *data,
     return count;
 }
 
-PRIVATE void bc_get_instr(const unsigned char *data, unsigned long total,
-                          unsigned long code_offset, unsigned long nr_instr,
-                          unsigned long pc, struct bc_instr *instr) {
+PRIVATE void bc_load_code(const unsigned char *data, unsigned long total,
+                          unsigned long code_offset, unsigned long code_size,
+                          struct bc_instr **out,
+                          unsigned long *out_count) {
+    unsigned long count;
     unsigned long pos;
+    unsigned long i;
+    struct bc_instr *code;
 
-    if (pc >= nr_instr)
-        run_error(COMPILE_ERR, "Bytecode PC out of range (%lu)", pc);
+    count = bc_code_instruction_count(data, total, code_offset, code_size);
+    code = (struct bc_instr *) calloc(count ? count : 1,
+                                      sizeof(struct bc_instr));
 
-    pos = code_offset + 4 + pc * BC_INSTR_SIZE;
+    if (!code)
+        run_error(COMPILE_ERR, "Out of memory while loading bytecode code");
 
-    if (!bc_can_read(total, pos, BC_INSTR_SIZE))
-        run_error(COMPILE_ERR, "Corrupt bytecode: truncated instruction");
+    pos = code_offset + 4;
 
-    instr->opcode = data[pos];
-    instr->arity = data[pos + 1];
-    instr->flags = (unsigned int) data[pos + 2]
-                   | ((unsigned int) data[pos + 3] << 8);
+    for (i = 0; i < count; i++) {
+        if (!bc_can_read(total, pos, BC_INSTR_SIZE))
+            run_error(COMPILE_ERR, "Corrupt bytecode: truncated instruction");
 
-    if (!bc_read_u32(data, total, pos + 4, &instr->op0)
-        || !bc_read_u32(data, total, pos + 8, &instr->op1)
-        || !bc_read_u32(data, total, pos + 12, &instr->op2))
-        run_error(COMPILE_ERR, "Corrupt bytecode: invalid instruction");
+        code[i].opcode = data[pos];
+        code[i].arity = data[pos + 1];
+        code[i].flags = (unsigned int) data[pos + 2]
+                        | ((unsigned int) data[pos + 3] << 8);
+
+        if (!bc_read_u32(data, total, pos + 4, &code[i].op0)
+            || !bc_read_u32(data, total, pos + 8, &code[i].op1)
+            || !bc_read_u32(data, total, pos + 12, &code[i].op2))
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid instruction");
+
+        pos += BC_INSTR_SIZE;
+    }
+
+    *out = code;
+    *out_count = count;
 }
 
-PRIVATE unsigned long bc_find_pc_for_lineno(const unsigned char *data,
-                                            unsigned long total,
-                                            unsigned long code_offset,
+PRIVATE unsigned long bc_find_pc_for_lineno(struct bc_instr *code,
                                             unsigned long nr_instr,
                                             long lineno) {
     unsigned long i;
     unsigned long nearest = BC_NONE_IDX;
-    struct bc_instr instr;
+    unsigned long prev_line = 0;
 
     for (i = 0; i < nr_instr; i++) {
-        bc_get_instr(data, total, code_offset, nr_instr, i, &instr);
-
-        if (instr.opcode != BC_OP_LINE)
+        if (code[i].opcode != BC_OP_LINE)
             continue;
 
-        if (instr.op0 == (unsigned long) lineno)
+        if (code[i].op0 == (unsigned long) lineno)
             return i;
 
-        if (instr.op0 > (unsigned long) lineno) {
+        if (code[i].op0 > (unsigned long) lineno) {
             if (nearest == BC_NONE_IDX)
                 nearest = i;
             else {
-                struct bc_instr prev;
-                bc_get_instr(data, total, code_offset, nr_instr, nearest, &prev);
+                prev_line = code[nearest].op0;
 
-                if (instr.op0 < prev.op0)
+                if (code[i].op0 < prev_line)
                     nearest = i;
             }
         }
@@ -5346,8 +5402,7 @@ PRIVATE void bc_rt_trap_unwind(struct bc_rt_trap_scope *scopes,
     }
 }
 
-PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
-                        unsigned long code_offset, unsigned long nr_instr,
+PRIVATE int bc_exec_seq(struct bc_instr *code, unsigned long nr_instr,
                         struct bc_rt_id *ids, unsigned long nr_ids,
                         struct bc_rt_const *consts, unsigned long nr_consts,
                         char **strings, unsigned long nr_strings) {
@@ -5361,6 +5416,8 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
     unsigned long count;
     unsigned long target;
     struct bc_value *tmp;
+    struct bc_value print_inline[16];
+    struct bc_value sys_inline[8];
     long *indices;
     unsigned long nr_indices;
     int truth;
@@ -5389,6 +5446,8 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
     enum VAL_TYPE call_type = V_ERROR;
     struct expression *native_exp = NULL;
     unsigned int escape_poll = 0;
+    const char *sys_cmd;
+    int assert_failed;
 
     memset(&st, 0, sizeof(st));
     bc_stmt_line_cache_reset();
@@ -5415,7 +5474,10 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
         } else
             escape_poll--;
 
-        bc_get_instr(data, total, code_offset, nr_instr, pc, &instr);
+        if (pc >= nr_instr)
+            run_error(COMPILE_ERR, "Bytecode pc %lu out of range", pc);
+
+        instr = code[pc];
 
         if (curenv->trace && curenv->running == RUNNING)
             my_printf(MSG_TRACE, 1,
@@ -5458,8 +5520,8 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                     return endSYM;
 
                 if (line->ld) {
-                    target = bc_find_pc_for_lineno(data, total, code_offset,
-                                                   nr_instr, line->ld->lineno);
+                    target = bc_find_pc_for_lineno(code, nr_instr,
+                                                   line->ld->lineno);
 
                     if (target != BC_NONE_IDX) {
                         pc = target;
@@ -6001,11 +6063,15 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 if (count > st.size)
                     run_error(COMPILE_ERR, "Bytecode stack underflow on PRINT");
 
-                tmp = (struct bc_value *) calloc(count ? count : 1,
-                                                 sizeof(struct bc_value));
+                if (count <= sizeof(print_inline) / sizeof(print_inline[0]))
+                    tmp = print_inline;
+                else {
+                    tmp = (struct bc_value *) calloc(count ? count : 1,
+                                                     sizeof(struct bc_value));
 
-                if (!tmp)
-                    run_error(COMPILE_ERR, "Out of memory while running PRINT");
+                    if (!tmp)
+                        run_error(COMPILE_ERR, "Out of memory while running PRINT");
+                }
 
                 for (i = count; i > 0; i--)
                     tmp[i - 1] = bc_stack_pop(&st);
@@ -6023,7 +6089,8 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                     bc_value_free(&tmp[i]);
                 }
 
-                free(tmp);
+                if (tmp != print_inline)
+                    free(tmp);
 
                 if (instr.op1)
                     my_nl(MSG_PROGRAM);
@@ -6044,21 +6111,47 @@ PRIVATE int bc_exec_seq(const unsigned char *data, unsigned long total,
                 if (count > st.size)
                     run_error(COMPILE_ERR, "Bytecode stack underflow on SYS");
 
-                tmp = (struct bc_value *) calloc(count ? count : 1,
-                                                 sizeof(struct bc_value));
+                if (instr.op0 >= nr_strings)
+                    run_error(COMPILE_ERR, "Invalid SYS command index");
 
-                if (!tmp)
-                    run_error(COMPILE_ERR, "Out of memory while running SYS");
+                sys_cmd = strings[instr.op0];
 
-                for (i = count; i > 0; i--)
-                    tmp[i - 1] = bc_stack_pop(&st);
+                if (strcmp(sys_cmd, "assert") == 0) {
+                    assert_failed = 0;
 
-                bc_exec_sys_stat(strings, nr_strings, instr.op0, tmp, count);
+                    for (i = 0; i < count; i++) {
+                        a = bc_stack_pop(&st);
 
-                for (i = 0; i < count; i++)
-                    bc_value_free(&tmp[i]);
+                        if (a.type != V_INT || a.v.i == 0)
+                            assert_failed = 1;
 
-                free(tmp);
+                        bc_value_free(&a);
+                    }
+
+                    if (assert_failed)
+                        run_error(SYS_ERR, "Assertion failed");
+                } else {
+                    if (count <= sizeof(sys_inline) / sizeof(sys_inline[0]))
+                        tmp = sys_inline;
+                    else {
+                        tmp = (struct bc_value *) calloc(count ? count : 1,
+                                                         sizeof(struct bc_value));
+
+                        if (!tmp)
+                            run_error(COMPILE_ERR, "Out of memory while running SYS");
+                    }
+
+                    for (i = count; i > 0; i--)
+                        tmp[i - 1] = bc_stack_pop(&st);
+
+                    bc_exec_sys_stat(strings, nr_strings, instr.op0, tmp, count);
+
+                    for (i = 0; i < count; i++)
+                        bc_value_free(&tmp[i]);
+
+                    if (tmp != sys_inline)
+                        free(tmp);
+                }
                 pc++;
                 break;
 
@@ -6842,6 +6935,7 @@ PUBLIC void bytecode_run(void) {
     unsigned long code_offset;
     unsigned long code_size;
     unsigned long nr_instr;
+    struct bc_instr *code = NULL;
     char **strings = NULL;
     unsigned long nr_strings = 0;
     struct bc_rt_id *ids = NULL;
@@ -6878,7 +6972,7 @@ PUBLIC void bytecode_run(void) {
     bc_find_section(data, total, BC_SEC_IDS, &ids_offset, &ids_size, 1);
     bc_find_section(data, total, BC_SEC_CONST, &const_offset, &const_size, 1);
     bc_find_section(data, total, BC_SEC_CODE, &code_offset, &code_size, 1);
-    nr_instr = bc_code_instruction_count(data, total, code_offset, code_size);
+    bc_load_code(data, total, code_offset, code_size, &code, &nr_instr);
     bc_load_strings(data, total, strings_offset, strings_size, &strings, &nr_strings);
     bc_load_ids(data, total, ids_offset, ids_size, strings, nr_strings, &ids, &nr_ids);
     bc_load_consts(data, total, const_offset, const_size, strings, nr_strings,
@@ -6893,11 +6987,13 @@ PUBLIC void bytecode_run(void) {
             break;
         }
 
-        ret = bc_exec_seq(data, total, code_offset, nr_instr,
-                          ids, nr_ids, consts, nr_consts,
+        ret = bc_exec_seq(code, nr_instr, ids, nr_ids, consts, nr_consts,
                           strings, nr_strings);
     }
     curenv->running = old_running;
+
+    if (code)
+        free(code);
 
     if (ids)
         free(ids);
