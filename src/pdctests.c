@@ -475,9 +475,12 @@ PRIVATE void remove_test_dir(char *test_dir) {
     EXIT_WHEN(rmdir(test_dir) < 0, test_dir, "rmdir");
 }
 
-PRIVATE int run_loaded(int bytecode_mode, int *restart_code_out) {
+PRIVATE int run_loaded(int bytecode_mode, int *restart_code_out,
+                       double *compile_seconds_out) {
     int restart_code;
     int fail = 0;
+    double compile_seconds = 0.0;
+    double started;
 
     restart_code = setjmp(RESTART);
 
@@ -493,7 +496,9 @@ PRIVATE int run_loaded(int bytecode_mode, int *restart_code_out) {
                 runfilename = NULL;
             }
 
+            started = now_seconds();
             bytecode_compiler();
+            compile_seconds += now_seconds() - started;
             bytecode_run();
         } else
             prog_run();
@@ -503,12 +508,16 @@ PRIVATE int run_loaded(int bytecode_mode, int *restart_code_out) {
         fail = 1;
     }
 
+    if (compile_seconds_out)
+        *compile_seconds_out = compile_seconds;
+
     return fail;
 }
 
 PRIVATE int run_test(char *filename, struct test_report *report) {
     int fail = 0;
     double started;
+    double compile_seconds;
     const char *name = base_name(filename);
 
     report->name = strdup(name);
@@ -529,8 +538,10 @@ PRIVATE int run_test(char *filename, struct test_report *report) {
     prog_load(filename);
     do_list(NULL, 1, LONG_MAX);
     started = now_seconds();
-    report->run_fail = run_loaded(0, NULL);
-    report->run_seconds = now_seconds() - started;
+    report->run_fail = run_loaded(0, NULL, &compile_seconds);
+    report->run_seconds = now_seconds() - started - compile_seconds;
+    if (report->run_seconds < 0.0)
+        report->run_seconds = 0.0;
     fail |= report->run_fail;
 
     prog_new();
@@ -538,8 +549,10 @@ PRIVATE int run_test(char *filename, struct test_report *report) {
 
     prog_load(filename);
     started = now_seconds();
-    report->crun_fail = run_loaded(1, NULL);
-    report->crun_seconds = now_seconds() - started;
+    report->crun_fail = run_loaded(1, NULL, &compile_seconds);
+    report->crun_seconds = now_seconds() - started - compile_seconds;
+    if (report->crun_seconds < 0.0)
+        report->crun_seconds = 0.0;
     fail |= report->crun_fail;
 
     prog_new();
@@ -579,11 +592,16 @@ PRIVATE int run_benchmark_mode(char *filename, int bytecode_mode,
 
     for (i = 0; i < iterations; i++) {
         double started = now_seconds();
+        double compile_seconds = 0.0;
+        double measured_seconds;
         int run_fail;
 
         prog_load(filename);
-        run_fail = run_loaded(bytecode_mode, NULL);
-        bench_report_add(report, now_seconds() - started, run_fail);
+        run_fail = run_loaded(bytecode_mode, NULL, &compile_seconds);
+        measured_seconds = now_seconds() - started - compile_seconds;
+        if (measured_seconds < 0.0)
+            measured_seconds = 0.0;
+        bench_report_add(report, measured_seconds, run_fail);
 
         if (run_fail)
             fail = 1;
@@ -667,7 +685,7 @@ PRIVATE int capture_test_run(char *filename, int bytecode_mode,
     EXIT_WHEN(close(output_fd) < 0, "close", capture_file);
 
     prog_load(filename);
-    fail = run_loaded(bytecode_mode, NULL);
+    fail = run_loaded(bytecode_mode, NULL, NULL);
 
     if (run_fail)
         *run_fail = fail;
