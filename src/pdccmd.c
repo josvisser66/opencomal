@@ -203,7 +203,7 @@ PRIVATE int cmd_save(struct comal_line *line) {
             curenv->name =
                     my_strdup(MISC_POOL, line->lc.str->s);
         } else
-            my_printf(MSG_DIALOG, 1, curenv->name);
+            my_printf(MSG_DIALOG, 1, "%s", curenv->name);
 
         sqash_2file(curenv->name);
         curenv->changed = 0;
@@ -223,7 +223,7 @@ PRIVATE int cmd_load(struct comal_line *line) {
             fn = line->lc.str->s;
         else {
             fn = curenv->name;
-            my_printf(MSG_DIALOG, 1, fn);
+            my_printf(MSG_DIALOG, 1, "%s", fn);
         }
 
         fn = my_strdup(MISC_POOL, fn);
@@ -259,7 +259,7 @@ PRIVATE int cmd_auto(struct comal_line *line) {
             buf2 = buf;
             line_list(&buf2, work);
         } else
-            sprintf(buf, "%9ld  ", nr);
+            snprintf(buf, sizeof(buf), "%9ld  ", nr);
 
         if (sys_edit(MSG_DIALOG, buf, MAX_LINELEN, 11))
             return 0;
@@ -424,7 +424,7 @@ PRIVATE void cmd_env_list() {
         my_printf(MSG_DIALOG, 1, "Environment %s%s:",
                   walk->env->envname,
                   walk->env == curenv ? " [current]" : "");
-        my_printf(MSG_DIALOG, 1, buf);
+        my_printf(MSG_DIALOG, 1, "%s", buf);
 
         walk = walk->next;
 

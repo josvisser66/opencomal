@@ -314,8 +314,8 @@ PRIVATE void check_extra_spaces(char *s) {
 }
 
 PRIVATE void my_val(void **result, enum VAL_TYPE *type) {
-    struct string **str = result;
-    char *s = (*str)->s;
+    struct string *str = *(struct string **) result;
+    char *s = str->s;
     char *endptr;
     long l;
     double d;
@@ -455,7 +455,7 @@ PRIVATE void exp_unary(struct expression *expr, void **result,
                 s = sys_key(delay);
             }
 
-            if (*s) my_printf(MSG_DIALOG, 0, s);
+            if (s && *s) my_printf(MSG_DIALOG, 0, s);
 
             *result = str_make(RUN_POOL, s, 1);
             *type = V_STRING;
@@ -1177,7 +1177,7 @@ PUBLIC void calc_exp(struct expression *exp, void **result,
 
 
 PUBLIC long calc_intexp(struct expression *exp) {
-    long num;
+    long num = 0;
     void *result;
     enum VAL_TYPE type;
 
@@ -1199,7 +1199,7 @@ PUBLIC long calc_intexp(struct expression *exp) {
 PUBLIC int calc_logexp(struct expression *exp) {
     void *result;
     enum VAL_TYPE type;
-    int log;
+    int log = 0;
 
     calc_exp(exp, &result, &type);
 

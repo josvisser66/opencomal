@@ -96,7 +96,7 @@ PRIVATE void autolist() {
     if (!autolist_file)
         return;
 
-    sprintf(filename, autolist_file, curenv->envname);
+    snprintf(filename, sizeof(filename), autolist_file, curenv->envname);
     do_list(filename, 0, LONG_MAX);
 }
 
@@ -104,11 +104,9 @@ PUBLIC void comal_loop(int newstate) {
     char line[MAX_LINELEN];
     struct comal_line *aline;
     int ret = 0;
-    jmp_buf save_err;
     char *prompt = "$ ";
 
     curenv->running = newstate;
-    memcpy(save_err, ERRBUF, sizeof(ERRBUF));
 
     do {
         if (curenv->running == HALTED)
@@ -129,7 +127,6 @@ PUBLIC void comal_loop(int newstate) {
     } while (ret == 0);
 
     curenv->running = RUNNING;
-    memcpy(ERRBUF, save_err, sizeof(ERRBUF));
 }
 
 

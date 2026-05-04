@@ -123,20 +123,26 @@ PUBLIC long str_search(struct string *needle, struct string *haystack) {
     char HUGE_POINTER *n = needle->s;
     char HUGE_POINTER *wn;
     char HUGE_POINTER *wh;
+    long hlen = haystack->len;
+    long nlen = needle->len;
+    long hpos = 0;
 
-    while (*h) {
+    if (nlen == 0) return 1L;
+
+    while (hpos < hlen) {
         if (*h == *n) {
             wn = n;
             wh = h;
 
-            while (*wn == *wh && *wn)
+            while (*wn == *wh && (wn - n) < nlen)
                 wn++, wh++;
 
-            if (!*wn)
+            if ((wn - n) == nlen)
                 return h - s + 1;
         }
 
         h++;
+        hpos++;
     }
 
     return 0L;
@@ -151,7 +157,9 @@ PUBLIC struct string *str_cpy(struct string *s1, struct string *s2) {
 }
 
 PUBLIC struct string *str_ncpy(struct string *s1, struct string *s2, long n) {
-    s1->len = n;
+    long len = (n < s2->len) ? n : s2->len;
+
+    s1->len = len;
     my_strncpy(s1->s, s2->s, n);
 
     return s1;
@@ -191,6 +199,8 @@ PUBLIC struct string *str_partcpy2(struct string *s1, struct string *s2,
     while (from <= to)
         *w1 = ' ', w1++, from++;
 
+    *w1 = '\0';
+
     return s1;
 }
 
@@ -217,20 +227,29 @@ PUBLIC void str_extend(int pool, struct string **s, long newlen) {
     struct string *work;
     char HUGE_POINTER *t;
     long i;
+    long oldlen;
 
     if ((*s) && (*s)->len >= newlen) return;
 
     work = STR_ALLOC(pool, newlen);
-    str_cpy(work, *s);
-    t = &work->s[(*s)->len];
 
-    for (i = newlen - (*s)->len; i; --i) {
+    if (*s) {
+        oldlen = (*s)->len;
+        my_strcpy(work->s, (*s)->s);
+        mem_free(*s);
+    } else {
+        oldlen = 0;
+        work->s[0] = '\0';
+    }
+
+    t = &work->s[oldlen];
+
+    for (i = newlen - oldlen; i; --i) {
         *t = ' ';
         t++;
     }
 
     *t = 0;
     work->len = newlen;
-    mem_free(*s);
     *s = work;
 }

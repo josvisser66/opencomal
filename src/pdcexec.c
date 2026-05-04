@@ -53,7 +53,7 @@ PUBLIC void run_error(int error, char *s, ...) {
     va_list ap;
 
     va_start(ap, s);
-    vsprintf(buf2, s, ap);
+    vsnprintf(buf2, sizeof(buf2), s, ap);
     va_end(ap);
 
     curenv->error = curenv->lasterr = error;
@@ -63,12 +63,12 @@ PUBLIC void run_error(int error, char *s, ...) {
     buf = (char *) mem_alloc(MISC_POOL, MAX_LINELEN);
 
     if (curenv->running == RUNNING) {
-        sprintf(buf, "Error %d: \"%s\" at line %ld", error, buf2,
+        snprintf(buf, MAX_LINELEN, "Error %d: \"%s\" at line %ld", error, buf2,
                 curenv->curline->ld->lineno);
         curenv->errline = curenv->curline;
         curenv->lasterrline = curenv->curline->ld->lineno;
     } else {
-        sprintf(buf, "Error %d: \"%s\"", error, buf2);
+        snprintf(buf, MAX_LINELEN, "Error %d: \"%s\"", error, buf2);
         curenv->errline = NULL;
         curenv->lasterrline = 0;
     }
@@ -1692,7 +1692,7 @@ PRIVATE void format_using(char *u, char *p) {
                       "USING string format error @ %s", s);
     }
 
-    sprintf(p, "%%%d.%dlf", width, prec);
+    snprintf(p, 32, "%%%d.%dlf", width, prec);
 }
 
 
@@ -1956,7 +1956,8 @@ PRIVATE void input_con(struct string *prompt, struct exp_list *lvalroot) {
                  * In that case leading spaces are retained!
                  */
                 if (!work->next) {
-                    strcpy(field, st);
+                    strncpy(field, st, sizeof(field) - 1);
+                    field[sizeof(field) - 1] = '\0';
 
                     while (*i)
                         ++i;
@@ -1970,7 +1971,8 @@ PRIVATE void input_con(struct string *prompt, struct exp_list *lvalroot) {
                         j++;
 
                     while (*j && !((*j == ',' && !quote)
-                                   || (*j == '"' && quote))) {
+                                   || (*j == '"' && quote))
+                           && n < (int)sizeof(field) - 2) {
                         ++n;
                         field[n] = *j;
                         j++;
@@ -2094,8 +2096,8 @@ PRIVATE void exec_copy(struct two_exp *exp) {
     char buf[1024];
     size_t n;
 
-    calc_exp(exp->exp1, &from, &type);
-    calc_exp(exp->exp2, &to, &type);
+    calc_exp(exp->exp1, (void **) &from, &type);
+    calc_exp(exp->exp2, (void **) &to, &type);
 
     if ((fin = open(from->s, O_RDONLY, 0644)) < 0)
         run_error(OPEN_ERR, "Input file does not exist");

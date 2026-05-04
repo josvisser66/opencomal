@@ -127,7 +127,7 @@ PRIVATE void sqash_putid(struct id_rec *id) {
 
     if (id) {
         if (curenv->save_obfus) {
-            sprintf(buf, "x%08p", id);
+            sprintf(buf, "x%p", id);
 
             if (id->type == V_INT)
                 strcat(buf, "#");
@@ -928,7 +928,7 @@ PRIVATE void expand_dim(struct comal_line *line) {
         work->strlen = expand_exp();
     }
 
-    line->lc.dimroot = (struct dim_list *) my_reverse(work);
+    line->lc.dimroot = (struct dim_list *) my_reverse(root);
 }
 
 
@@ -1311,7 +1311,7 @@ PUBLIC struct comal_line *expand_fromfile(char *fname) {
 
     checkstr = expand_getstr2(SQ_CONTROL);
 
-    if (strcmp(checkstr, HOST_OS) != 0)
+    if (!checkstr || strcmp(checkstr, HOST_OS) != 0)
         run_error(SQASH_ERR,
                   "File not an OpenComal file saved under this OS");
 
@@ -1323,7 +1323,7 @@ PUBLIC struct comal_line *expand_fromfile(char *fname) {
 
     checkstr = expand_getstr2(SQ_CONTROL);
 
-    if (strcmp(checkstr, SQ_COPYRIGHT_MSG) != 0)
+    if (!checkstr || strcmp(checkstr, SQ_COPYRIGHT_MSG) != 0)
         fatal("Internal sqash/expand error #6");
 
     mem_free(checkstr);
@@ -1341,7 +1341,7 @@ PUBLIC struct comal_line *expand_fromfile(char *fname) {
 
     checkstr = expand_getstr2(SQ_CONTROL);
 
-    if (strcmp(checkstr, SQ_COPYRIGHT_MSG) != 0)
+    if (!checkstr || strcmp(checkstr, SQ_COPYRIGHT_MSG) != 0)
         fatal("Internal sqash/expand error #7");
 
     if (!eof(sqash_file) || sqash_i < sqash_hwm)

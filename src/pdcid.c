@@ -34,7 +34,11 @@ PUBLIC int id_eql(struct id_rec *id1, struct id_rec *id2) {
 
 PRIVATE struct id_rec *id_create(char *name) {
     struct id_rec *work;
-    long l = my_strlen(name);
+    long l;
+
+    if (!name || !*name) return NULL;
+
+    l = my_strlen(name);
 
     work = GETCORE(MISC_POOL, struct id_rec);
     work->left = work->right = NULL;
@@ -87,6 +91,8 @@ PRIVATE struct id_rec *id_horse(char *idname) {
         return walk;
 
     installed = id_create(idname);
+
+    if (!installed) return NULL;
 
     if (lastchoice == atroot)
         return (id_root = installed);
