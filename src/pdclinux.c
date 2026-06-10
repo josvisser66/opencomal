@@ -38,6 +38,7 @@ PRIVATE SCREEN *screen;
 PRIVATE int width, height;
 PRIVATE int paged = 0, pagern;
 PRIVATE int getx, gety;
+PRIVATE int edit_cursor;
 PRIVATE char *edit_line;
 PRIVATE Keymap keymap;
 
@@ -136,6 +137,9 @@ PRIVATE void curses_deprep() {
 
 PRIVATE int pre_input() {
     rl_insert_text(edit_line);
+    if (edit_cursor >= 0 && edit_cursor <= rl_end)
+        rl_point = edit_cursor;
+    rl_redisplay();
 
     return 0;
 }
@@ -367,7 +371,9 @@ PRIVATE int do_get(int stream, char *line, int maxlen, char *prompt,
 
     rl_num_chars_to_read = maxlen - 1;
     edit_line = line;
-    addstr(prompt);
+    edit_cursor = cursor > 0 ? cursor - 1 : (int) strlen(line);
+    if (prompt)
+        addstr(prompt);
     getyx(win, gety, getx);
     addstr(line);
     refresh();
@@ -394,8 +400,10 @@ PRIVATE int do_get(int stream, char *line, int maxlen, char *prompt,
 PUBLIC int sys_get(int stream, char *line, int maxlen, char *prompt) {
     if (ext_get(stream, line, maxlen, prompt))
         return 0;
-    else
+    else {
+        line[0] = '\0';
         return do_get(stream, line, maxlen, prompt, 1);
+    }
 }
 
 

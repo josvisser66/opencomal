@@ -241,6 +241,7 @@ PRIVATE int cmd_load(struct comal_line *line) {
 
 PRIVATE int cmd_auto(struct comal_line *line) {
     char buf[MAX_LINELEN];
+    char input[MAX_LINELEN];
     char *buf2;
     int result = 0;
     int direct_cmd = 0;
@@ -258,11 +259,16 @@ PRIVATE int cmd_auto(struct comal_line *line) {
         if (work) {
             buf2 = buf;
             line_list(&buf2, work);
-        } else
+            if (sys_edit(MSG_DIALOG, buf, MAX_LINELEN, 11))
+                return 0;
+        } else {
             snprintf(buf, sizeof(buf), "%9ld  ", nr);
 
-        if (sys_edit(MSG_DIALOG, buf, MAX_LINELEN, 11))
-            return 0;
+            if (sys_get(MSG_DIALOG, input, MAX_LINELEN - strlen(buf), buf))
+                return 0;
+
+            strncat(buf, input, sizeof(buf) - strlen(buf) - 1);
+        }
 
         aline = crunch_line(buf);
 
