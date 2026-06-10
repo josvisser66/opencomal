@@ -2,7 +2,7 @@
  * OpenComal -- a free Comal implementation
  *
  * This file is part of the OpenComal package.
- * (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
+ * (c) Copyright 1992-2026 Jos Visser <josvisser66@gmail.com>
  *
  * The OpenComal package is covered by the GNU General Public
  * License. See doc/LICENSE for more information.
@@ -1122,7 +1122,7 @@ PUBLIC int main(int argc, char *argv[]) {
     EXIT_WHEN(!test_dir, "", "mkdtemp");
     sys_init();
     mem_init();
-    copyright = "(c) Copyright 1992-2024  Jos Visser <josvisser66@gmail.com>";
+    copyright = "(c) Copyright 1992-2026  Jos Visser <josvisser66@gmail.com>";
     curenv = env_new("tests");
     comal_testing = 1;
     /*

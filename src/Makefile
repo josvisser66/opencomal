@@ -2,7 +2,7 @@
 # OpenComal -- a free Comal implementation
 #
 # This file is part of the OpenComal package.
-# (c) Copyright 1992-2024 Jos Visser <josvisser66@gmail.com>
+# (c) Copyright 1992-2026 Jos Visser <josvisser66@gmail.com>
 #
 # The OpenComal package is covered by the GNU General Public
 # License. See doc/LICENSE for more information.
@@ -12,6 +12,7 @@ SOURCES=lex.yy.c pdccloop.c pdccmd.c pdcenv.c pdcexec.c pdcexp.c pdcext.c \
 	pdcfree.c pdcid.c pdclexs.c pdclinux.c pdclist.c pdcmain.c pdcmem.c \
 	pdcmisc.c pdcpars.tab.c pdcparss.c pdcprog.c pdcrun.c pdcscan.c \
 	pdcseg.c pdcsqash.c pdcstr.c pdcsym.c pdcval.c pdcmod.c pdcbyte.c
+DEPS=$(SOURCES:.c=.d)
 
 TARG1=../bin/opencomal
 TARG1D=../bin/opencomal_defsys
@@ -34,11 +35,13 @@ OBJ3=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o  \
 	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
 	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
 	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdcbyte.o
+TARGETS=$(TARG1) $(TARG2) $(TARG1D) $(TARG2D) $(TARG3)
 
 # Determine the operating system
 UNAME_S := $(shell uname -s)
 
 ASAN=-fsanitize=address -fno-omit-frame-pointer
+RM=rm -f
 
 ifeq ($(UNAME_S), Darwin)
 	OS=pdcmac.o pdcposix.o
@@ -61,68 +64,73 @@ endif
 # C compiler
 LDOPTS=-lm $(OSLDOPTS)
 
+.PHONY: all tests test_build buildinfo dosprep almostclean clean
+
 %.o: %.c
-		$(CC) $(COPTS) -o $@ $*.c
+	$(CC) $(COPTS) -o $@ $<
 
-%.d: %.c
-		set -e; $(CC) -M $(CPPFLAGS) $< \
-			| sed 's/\($*\)\.o[ :]*/\1.o $@ : /g' > $@; \
-			[ -s $@ ] || rm -f $@
+%.d: %.c pdcpars.tab.h
+	set -e; $(CC) -M $(CPPFLAGS) $< \
+		| sed 's/\($*\)\.o[ :]*/\1.o $@ : /g' > $@; \
+		[ -s $@ ] || $(RM) $@
 
-all:		buildinfo $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
+all: buildinfo $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
 
-tests:		test_build
-		../bin/$(TARG3) ../samples/tests
+tests: test_build
+	$(TARG3) ../samples/tests
 
-test_build:		$(TARG3)
+test_build: $(TARG3)
 
-.depend:	
-		makedepend -f .depend *.c *.y *.l
+.depend:
+	makedepend -f .depend *.c *.y *.l
 
-$(TARG1):	 $(OBJ1) $(OS)
-		$(CC) $(PROFILE) -o $(TARG1) $(OBJ1) $(OS) $(LDOPTS)
+$(TARG1): $(OBJ1) $(OS)
+	$(CC) $(PROFILE) -o $(TARG1) $(OBJ1) $(OS) $(LDOPTS)
 
-$(TARG1D):	 $(OBJ1) $(DSYS)
-		$(CC) $(PROFILE) -o $(TARG1D) $(OBJ1) $(DSYS) $(LDOPTS)
-
-
-$(TARG2):	 $(OBJ2) $(OS)
-		$(CC) $(PROFILE) -o $(TARG2) $(OBJ2) $(OS) $(LDOPTS)
-
-$(TARG2D):	 $(OBJ2) $(DSYS)
-		$(CC) $(PROFILE) -o $(TARG2D) $(OBJ2) $(DSYS) $(LDOPTS)
-
-$(TARG3):	 $(OBJ3) $(DSYS)
-		$(CC) $(PROFILE) -o $(TARG3) $(OBJ3) $(DSYS) $(LDOPTS)
+$(TARG1D): $(OBJ1) $(DSYS)
+	$(CC) $(PROFILE) -o $(TARG1D) $(OBJ1) $(DSYS) $(LDOPTS)
 
 
-buildinfo:		
-		./genversion
+$(TARG2): $(OBJ2) $(OS)
+	$(CC) $(PROFILE) -o $(TARG2) $(OBJ2) $(OS) $(LDOPTS)
 
-pdcpars.tab.c:	pdcpars.y
-		bison -vd pdcpars.y
+$(TARG2D): $(OBJ2) $(DSYS)
+	$(CC) $(PROFILE) -o $(TARG2D) $(OBJ2) $(DSYS) $(LDOPTS)
 
-lex.yy.c:	pdclex.l
-		flex pdclex.l
+$(TARG3): $(OBJ3) $(DSYS)
+	$(CC) $(PROFILE) -o $(TARG3) $(OBJ3) $(DSYS) $(LDOPTS)
+
+
+buildinfo:
+	./genversion
+
+pdcpars.tab.c pdcpars.tab.h: pdcpars.y
+	bison -vd pdcpars.y
+
+lex.yy.c: pdclex.l
+	flex pdclex.l
 
 # Run this target before compiling the DOS binary in a dosbox.
-dosprep:	pdcpars.tab.c lex.yy.c
-		cp pdcpars.tab.c pdcpars.c
-		cp pdcpars.tab.h pdcpars.h
-		cp lex.yy.c pdclex.c
+dosprep: pdcpars.tab.c lex.yy.c
+	cp pdcpars.tab.c pdcpars.c
+	cp pdcpars.tab.h pdcpars.h
+	cp lex.yy.c pdclex.c
 
-almostclean:	
-		-rm *.o *.obj *.map *.OBJ *~ *.d
-		-rm lex.yy.c pdcpars.tab.* pdcpars.output
-		-rm pdcpars.c pdclex.c pdcpars.h
+almostclean:
+	-$(RM) *.o *.obj *.map *.OBJ *~ *.d
+	-$(RM) lex.yy.c pdcpars.tab.* pdcpars.output
+	-$(RM) pdcpars.c pdclex.c pdcpars.h
 		
-clean:		almostclean
-		-rm $(TARG1) $(TARG2) $(TARG1D) $(TARG2D) $(TARG3)
-		-rm ../bin/*.exe ../bin/*.EXE ../bin/*.wasm ../bin/*.data
+clean: almostclean
+	-$(RM) $(TARGETS)
+	-$(RM) ../bin/*.exe ../bin/*.EXE ../bin/*.wasm ../bin/*.data
 
 .c.o:
-		gcc $(COPTS) $*.c 
+	$(CC) $(COPTS) $*.c
 
-include $(SOURCES:.c=.d)
+ifneq ($(filter clean almostclean,$(MAKECMDGOALS)),)
+else
+-include $(DEPS)
+endif
 
 # DO NOT DELETE

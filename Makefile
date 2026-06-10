@@ -1,35 +1,39 @@
-# This Makefile is for people who just type make whenever
-# they see a Makefile somewhere... :-)
-#
-# Reading the README is a better way.
+VERSION := $(shell cat src/VERSION)
+IMAGE ?= josv/opencomal:$(VERSION)
 
-top:	msg all
-
-msg:	
-	@echo
-	@echo Aha, you are one of these persons that types make
-	@echo whenever they see a Makefile somewhere....
-	@echo
+.PHONY: all top help almostclean clean tests container run run-tests
 
 all:
-	@cd src; make
+	$(MAKE) -C src
+
+top: all
+
+help:
+	@echo "OpenComal root Makefile"
+	@echo
+	@echo "Targets:"
+	@echo "  make              Build native binaries in bin/"
+	@echo "  make tests        Build and run the native regression tests"
+	@echo "  make clean        Remove generated build output"
+	@echo "  make almostclean  Remove intermediate build output"
+	@echo "  make container    Build Docker image $(IMAGE)"
+	@echo "  make run          Run the Docker image interactively"
+	@echo "  make run-tests    Run tests inside the Docker image"
 
 almostclean:
-	cd src; make almostclean
+	$(MAKE) -C src almostclean
 
 clean:
-	cd src; make clean
+	$(MAKE) -C src clean
 
-tar:	src
-	cd src; make almostclean
-	-cd bin; strip opencomal opencomalrun
-	tools/gentar
+tests:
+	$(MAKE) -C src tests
 
 container:
-	docker build . -t josv/opencomal:`cat src/VERSION`
+	docker build . -t $(IMAGE)
 
-run:	container
-	docker run -it josv/opencomal:`cat src/VERSION`
+run: container
+	docker run -it $(IMAGE)
 
-run-tests:	container
-	docker run --rm josv/opencomal:`cat src/VERSION` /opencomal/bin/opencomal_tests /opencomal/samples/tests
+run-tests: container
+	docker run --rm $(IMAGE) /opencomal/bin/opencomal_tests /opencomal/samples/tests

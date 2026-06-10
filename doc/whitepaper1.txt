@@ -8,7 +8,7 @@ OpenComal:	0.2.7-pre1
 License
 -------
 
-This document is copyright (c) 2002 Jos Visser <josvisser66@gmail.com>. You
+This document is copyright (c) 2002-2026 Jos Visser <josvisser66@gmail.com>. You
 are allowed to distribute, link and print this document as you see fit,
 provided that you do so in its entirety. Modifications are not allowed.
 
