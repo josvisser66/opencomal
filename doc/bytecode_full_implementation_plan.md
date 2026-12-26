@@ -1,213 +1,144 @@
-# OpenComal Full Bytecode Implementation Plan
+# OpenComal bytecode implementation plan
 
-Status: active  
-Last updated: 2026-02-24  
-Scope: make bytecode compile+runtime the complete execution path for Comal programs.
+Last updated 2026-12-26
 
-## 1. End State (Definition Of Done)
+## Goal and starting point
 
-All of the following must be true:
+One VM dispatch loop owns control flow in compiled programs. C helpers may
+operate on values, storage references and runtime state. The VM decides which
+COMAL expression or statement runs next, including arguments to I/O and SYS.
+Recursive descent at compile time is fine. COMAL recursion at runtime should
+grow the VM call stack while keeping C stack usage bounded.
 
-- Every executable Comal statement is lowered to bytecode (no statement fallback).
-- `BC_OP_NATIVE_LINE` is removed from both compiler output and VM dispatch.
-- Bytecode execution no longer depends on `exec_line()` for program semantics.
-- `COMPILE` + `CRUN` pass the integration suite in `samples/tests` (excluding `.prl` libraries).
-- For supported platforms, `opencomal_tests` returns success in both interpreter and bytecode paths.
-- Bytecode trace, errors, line mapping, and `LIST` behavior remain user-compatible.
+At ca9b3cd the compiler already emitted branches for IF, CASE, WHILE, REPEAT,
+FOR and LOOP. It skipped routine bodies. EXEC_CALL, EXPR_NATIVE, SYS and other
+helpers could still enter the interpreter. Module initialization also ran
+interpreted code. In the review build, 97 differential cases matched and 9
+were skipped. During CRUN, 42 of the 97 entered exec_line and 92 entered
+calc_exp. No case executed RETURN_CALL. Earlier completion claims in the
+historical log refer to opcode coverage and output compatibility. The
+milestones below supersede those claims.
 
-## 2. Current Baseline
+## Execution model
 
-- Fallback inventory is documented in `doc/bytecode_native_line_status.md`.
-- Compiler support gate: `bc_stmt_supported(...)` in `src/pdcbyte.c`.
-- Statement fallback opcode `BC_OP_EXEC_LINE` has been removed from compiler/VM.
-- Expression lowering covers all current expression optypes, and Phase 1 coercion/type parity work is complete.
+1. Scan once for declarations and structure. Assign stable routine IDs before
+   emitting any calls. Record lexical parent, scope flags, return type,
+   parameter modes and code ranges. Emit a terminated main range, then
+   independent routine bodies. Publish the tables through OCB1 ROUTINES and
+   PARAMS. Keep source locations for diagnostics and tracing.
+2. Use a per-run VM with a program counter, operand stack, activation stack
+   and handler stack. CALL saves a continuation and enters a body. RET and
+   RET_VALUE restore the caller, leaving zero or one result. Stack positions
+   are indices so storage can grow safely.
+3. Keep the existing symbol and value services initially. Separate the
+   dynamic caller from the lexical parent. Bindings and compiler temporaries
+   must be safe across recursion. Preserve string and array lifetimes.
+4. Restore the appropriate frame, operand depth, handler depth, environment
+   and external segments on each nonlocal transfer. Preserve the original
+   error location. A C error boundary can translate run_error into VM
+   unwinding during migration.
 
-## 3. Execution Strategy
+## Milestones
 
-Use incremental replacement with strict compatibility checks:
+### 1. Recursive factorial and direct scalar calls (complete)
 
-1. Add/extend bytecode lowering for one feature family.
-2. Add/extend VM opcodes to execute that family without interpreter fallback.
-3. Add targeted tests (or bind existing `samples/tests` programs to that family).
-4. Re-run `opencomal_tests`; only then move to next family.
-5. Update this plan's progress and session log.
+- [x] Discover eligible declarations, compile their bodies and display
+  routine ranges and call targets in CLIST.
+- [x] Bind scalar value parameters. Execute direct procedure and function
+  calls, inline and standalone returns, implicit ENDPROC and missing-return
+  errors within a single dispatch loop.
+- [x] Evaluate SYS assert operands as bytecode, one at a time. Detect
+  indirect interpreter entries in strict VM tests.
+- [x] Verify PRINT 10+fact#(5) prints 130, a following procedure prints 7,
+  and all VM stacks balance. Exercise thousands of nested calls in a VM-only
+  test. Require zero entries into exec_line, exec_call and calc_exp.
 
-## 4. Phased Roadmap
+Run `make -C src test_vm` to reproduce these checks. For interactive
+inspection, enter the following commands from the project root.
 
-## Phase 0: Stabilize Tooling And Tracking
+```text
+ENTER "samples/tests/recurse.lst"
+COMPILE
+CLIST
+CRUN
+```
 
-- [x] Add a machine-generated unsupported-feature report (statement + expression forms) and store latest result in `doc/`.
-- [x] Add a deterministic differential test mode (`RUN` vs `CRUN`) for selected files with comparable output/error codes.
-- [x] Add a lightweight benchmark harness entry for `samples/tests/bigstr.lst`.
+The current direct-call subset covers top-level routines with scalar value
+parameters and supported bodies. Nested declarations, FOR and RUN in routine
+bodies, externals, array parameters, REF, NAME and routine parameters remain
+on compatibility paths. See [the inventory](bytecode_native_line_status.md).
+The scanner and symbol environments still rely on the parsed program.
 
-Exit criteria:
+### 2. Control transfers and scope
 
-- Unsupported list can be regenerated in one command.
-- Bytecode/interpreter parity regressions are easy to detect per feature family.
+- [x] Restore the caller's environment and stack depths on normal return
+  and trapped errors from direct calls. Exercise trap3 and retry1.
+- [ ] Handle EXIT across nested TRAPs and test errors in nested handlers.
+  Specify visibility after a CLOSED procedure raises an error. The VM
+  restores the caller, while the interpreter can expose the callee's local.
+- [ ] Complete nested lexical resolution, OPEN/CLOSED, LOCAL, STATIC,
+  IMPORT and per-activation FOR temporaries. Test proc5, closed2, import2,
+  array/function shadowing, STEP 0 and recursive loops.
+- [ ] Support TRAP ESC, STOP, escape, CON, END and RUN through driver
+  actions with explicit continuation and cleanup rules.
 
-## Phase 1: Complete Expression And Lvalue Lowering
+### 3. Complete call semantics
 
-- [x] Add expression lowering for function calls and array element access.
-- [x] Add lvalue lowering for array elements and full substring assignment variants.
-- [x] Add remaining expression forms currently rejected by `bc_expr_supported(...)`.
-- [x] Ensure coercion and type behavior match interpreter semantics.
+- [ ] Resolve variables, arrays, NAME and functions in the correct scope
+  before evaluating arguments. Evaluate value arguments in order and copy
+  value arrays. Capture a checked storage location for REF exactly once.
+- [ ] Compile NAME expressions as callable fragments evaluated in the
+  original caller's environment on each access. Use routine handles for
+  PROC/FUNC parameters and resolve indirect signatures before binding.
+  Exercise ref1, ref2, name1 and same-named routines in nested scopes.
 
-Primary files:
+### 4. Modules, external segments and remaining runtime services
 
-- `src/pdcbyte.c`
-- `src/pdcexp.c` (reference behavior)
-- `src/pdcscan.c` (symbol/type assumptions)
+- [ ] Compile module initializers and exports with persistent environments.
+  Compile external segments on load and respect static reuse and dynamic
+  reload. Exercise externa1 through externa5.
+- [ ] Lower remaining expressions in SYS, I/O, DATA and file operations.
+  Preserve side-effect order, including PRINT items. Keep leaf services in C.
+- [ ] Remove transitional interpreter calls and syntax-tree reference tables.
+  Execute a compiled image after detaching the parsed program. Check the
+  saved image, diagnostics, CLIST, tracing and repeated runs.
 
-Suggested tests:
+## Validation and handoff
 
-- `samples/tests/arr1.lst`
-- `samples/tests/substr1.lst`
-- `samples/tests/substr2.lst`
-- `samples/tests/func1.lst`
-- `samples/tests/func2.lst`
+For each milestone run `make -C src`, `make -C src test_build`, the native
+suite and `bin/opencomal_tests samples/tests --diff-all`. Exercise migrated
+cases in strict VM mode as well. Track skipped tests explicitly. Compare
+known expected outputs and diagnostic locations where RUN has a known bug.
+Run repeated AddressSanitizer checks for lifetime or unwinding changes.
+Use the bigstr benchmark when tuning performance.
 
-## Phase 2: Complete Statement Lowering (Core Imperative + I/O)
+Update the milestone checkboxes, date, compatibility inventory and newest
+session entry with changes, evidence and the next concrete step.
 
-- [x] `PRINT` full support, including modifiers (`USING`, file variants).
-- [x] `DIM`/`LOCAL`/`STATIC` declarations.
-- [x] `INPUT`/`READ`/`WRITE`.
-- [x] `OPEN`/`CLOSE` and `SELECT INPUT`/`SELECT OUTPUT`.
-- [x] `RESTORE` and DATA cursor behavior parity.
-- [x] `PAGE`/`CURSOR`/`COPY`.
-- [x] System/file commands: `OS`, `DEL`, `CHDIR`, `MKDIR`, `RMDIR`, `DIR`, `UNIT`.
-- [x] `TRACE` semantics parity.
+## Session log
 
-Suggested tests:
+### 2026-12-26 (Direct scalar calls)
 
-- `samples/tests/print#1.lst`
-- `samples/tests/using1.lst`
-- `samples/tests/dim1.lst`
-- `samples/tests/dim2.lst`
-- `samples/tests/dim3.lst`
-- `samples/tests/input1.lst`
-- `samples/tests/read1.lst`
-- `samples/tests/read2.lst`
-- `samples/tests/write1.lst`
-- `samples/tests/selin1.lst`
-- `samples/tests/selout1.lst`
-- `samples/tests/restore1.lst`
-- `samples/tests/dirs.lst`
-- `samples/tests/os1.lst`
-- `samples/tests/del1.lst`
-
-## Phase 3: Advanced Control Flow And Error Model
-
-- [x] `CASE` / `WHEN` / `OTHERWISE`.
-- [x] `LOOP` / `ENDLOOP` / `EXIT [IF]`.
-- [x] `TRAP` / `HANDLER` / `ENDTRAP` / `RETRY`.
-- [x] Ensure escape interrupt behavior and trap interaction remain compatible.
-
-Suggested tests:
-
-- `samples/tests/case1.lst`
-- `samples/tests/loop1.lst`
-- `samples/tests/trap2.lst`
-- `samples/tests/trap3.lst`
-- `samples/tests/retry1.lst`
-
-## Phase 4: Routines, Modules, And Externals
-
-- [x] Compile and execute `PROC`/`FUNC`/`RETURN`/`ENDPROC`/`ENDFUNC` without native fallback.
-- [x] Implement routine calls with Comal parameter modes (`VALUE`, `REF`, `NAME`, routine params).
-- [x] Module semantics: `MODULE`/`USE`/`EXPORT` and import visibility.
-- [x] `IMPORT` statement behavior parity.
-- [x] Static/dynamic `EXTERNAL` loading semantics parity.
-
-Primary files:
-
-- `src/pdcbyte.c`
-- `src/pdcmod.c`
-- `src/pdcenv.c`
-- `src/pdcexec.c` (reference semantics)
-
-Suggested tests:
-
-- `samples/tests/proc1.lst`
-- `samples/tests/proc2.lst`
-- `samples/tests/proc3.lst`
-- `samples/tests/proc4.lst`
-- `samples/tests/proc5.lst`
-- `samples/tests/ref1.lst`
-- `samples/tests/ref2.lst`
-- `samples/tests/name1.lst`
-- `samples/tests/import1.lst`
-- `samples/tests/import2.lst`
-- `samples/tests/closed1.lst`
-- `samples/tests/closed2.lst`
-- `samples/tests/externa1.lst`
-- `samples/tests/externa2.lst`
-- `samples/tests/externa3.lst`
-- `samples/tests/externa4.lst`
-- `samples/tests/externa5.lst`
-
-## Phase 5: Remove Native Fallback And Split VM Runtime
-
-- [x] Remove compiler emission of `BC_OP_NATIVE_LINE`.
-- [x] Remove VM handling of `BC_OP_NATIVE_LINE`.
-- [x] Decouple bytecode runtime implementation from interpreter execution entrypoints.
-- [x] Keep interpreter path available for comparison until final parity sign-off.
-
-Exit criteria:
-
-- `rg "BC_OP_EXEC_LINE|exec_line\\(" src/pdcbyte.c` shows no semantic dependency for bytecode execution.
-
-## Phase 6: Hardening, Performance, And Cleanup
-
-- [x] Run full integration suite repeatedly under ASan; resolve leaks/crashes in bytecode path.
-- [x] Address performance hotspots (starting with `bigstr.lst`) via profiling-guided optimizations.
-- [x] Document architecture and maintenance rules in `doc/bytecode.md`.
-- [x] Keep `CLIST` readable for debugging all newly-added opcodes.
-
-## 5. Priority Backlog (Strict Order)
-
-Work top-down unless blocked:
-
-- [x] P1: Implement bytecode lowering + VM for `DIM`/`LOCAL`/`STATIC`.
-- [x] P2: Implement bytecode lowering + VM for array element expression/lvalue handling.
-- [x] P3: Implement `INPUT`/`READ`/`WRITE` + file selection/open/close opcodes end-to-end.
-- [x] P4: Implement `CASE` family lowering and execution.
-- [x] P5: Implement `LOOP`/`EXIT` lowering and execution.
-- [x] P6: Implement `TRAP`/`HANDLER`/`RETRY` lowering and execution.
-- [x] P7: Implement `PROC`/`FUNC` lowering and call frames (including `REF`/`NAME`).
-- [x] P8: Implement module/import/export execution semantics in bytecode runtime.
-- [x] P9: Remove `BC_OP_NATIVE_LINE`.
-
-## 6. Validation Gate Per Change
-
-For each completed backlog item:
-
-- Build:
-  - `make -C src`
-- Regression:
-  - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
-- Focused test(s):
-  - run at least one directly relevant `.lst` from the phase list above.
-- If performance-sensitive:
-  - compare `RUN` vs `CRUN` on `samples/tests/bigstr.lst`.
-
-## 7. Session Handoff Protocol (Required)
-
-Every Codex session that changes bytecode/compiler/runtime behavior must update:
-
-1. `Last updated` date at top of this file.
-2. Checkbox state for any completed/in-progress backlog items.
-3. `Session Log` entry (append newest at top) with:
-   - what changed
-   - tests run
-   - result
-   - next concrete item
-
-Do not start new feature work without first reading:
-
-- `doc/bytecode_full_implementation_plan.md`
-- `doc/bytecode_native_line_status.md`
-
-## 8. Session Log
+- Added routine discovery and separate body emission, OCB1 1.1 routine and
+  parameter tables, CLIST signatures and ranges, and VM CALL, RET, RET_VALUE
+  and ASSERT operations. Removed the shared variable pointer cache. Plain
+  PRINT now emits each item before evaluating the next.
+- Added per-run value, call and handler stacks with one error boundary.
+  Added `--vm-only` to flag interpreter entry, abnormal termination and
+  leftover stack entries before cleanup.
+- Built all targets and ran `make -C src tests`. All ten strict programs
+  passed. `recurse.lst` printed 130 and 7 on two consecutive CRUNs, with
+  seven VM calls, seven returns, peak depth six and zero interpreter entries.
+  CLIST showed three code ranges and no compatibility calls. The deep test
+  reached 10,001 frames. A negative control with `name1.lst` correctly
+  failed strict mode on interpreter entries.
+- `--diff-all` matched 98 programs and skipped 9. Two `--asan-repeat`
+  iterations completed without a sanitizer report. The regular harness
+  reports success even when both paths print the same assertion failure.
+  Verified those failures on the unchanged revision for assign1 (line 160),
+  negstridx (150) and substr1 (70). Track them separately from VM parity.
+- Next, make EXIT unwind exactly the handlers it crosses and allocate FOR
+  bounds and steps per activation before enabling FOR in compiled bodies.
 
 ### 2026-02-24 (Statement fallback removal milestone)
 

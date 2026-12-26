@@ -11,6 +11,7 @@
 /* OpenComal line execution routines and related */
 
 #include "pdcglob.h"
+#include "pdcbyte.h"
 #include "pdclexs.h"
 #include "pdcexp.h"
 #include "pdcmisc.h"
@@ -371,6 +372,9 @@ PUBLIC void exec_call(struct expression *exp, int calltype, void **result,
     struct comal_line *modline = NULL;
     struct sym_env *modenv = NULL;
     struct sym_env *aliasenv = NULL;
+
+    if (bytecode_stats)
+        bytecode_stats->exec_call++;
 
     /*
      * If we are running in the command loop, first scan the program
@@ -2211,6 +2215,9 @@ PUBLIC void exec_copy(struct two_exp *exp) {
 }
 
 PUBLIC int exec_line(struct comal_line *line) {
+    if (bytecode_stats)
+        bytecode_stats->exec_line++;
+
     if (sys_escape() && curenv->escallowed)
         exec_temphalt("Escape");
 

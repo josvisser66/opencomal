@@ -1,0 +1,9 @@
+10 PRINT 10+fact#(5)
+20 PROC hello(n#)
+30   PRINT n#
+40 ENDPROC
+50 FUNC fact#(n#)
+60   IF n#=0 THEN RETURN 1
+70   RETURN n#*fact#(n#-1)
+80 ENDFUNC
+90 hello(7)

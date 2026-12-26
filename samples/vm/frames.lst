@@ -1,0 +1,52 @@
+10 // Exercise scalar bindings, returns, and unwinding without interpreter calls.
+20 n#:=123
+30 SYS assert, even#(8)=1, odd#(8)=0, n#=123
+40 SYS assert, add(1.5,2)=3.5
+50 a$:="before"
+60 SYS assert, a$+change$="beforeafter", a$="after"
+70 SYS assert, echo$("abcdef")(2:4)="bcd"
+80 early(0)
+90 TRAP
+100   dummy:=1+broken#(4)
+110 HANDLER
+120   caught#:=ERR
+130   where#:=ERRLINE
+140 ENDTRAP
+150 SYS assert, caught#=10, where#=420, n#=123
+160 TRAP
+170   dummy:=missing#
+180 HANDLER
+190   caught#:=ERR
+200 ENDTRAP
+210 SYS assert, caught#=4
+220 PRINT "Ok"
+230 FUNC even#(n#)
+240   IF n#=0 THEN RETURN 1
+250   RETURN odd#(n#-1)
+260 ENDFUNC
+270 FUNC odd#(n#)
+280   IF n#=0 THEN RETURN 0
+290   RETURN even#(n#-1)
+300 ENDFUNC
+310 FUNC add(a,b)
+320   RETURN a+b
+330 ENDFUNC
+340 FUNC change$
+350   a$:="after"
+360   RETURN a$
+370 ENDFUNC
+380 FUNC echo$(s$)
+390   RETURN s$
+400 ENDFUNC
+410 FUNC broken#(n#) CLOSED
+420   IF n#=0 THEN RETURN 1/0
+430   RETURN n#*broken#(n#-1)
+440 ENDFUNC
+450 FUNC missing#
+460 ENDFUNC
+470 PROC early(n#)
+480   TRAP
+490     IF n#=0 THEN RETURN
+500   ENDTRAP
+510   SYS assert, FALSE
+520 ENDPROC

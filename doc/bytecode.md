@@ -40,18 +40,18 @@ Rule: any feature that mutates program structure must preserve this invalidation
 `bytecode_compiler()` performs these high-level steps:
 
 1. Build compile context (`bc_ctx`) from current program lines.
-2. Validate support using `bc_stmt_supported(...)` and `bc_expr_supported(...)`.
-3. Lower statements and expressions into fixed-width bytecode instructions.
-4. Emit OCB1 sections and finalize the image.
-5. Replace previous environment bytecode via `bytecode_invalidate(curenv)` and attach new image/ref tables.
+2. Discover eligible top-level scalar PROC and FUNC declarations and assign
+   indices before compiling expressions. This permits forward and mutual calls.
+3. Compile main via `bc_compile_range`, terminate it with HALT, then compile
+   each eligible body into its own contiguous instruction range. An inline
+   RETURN uses its enclosing source line. Emit a final RET at each terminator.
+4. Emit OCB1 sections, then replace the previous environment image and
+   reference tables with the new ones.
 
-Lowering strategy:
-
-- Fully lowered forms emit direct VM opcodes.
-- Compatibility forms currently still allowed use:
-  - `BC_OP_EXPR_NATIVE` (expression fallback through `calc_exp(...)`)
-
-Rule: when adding full support for a construct, remove reliance on compatibility opcodes for that construct and update fallback tracking docs.
+`bc_direct_routine` decides which declarations can use VM frames. An eligible
+body can still contain compatibility instructions such as calls to external
+procedures. See [the inventory](bytecode_native_line_status.md) and run
+`make -C src test_vm` to check interpreter independence on the migrated cases.
 
 ## 5. OCB1 Container As Implemented
 
@@ -74,7 +74,14 @@ Instruction encoding is fixed-width (`BC_INSTR_SIZE = 16` bytes):
 - `flags: u16`
 - `op0/op1/op2: u32`
 
-Rule: preserve backward compatibility for existing major/minor OCB1 decode rules unless versioning is explicitly updated.
+Version 1.1 populates PARAMS and ROUTINES. Each starts with a 32-bit count.
+PARAMS holds one 32-bit IDS index per scalar value formal. Each 44-byte
+ROUTINES entry has an identifier, kind (main, procedure or function), result
+type, CLOSED flag, parent, parameter slice, half-open code range and reserved
+module, external and static fields. The last word holds the source declaration
+line for the symbol environment. Routine zero is main. `bc_load_routines`
+validates the ranges for CRUN and CLIST. The listing identifies routine numbers,
+signatures and entry PCs corresponding to CALL operands.
 
 ## 6. Runtime Execution Pipeline
 
@@ -83,7 +90,7 @@ Rule: preserve backward compatibility for existing major/minor OCB1 decode rules
 1. Validates `curenv->bytecode_data` exists.
 2. Copies the image to temporary runtime storage.
 3. Resets runtime env (`clean_runenv(...)`), rescans (`prog_total_scan()`), initializes modules (`mod_initall()`).
-4. Loads strings/ids/constants/code metadata.
+4. Loads strings, identifiers, constants, instructions and routine descriptors.
 5. Runs `bc_exec_seq(...)` loop with error/stop handling.
 6. Frees runtime-loaded tables and temporary image copy.
 
@@ -95,6 +102,23 @@ Rule: preserve backward compatibility for existing major/minor OCB1 decode rules
 - Manages operand stack (`struct bc_stack`).
 - Manages trap scopes (`BC_OP_TRAP_*`).
 - Applies interrupt polling and optional trace output.
+
+The per-run `bc_vm` holds the PC and growable operand, activation and trap
+stacks. CALL takes a routine index and argument count. A visible variable
+takes precedence over a same-named function. On a routine call, scalar
+arguments are copied from the operand stack into a new symbol environment.
+The frame saves the caller line, return PC and stack bases. The dispatcher
+continues at the entry PC. RET restores the caller, and RET_VALUE additionally
+converts the result and places it on the caller's stack. Falling through
+ENDFUNC raises NORETURN_ERR. Symbol lookup uses the current environment
+on each access. Pending borrowed strings must be preserved across calls.
+
+One error boundary inside `bc_exec_seq` transfers control to the most recent
+armed trap. Each trap records its owning frame and operand depth, environment
+and segment marker. Return discards only handlers created by the callee.
+
+Plain PRINT emits each item in order. SYS assert compiles one ASSERT per
+argument, so a failure stops evaluation before the next argument.
 
 Current performance-oriented runtime helpers include:
 
@@ -179,8 +203,15 @@ When runtime/error-sensitive:
 
 - `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --asan-repeat <n>`
 
-## 11. Current Boundaries
+## 11. Verifying interpreter independence
 
-The bytecode path is production-capable for current tested features. Statement fallback (`BC_OP_EXEC_LINE`) has been removed; remaining compatibility surface is expression fallback (`BC_OP_EXPR_NATIVE`).
+Run `make -C src test_vm` or select programs with
+`bin/opencomal_tests samples/tests --vm-only recurse.lst proc1.lst`.
+Strict mode checks for normal termination, empty stacks before cleanup and
+zero entries into `exec_line`, `exec_call` and `calc_exp`. It also reports
+call counts and peak frame depth. A trapped error can unwind several frames
+without a normal return. Keep deep recursion tests under `samples/vm` so the
+recursive interpreter never runs them as part of the differential suite.
 
-Next planned maintenance focus (per plan file): keep `CLIST` output readable as opcode set evolves.
+The [implementation plan](bytecode_full_implementation_plan.md) tracks the
+remaining work on scope, unwinding, parameter modes and compatibility calls.

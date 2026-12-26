@@ -852,6 +852,39 @@ PRIVATE int run_diff_test(char *filename, char *capture_dir,
     return fail;
 }
 
+/* Run only the compiled program so recursion tests can exceed the C stack.
+ * Sample depths before the VM's final cleanup, including on a failed run. */
+PRIVATE int run_vm_only(char *test_dir, int argc, char *argv[]) {
+    int i, fail = 0;
+    char old_cwd[PATH_MAX];
+
+    EXIT_WHEN(!getcwd(old_cwd, sizeof(old_cwd)), "getcwd", "run_vm_only");
+    EXIT_WHEN(chdir(test_dir) < 0, test_dir, "chdir");
+    for (i = 3; i < argc; i++) {
+        struct bc_run_stats stats = {0};
+        char filename[PATH_MAX];
+        int failed;
+
+        resolve_diff_test_filename(argv[i], test_dir, filename, sizeof(filename));
+        prog_load(filename);
+        bytecode_stats = &stats;
+        failed = run_loaded(1, NULL, NULL);
+        bytecode_stats = NULL;
+        failed |= !stats.halted || stats.exec_line || stats.exec_call || stats.calc_exp
+                  || stats.final_values || stats.final_frames || stats.final_traps;
+        printf("%s %s calls=%lu returns=%lu peak=%lu values=%lu frames=%lu traps=%lu "
+               "exec_line=%lu exec_call=%lu calc_exp=%lu\n",
+               argv[i], failed ? "FAIL" : "OK", stats.calls, stats.returns,
+               stats.peak_frames, stats.final_values, stats.final_frames,
+               stats.final_traps, stats.exec_line, stats.exec_call, stats.calc_exp);
+        fail |= failed;
+        prog_new();
+        mem_freepool(PARSE_POOL);
+    }
+    EXIT_WHEN(chdir(old_cwd) < 0, old_cwd, "chdir");
+    return fail;
+}
+
 PRIVATE int run_diff_selected(char *test_dir, int argc, char *argv[],
                               int first_arg) {
     struct diff_report *reports;
@@ -1051,6 +1084,7 @@ PRIVATE char *mkdtemp(char *ignored_template) {
 PUBLIC int main(int argc, char *argv[]) {
     int fail = 0;
     int i;
+    int vm_only = 0;
     int diff_mode = 0;
     int diff_all_mode = 0;
     int asan_repeat_mode = 0;
@@ -1070,7 +1104,13 @@ PUBLIC int main(int argc, char *argv[]) {
 
     input_dir = argv[1];
 
-    if (argc > 2 && strcmp(argv[2], "--diff") == 0) {
+    if (argc > 2 && strcmp(argv[2], "--vm-only") == 0) {
+        if (argc < 4) {
+            fputs("Usage: opencomal_tests <dir> --vm-only <test> ...\n", stderr);
+            return 1;
+        }
+        vm_only = 1;
+    } else if (argc > 2 && strcmp(argv[2], "--diff") == 0) {
         diff_mode = 1;
         first_arg = 3;
 
@@ -1137,6 +1177,13 @@ PUBLIC int main(int argc, char *argv[]) {
 
     if (bench_mode) {
         fail = run_bigstr_benchmark(test_dir, bench_iterations);
+        free_skip_names();
+        remove_test_dir(test_dir);
+        return fail;
+    }
+
+    if (vm_only) {
+        fail = run_vm_only(test_dir, argc, argv);
         free_skip_names();
         remove_test_dir(test_dir);
         return fail;

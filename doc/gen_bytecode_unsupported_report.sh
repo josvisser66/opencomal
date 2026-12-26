@@ -158,11 +158,14 @@ comm -23 "$EXPR_INTERP" "$EXPR_BC" > "$EXPR_MISSING"
   echo "- \`src/pdcexec.c\`"
   echo "- \`src/pdcexp.c\`"
   echo
+  echo "This report checks syntax coverage. Use \`make -C src test_vm\` to check"
+  echo "for interpreter entry during compiled execution."
+  echo
   echo "## Statement Forms"
   echo
   echo "Interpreter statement symbols (from \`exec_line\`): $(wc -l < "$EXEC_SYMS" | tr -d ' ')"
   echo
-  echo "Symbols with no compiler-side handling hook (likely \`BC_OP_EXEC_LINE\` fallback):"
+  echo "Symbols with no compiler-side handling hook"
   if [ -s "$STMT_MISSING" ]; then
     while IFS= read -r sym; do
       echo "- \`$sym\`"
@@ -186,7 +189,9 @@ comm -23 "$EXPR_INTERP" "$EXPR_BC" > "$EXPR_MISSING"
     return "conditional";
   }
   {
-    printf("| `%s` | `%s` | `%s` |\n", $1, $2, classify($2));
+    expr = $2;
+    gsub(/[|]/, "\\|", expr);
+    printf("| `%s` | `%s` | `%s` |\n", $1, expr, classify($2));
   }
   ' "$BC_STMT_RETURNS"
   echo

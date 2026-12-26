@@ -64,7 +64,7 @@ endif
 # C compiler
 LDOPTS=-lm $(OSLDOPTS)
 
-.PHONY: all tests test_build buildinfo dosprep almostclean clean
+.PHONY: all tests test_build test_vm buildinfo dosprep almostclean clean
 
 %.o: %.c
 	$(CC) $(COPTS) -o $@ $<
@@ -76,8 +76,13 @@ LDOPTS=-lm $(OSLDOPTS)
 
 all: buildinfo $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
 
-tests: test_build
+tests: test_vm
 	$(TARG3) ../samples/tests
+
+test_vm: test_build
+	$(TARG3) ../samples/tests --diff recurse.lst
+	$(TARG3) ../samples/tests --vm-only recurse.lst proc1.lst proc2.lst func1.lst func2.lst closed2.lst trap3.lst retry1.lst
+	$(TARG3) ../samples/vm --vm-only deepcalls.lst frames.lst
 
 test_build: $(TARG3)
 

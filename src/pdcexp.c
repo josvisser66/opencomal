@@ -11,6 +11,7 @@
 /* Routines to calculate the results of expressions */
 
 #include "pdcglob.h"
+#include "pdcbyte.h"
 #include "pdcerr.h"
 #include "pdcmisc.h"
 #include "pdcid.h"
@@ -1163,6 +1164,9 @@ PRIVATE struct {
 PUBLIC void calc_exp(struct expression *exp, void **result,
                      enum VAL_TYPE *type) {
     int i;
+
+    if (bytecode_stats)
+        bytecode_stats->calc_exp++;
 
     if (!exp)
         fatal("Calc_exp finds (null) expression");

@@ -1,0 +1,7 @@
+10 // VM only. Each frame leaves a pending addition on the operand stack.
+20 SYS assert, depth#(10000)=10000
+30 PRINT "Ok"
+40 FUNC depth#(n#) CLOSED
+50   IF n#=0 THEN RETURN 0
+60   RETURN 1+depth#(n#-1)
+70 ENDFUNC
