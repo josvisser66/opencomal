@@ -1,0 +1,12 @@
+10 TRAP
+20   x#:=1+finish#
+30 HANDLER
+40   PRINT "Unexpected error"
+50 ENDTRAP
+60 SYS assert, FALSE
+70 FUNC finish#
+80   TRAP
+90     END
+100   ENDTRAP
+110   RETURN 42
+120 ENDFUNC

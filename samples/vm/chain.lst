@@ -1,0 +1,13 @@
+10 TRAP
+20   x#:=1+replace#
+30 ENDTRAP
+40 SYS assert, FALSE
+50 FUNC replace# CLOSED
+60   TRAP
+70     RUN target$+".sq"
+80   ENDTRAP
+90   RETURN 42
+100 ENDFUNC
+110 FUNC target$
+120   RETURN "end"
+130 ENDFUNC

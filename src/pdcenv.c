@@ -18,6 +18,7 @@
 #include "pdcmod.h"
 #include "pdcsym.h"
 #include "pdcbyte.h"
+#include "pdcenv.h"
 
 #ifndef OS_MSDOS
 #include <unistd.h>
@@ -47,6 +48,7 @@ PUBLIC struct comal_env *env_new(char *name) {
     work->con_inhibited = 0;
     work->running = 0;
     work->fileroot = NULL;
+    work->vm = NULL;
     work->bytecode_data = NULL;
     work->bytecode_size = 0;
     work->bytecode_exprs = NULL;
@@ -88,9 +90,18 @@ PUBLIC struct comal_env *env_find(char *name) {
 
 
 PUBLIC void clean_runenv(struct comal_env *env) {
+    env->lasterr = 0;
+    mem_free(env->lasterrmsg);
+    env->lasterrmsg = my_strdup(MISC_POOL, copyright);
+    finish_runenv(env);
+}
+
+/* End a run while keeping ERR and ERRLINE available for diagnostics. */
+PUBLIC void finish_runenv(struct comal_env *env) {
     struct file_rec *fwalk = curenv->fileroot;
     struct comal_line *walk;
 
+    bytecode_cancel(env);
     if (comal_debug)
         my_printf(MSG_DEBUG, 1, "Cleaning runenv");
 
@@ -104,10 +115,8 @@ PUBLIC void clean_runenv(struct comal_env *env) {
                 walk->lc.pfrec.staticenv = NULL;
             }
 
-    env->lasterr = 0;
-    mem_free(env->lasterrmsg);
-    env->lasterrmsg = my_strdup(MISC_POOL, copyright);
-    env->errline = 0;
+    env->curline = NULL;
+    env->errline = NULL;
     env->escallowed = 1;
     env->nrtraps = 0;
     env->running = 0;

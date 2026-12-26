@@ -1,0 +1,48 @@
+10 // A variable hides a function only where that variable is visible.
+20 SYS assert, twice#(3)=6
+30 shadow
+40 SYS assert, twice#(3)=6
+50 DIM values#(2)
+60 values#(2):=5
+70 x#:=10
+80 outer(1)
+90 outer(2)
+100 SYS assert, x#=13, values#(2)=8
+110 SYS assert, nested#(10)=55
+120 PRINT "Ok"
+130 FUNC twice#(n#)
+140   RETURN n#*2
+150 ENDFUNC
+160 PROC shadow CLOSED
+170   DIM twice#(3)
+180   twice#(3):=17
+190   SYS assert, twice#(3)=17
+200 ENDPROC
+210 PROC outer(n#) CLOSED
+220   IMPORT x#, values#()
+230   base#:=n#+10
+240   inner
+250   SYS assert, read#=base#
+260   PROC inner CLOSED
+270     IMPORT x#, values#(), n#
+280     STATIC count#
+290     count#:+1
+300     SYS assert, count#=n#
+310     x#:+count#
+320     values#(2):+count#
+330     SYS assert, read#=n#+10
+340   ENDPROC
+350   FUNC read#
+360     RETURN base#
+370   ENDFUNC
+380 ENDPROC
+390 FUNC read#
+400   RETURN -1
+410 ENDFUNC
+420 FUNC nested#(n#) CLOSED
+430   IF n#=0 THEN RETURN 0
+440   RETURN nested#(n#-1)+parent#
+450   FUNC parent#
+460     RETURN n#
+470   ENDFUNC
+480 ENDFUNC

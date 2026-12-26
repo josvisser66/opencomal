@@ -11,7 +11,8 @@
 SOURCES=lex.yy.c pdccloop.c pdccmd.c pdcenv.c pdcexec.c pdcexp.c pdcext.c \
 	pdcfree.c pdcid.c pdclexs.c pdclinux.c pdclist.c pdcmain.c pdcmem.c \
 	pdcmisc.c pdcpars.tab.c pdcparss.c pdcprog.c pdcrun.c pdcscan.c \
-	pdcseg.c pdcsqash.c pdcstr.c pdcsym.c pdcval.c pdcmod.c pdcbyte.c
+	pdcseg.c pdcsqash.c pdcstr.c pdcsym.c pdcval.c pdcmod.c pdcbyte.c \
+	pdctests.c
 DEPS=$(SOURCES:.c=.d)
 
 TARG1=../bin/opencomal
@@ -80,9 +81,13 @@ tests: test_vm
 	$(TARG3) ../samples/tests
 
 test_vm: test_build
-	$(TARG3) ../samples/tests --diff recurse.lst
-	$(TARG3) ../samples/tests --vm-only recurse.lst proc1.lst proc2.lst func1.lst func2.lst closed2.lst trap3.lst retry1.lst
-	$(TARG3) ../samples/vm --vm-only deepcalls.lst frames.lst
+	$(TARG3) ../samples/tests --diff recurse.lst run1.lst stop1.lst
+	$(TARG3) ../samples/tests --vm-only recurse.lst proc1.lst proc2.lst func1.lst func2.lst \
+		proc5.lst closed2.lst local1.lst import1.lst import2.lst for1.lst loop1.lst \
+		trap3.lst retry1.lst run1.lst
+	$(TARG3) ../samples/vm --vm-only deepcalls.lst frames.lst scopes.lst loops.lst \
+		transfers.lst end.lst chain.lst
+	$(TARG3) ../samples/vm --vm-only --escape suspend.lst
 
 test_build: $(TARG3)
 

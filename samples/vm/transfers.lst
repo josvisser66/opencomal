@@ -1,0 +1,61 @@
+10 // EXIT must remove every crossed handler, leaving the caller's TRAP.
+20 x#:=42
+30 TRAP
+40   LOOP
+50     TRAP
+60       TRAP
+70         EXIT WHEN FALSE
+80         x#:+1
+90         EXIT WHEN TRUE
+100       HANDLER
+110         x#:=0
+120       ENDTRAP
+130     HANDLER
+140       x#:=0
+150     ENDTRAP
+160     EXIT
+170   ENDLOOP
+180   x#:-1
+190   fail
+200 HANDLER
+210   caught#:=ERR
+220   where#:=ERRLINE
+230 ENDTRAP
+240 SYS assert, caught#=10, where#=590, x#=42
+250 TRAP
+260   TRAP
+270     fail
+280   HANDLER
+290     x#:=1/0
+300   ENDTRAP
+310 HANDLER
+320   where#:=ERRLINE
+330 ENDTRAP
+340 SYS assert, where#=290, x#=42
+350 LOOP
+360   TRAP
+370     fail
+380   HANDLER
+390     EXIT
+400   ENDTRAP
+410 ENDLOOP
+420 SYS assert, x#=42
+430 attempts#:=0
+440 TRAP
+450   attempts#:+1
+460   IF attempts#=1 THEN fail
+470 HANDLER
+480   TRAP
+490     RETRY
+500   ENDTRAP
+510 ENDTRAP
+520 SYS assert, attempts#=2
+530 PRINT "Ok"
+540 PROC fail CLOSED
+550   x#:=99
+560   TRAP
+570     x#:=1/0
+580   HANDLER
+590     x#:=1/0
+600   ENDTRAP
+610 ENDPROC

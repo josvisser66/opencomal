@@ -18,7 +18,7 @@ extern struct sym_env *sym_newenv(int closed, struct sym_env *prev,
 
 extern struct sym_env *search_env(char *name, struct sym_env *start);
 
-extern struct sym_env *search_env_level(int level, struct sym_env *start);
+extern struct sym_env *sym_parent(struct sym_env *env);
 
 extern struct sym_env *sym_newvarenv(struct sym_env *env);
 

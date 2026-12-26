@@ -19,6 +19,10 @@ extern void exec_proc_call(struct comal_line *line);
 
 extern int exec_return_stmt(struct comal_line *line);
 
+extern void import_item(struct id_rec *source, struct id_rec *id, int array);
+
+extern void check_run_changes(void);
+
 extern void exec_import_stmt(struct comal_line *line);
 
 extern void exec_run(struct comal_line *line);

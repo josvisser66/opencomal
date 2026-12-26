@@ -14,6 +14,8 @@ extern struct comal_env *env_new(char *name);
 
 extern struct comal_env *env_find(char *name);
 
+extern void finish_runenv(struct comal_env *env);
+
 extern void clean_runenv(struct comal_env *env);
 
 extern void clear_env(struct comal_env *env);

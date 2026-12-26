@@ -287,6 +287,8 @@ PRIVATE int cmd_cont(struct comal_line *line) {
     if (curenv->running != HALTED)
         run_error(CMD_ERR, "CONtinuation not possible");
 
+    if (bytecode_continue())
+        return 0;
     return contSYM;
 }
 
@@ -440,8 +442,13 @@ PRIVATE void cmd_env_list() {
 PRIVATE int cmd_env(struct comal_line *line) {
     if (line->lc.id == NULL)
         cmd_env_list();
-    else
-        curenv = env_find(line->lc.id->id_name);
+    else {
+        struct comal_env *next = env_find(line->lc.id->id_name);
+        /* RUN_POOL is shared between environments. */
+        if (next != curenv && curenv->vm)
+            clean_runenv(curenv);
+        curenv = next;
+    }
 
     return 0;
 }

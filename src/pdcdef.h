@@ -103,7 +103,8 @@ struct sym_item {
 
 
 struct sym_env {
-    struct sym_env *prev;
+    struct sym_env *prev;       /* dynamic caller, also used by named IMPORT */
+    struct sym_env *lexical;    /* enclosing activation for compiled routines */
     struct sym_env *aliasenv;
     int closed;
     struct sym_item *itemroot;
@@ -424,6 +425,7 @@ struct comal_env {
     struct exp_list *dataeptr;
     struct file_rec *fileroot;
     struct mem_pool *program_pool;
+    struct bc_vm *vm;
     unsigned char *bytecode_data;
     unsigned long bytecode_size;
     struct expression **bytecode_exprs;

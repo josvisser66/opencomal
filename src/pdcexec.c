@@ -1789,65 +1789,51 @@ PUBLIC void exec_select_input(struct comal_line *line) {
 }
 
 
-PUBLIC void exec_import_stmt(struct comal_line *line) {
-    struct import_list *work = line->lc.importrec.importroot;
-    struct sym_item *importsym;
+/* Share the binding rules with the VM. The caller selects each item. */
+PUBLIC void import_item(struct id_rec *source, struct id_rec *id, int array) {
+    struct sym_item *symbol;
     struct var_item *var;
     struct sym_env *env;
     static int import_warning = 1;
 
-    if (line->lc.importrec.id)
-        env =
-                search_env(line->lc.importrec.id->id_name,
-                           curenv->curenv->prev);
+    if (source)
+        env = search_env(source->id_name, curenv->curenv->prev);
     else
-        env =
-                search_env_level(curenv->curenv->curproc->lc.pfrec.
-                        level - 1, curenv->curenv);
-
+        env = sym_parent(curenv->curenv);
     if (!env)
         run_error(IMPORT_ERR, "Environment not found");
 
-    while (work) {
-        importsym = sym_search(env, work->id, S_VAR);
-
-        if (!importsym) {
-            /* UniComal compatibility; IMPORT of PROC/FUNC */
-            if (!routine_search_horse(work->id, procSYM, curenv->curenv->curproc) &&
-                !routine_search_horse(work->id, funcSYM, curenv->curenv->curproc))
-                run_error(IMPORT_ERR,
-                          "IMPORTable item \"%s\" not found",
-                          work->id->id_name);
-            else if (import_warning) {
-                puts_line(MSG_DIALOG, line);
-                my_printf(MSG_DIALOG, 1, "Warning: IMPORT of PROC/FUNC not necessary in OpenComal");
-                import_warning = 0;
-            }
-        } else {
-
-            var = importsym->data.var;
-
-            if (var->array && !work->array)
-                run_error(IMPORT_ERR,
-                          "IMPORTable symbol %s is an array",
-                          work->id->id_name);
-            else if (!var->array && work->array)
-                run_error(IMPORT_ERR,
-                          "IMPORTable symbol %s is not an array",
-                          work->id->id_name);
-
-            var =
-                    var_refvar(var, var->array ? V_ARRAY : var->type, var->strlen,
-                               &var->data);
-
-            if (!sym_enter(curenv->curenv, work->id, S_VAR, var))
-                run_error(IMPORT_ERR,
-                          "IMPORTable symbol %s already present in this environment",
-                          work->id->id_name);
+    symbol = sym_search(env, id, S_VAR);
+    if (!symbol) {
+        /* UniComal compatibility; IMPORT of PROC/FUNC */
+        if (!routine_search_horse(id, procSYM, curenv->curenv->curproc) &&
+            !routine_search_horse(id, funcSYM, curenv->curenv->curproc))
+            run_error(IMPORT_ERR, "IMPORTable item \"%s\" not found", id->id_name);
+        if (import_warning) {
+            puts_line(MSG_DIALOG, curenv->curline);
+            my_printf(MSG_DIALOG, 1, "Warning: IMPORT of PROC/FUNC not necessary in OpenComal");
+            import_warning = 0;
         }
-
-        work = work->next;
+        return;
     }
+
+    var = symbol->data.var;
+    if (var->array && !array)
+        run_error(IMPORT_ERR, "IMPORTable symbol %s is an array", id->id_name);
+    if (!var->array && array)
+        run_error(IMPORT_ERR, "IMPORTable symbol %s is not an array", id->id_name);
+
+    /* Re-importing an alias must still address the original storage. */
+    var = var_refvar(var, var->array ? V_ARRAY : var->type, var->strlen, var_data(var));
+    if (!sym_enter(curenv->curenv, id, S_VAR, var))
+        run_error(IMPORT_ERR, "IMPORTable symbol %s already present in this environment",
+                  id->id_name);
+}
+
+PUBLIC void exec_import_stmt(struct comal_line *line) {
+    struct import_list *item;
+    for (item = line->lc.importrec.importroot; item; item = item->next)
+        import_item(line->lc.importrec.id, item->id, item->array);
 }
 
 
@@ -2048,11 +2034,7 @@ PUBLIC void exec_input(struct comal_line *line) {
 }
 
 
-PUBLIC void exec_run(struct comal_line *line) {
-    extern char *runfilename;
-    struct string *result;
-    enum VAL_TYPE type;
-
+PUBLIC void check_run_changes(void) {
     if (curenv->changed) {
         puts_line(MSG_DIALOG, curenv->curline);
 
@@ -2062,7 +2044,14 @@ PUBLIC void exec_run(struct comal_line *line) {
                  0))
             run_error(RUN_ERR, "RUN aborted");
     }
+}
 
+PUBLIC void exec_run(struct comal_line *line) {
+    extern char *runfilename;
+    struct string *result;
+    enum VAL_TYPE type;
+
+    check_run_changes();
     calc_exp(line->lc.exp, (void **) &result, &type);
     runfilename = my_strdup(MISC_POOL, result->s);
     mem_free(result);

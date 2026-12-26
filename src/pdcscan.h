@@ -16,3 +16,6 @@ extern void prog_structure_scan(void);
 extern int scan_nescessary(struct comal_line *line);
 
 extern int assess_scan(struct comal_line *line);
+
+extern struct comal_line *scan_find_routine(struct id_rec *id, int type,
+                                             struct comal_line *curproc);

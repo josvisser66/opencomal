@@ -2,10 +2,18 @@
 
 ## Direct execution
 
-The VM compiles main and eligible top-level PROC and FUNC bodies. The
+The VM compiles main and eligible top-level and nested PROC and FUNC bodies. The
 compiler emits CALL, RET and RET_VALUE for direct calls with scalar value
 parameters. Function fall-through raises NORETURN_ERR. Plain PRINT and
-SYS assert evaluate their arguments as bytecode in source order.
+SYS assert evaluate their arguments as bytecode in source order. SYS
+env_changed accepts a compiled integer argument.
+
+The VM uses the scanner's lexical declaration lookup and explicit parent
+links for OPEN, CLOSED, LOCAL and STATIC. IMPORT binds each item through a
+shared symbol service. Each activation has its own FOR limits and steps.
+EXIT, RETRY, TRAP and TRAP ESC execute in the dispatch loop. STOP and escape
+suspend the VM for CON. END and RUN return to the driver for cleanup and,
+for RUN, replacement of the program.
 
 `make -C src test_vm` checks the migrated examples for indirect interpreter
 entries as well as stack balance. The static unsupported-feature report
@@ -14,19 +22,18 @@ interpreter indirectly.
 
 ## Remaining interpreter dependencies
 
-- `bc_direct_routine` leaves nested routines and their containing routines,
-  modules, externals, array parameters and REF, NAME and routine parameters
-  on the compatibility path. Bodies with FOR, RUN or unsupported forms also
-  remain there. FOR bounds and steps need activation-local storage.
+- `bc_direct_routine` excludes modules, externals, array parameters,
+  REF, NAME and routine parameters, bodies with unsupported statements
+  and declarations nested in an excluded routine.
 - `EXEC_CALL` invokes `exec_proc_call` for unresolved procedure calls.
   `EXPR_NATIVE` uses `calc_exp` for remaining function and array expressions
   and SYS expressions. A compiled body may contain these operations.
+  Direct CALL checks variable shadowing after evaluating arguments.
+  Earlier binding and indirect calls are part of milestone 3.
 - Module initializers still run via `mod_initall` and `exec_mod_init`.
 - Modified PRINT, most SYS statements, file operations, READ, INPUT,
-  WRITE and other statement helpers can evaluate syntax trees. IMPORT
-  uses interpreter scope metadata. RUN uses `exec_run` to restart.
-- `EXIT_TOP` and `RETRY_TOP` handle transfers outside compiled scopes.
-  Branches leaving a TRAP need explicit handling of abandoned scopes.
+  WRITE and other statement helpers can evaluate syntax trees. Transfers
+  within interpreted routines still use interpreter control flow.
 - Source lines still supply diagnostics and declaration metadata. Saved
   bytecode is not yet an independent executable image.
 

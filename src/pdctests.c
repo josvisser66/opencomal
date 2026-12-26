@@ -17,6 +17,8 @@
 #include "pdcscan.h"
 #include "pdcsqash.h"
 #include "pdcbyte.h"
+#include "pdccloop.h"
+#include "pdcext.h"
 
 #ifdef MSDOS
 #include <io.h>
@@ -129,10 +131,8 @@ PRIVATE int skip_diff_name(const char *path) {
             "end1.sq",
             "eof()1.sq",
             "random1.sq",
-            "run1.sq",
             "selin1.sq",
             "selout1.sq",
-            "stop1.sq",
             "sysinout.sq",
             "write1.sq"
     };
@@ -542,6 +542,19 @@ PRIVATE int run_loaded(int bytecode_mode, int *restart_code_out,
             bytecode_compiler();
             compile_seconds += now_seconds() - started;
             bytecode_run();
+            /* Use the same command path as the prompt. Strict programs get
+             * an automatic CON, ordinary tests supply commands via SYSIN. */
+            while (curenv->vm && curenv->running == HALTED) {
+                jmp_buf command_errbuf;
+                char input[MAX_LINELEN] = "con";
+                if (!bytecode_stats && !ext_get(MSG_DIALOG, input, sizeof(input), NULL)) {
+                    fail = 1;
+                    break;
+                }
+                memcpy(command_errbuf, ERRBUF, sizeof(ERRBUF));
+                process_comal_line(crunch_line(input));
+                memcpy(ERRBUF, command_errbuf, sizeof(ERRBUF));
+            }
         } else
             prog_run();
     }
@@ -852,31 +865,57 @@ PRIVATE int run_diff_test(char *filename, char *capture_dir,
     return fail;
 }
 
+/* Inject one escape while masked and one after TRAP ESC+. */
+PRIVATE int escape_phase;
+
+PRIVATE int test_escape(void) {
+    if ((escape_phase == 0 && !curenv->escallowed) ||
+        (escape_phase == 1 && curenv->escallowed)) {
+        escape_phase++;
+        return 1;
+    }
+    return 0;
+}
+
 /* Run only the compiled program so recursion tests can exceed the C stack.
  * Sample depths before the VM's final cleanup, including on a failed run. */
 PRIVATE int run_vm_only(char *test_dir, int argc, char *argv[]) {
     int i, fail = 0;
     char old_cwd[PATH_MAX];
+    int inject = strcmp(argv[3], "--escape") == 0;
+
+    if (inject && argc < 5) {
+        fputs("Please specify a program for --escape\n", stderr);
+        return 1;
+    }
 
     EXIT_WHEN(!getcwd(old_cwd, sizeof(old_cwd)), "getcwd", "run_vm_only");
     EXIT_WHEN(chdir(test_dir) < 0, test_dir, "chdir");
-    for (i = 3; i < argc; i++) {
+    for (i = 3 + inject; i < argc; i++) {
         struct bc_run_stats stats = {0};
         char filename[PATH_MAX];
         int failed;
 
         resolve_diff_test_filename(argv[i], test_dir, filename, sizeof(filename));
         prog_load(filename);
+        if (inject) {
+            escape_phase = 0;
+            stats.poll_escape = test_escape;
+        }
         bytecode_stats = &stats;
         failed = run_loaded(1, NULL, NULL);
         bytecode_stats = NULL;
+        if (inject)
+            failed |= escape_phase != 2 || stats.escapes != 1;
+        failed |= curenv->vm != NULL || curenv->running == HALTED;
         failed |= !stats.halted || stats.exec_line || stats.exec_call || stats.calc_exp
                   || stats.final_values || stats.final_frames || stats.final_traps;
         printf("%s %s calls=%lu returns=%lu peak=%lu values=%lu frames=%lu traps=%lu "
-               "exec_line=%lu exec_call=%lu calc_exp=%lu\n",
+               "exec_line=%lu exec_call=%lu calc_exp=%lu stops=%lu escapes=%lu chains=%lu\n",
                argv[i], failed ? "FAIL" : "OK", stats.calls, stats.returns,
                stats.peak_frames, stats.final_values, stats.final_frames,
-               stats.final_traps, stats.exec_line, stats.exec_call, stats.calc_exp);
+               stats.final_traps, stats.exec_line, stats.exec_call, stats.calc_exp,
+               stats.stops, stats.escapes, stats.chains);
         fail |= failed;
         prog_new();
         mem_freepool(PARSE_POOL);
@@ -1106,7 +1145,7 @@ PUBLIC int main(int argc, char *argv[]) {
 
     if (argc > 2 && strcmp(argv[2], "--vm-only") == 0) {
         if (argc < 4) {
-            fputs("Usage: opencomal_tests <dir> --vm-only <test> ...\n", stderr);
+            fputs("Usage: opencomal_tests <dir> --vm-only [--escape] <test> ...\n", stderr);
             return 1;
         }
         vm_only = 1;

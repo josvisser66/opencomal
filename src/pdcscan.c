@@ -144,8 +144,8 @@ PRIVATE struct comal_line *routine_search_horse(struct id_rec *id,
 }
 
 
-PRIVATE struct comal_line *routine_search(struct id_rec *id, int type,
-                                          struct comal_line *curproc) {
+PUBLIC struct comal_line *scan_find_routine(struct id_rec *id, int type,
+                                             struct comal_line *curproc) {
     struct comal_line *procline = NULL;
     struct comal_line *father = curproc;
 
@@ -264,8 +264,7 @@ PRIVATE int scan_pass4(struct seg_des *seg, char *errtxt,
         } else if (theline->cmd == execSYM) {
             proccall = &theline->lc.exp->e.expid;
 
-            if (!routine_search
-                    (proccall->id, procSYM, procline)) {
+            if (!scan_find_routine(proccall->id, procSYM, procline)) {
                 procfound = 0;
 
                 if (procline) {

@@ -1,0 +1,28 @@
+10 // Recursive OPEN calls must not share FOR bounds or steps.
+20 i#:=99
+30 SYS assert, total#(5)=120, i#=99
+40 TRAP
+50   FOR f:=1 TO 2 STEP 0 DO
+60     SYS assert, FALSE
+70   ENDFOR f
+80 HANDLER
+90   caught#:=ERR
+100   where#:=ERRLINE
+110 ENDTRAP
+120 SYS assert, caught#=18, where#=50
+130 TRAP
+140   FOR j#:=3 DOWNTO 1 STEP 0.5 DO SYS assert, FALSE
+150 HANDLER
+160   caught#:=ERR
+170   where#:=ERRLINE
+180 ENDTRAP
+190 SYS assert, caught#=18, where#=140
+200 PRINT "Ok"
+210 FUNC total#(n#)
+220   LOCAL i#, sum#
+230   IF n#=0 THEN RETURN 1
+240   FOR i#:=n# TO n#*n# STEP n# DO
+250     sum#:+total#(n#-1)
+260   ENDFOR i#
+270   RETURN sum#
+280 ENDFUNC

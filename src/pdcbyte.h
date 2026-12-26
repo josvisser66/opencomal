@@ -14,8 +14,10 @@
 struct bc_run_stats {
     unsigned long exec_line, exec_call, calc_exp;
     unsigned long calls, returns, peak_frames;
+    unsigned long stops, escapes, chains;
     unsigned long final_values, final_frames, final_traps;
     int halted;
+    int (*poll_escape)(void);  /* optional deterministic input for tests */
 };
 
 extern struct bc_run_stats *bytecode_stats;
@@ -29,3 +31,7 @@ extern void bytecode_list(void);
 extern void bytecode_save(const char *filename);
 
 extern void bytecode_run(void);
+
+extern int bytecode_continue(void);
+
+extern void bytecode_cancel(struct comal_env *env);

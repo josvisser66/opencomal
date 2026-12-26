@@ -30,6 +30,7 @@ PUBLIC struct sym_env *sym_newenv(int closed, struct sym_env *prev,
     }
 
     work->prev = prev;
+    work->lexical = NULL;
     work->aliasenv = alias;
     work->closed = closed;
     work->itemroot = NULL;
@@ -50,26 +51,24 @@ PUBLIC struct sym_env *search_env(char *name, struct sym_env *start) {
 }
 
 
-PUBLIC struct sym_env *search_env_level(int level, struct sym_env *start) {
-    struct sym_env *work = start;
+PUBLIC struct sym_env *sym_parent(struct sym_env *env) {
+    struct sym_env *parent;
+    int level;
 
-    while (work && proclevel(work->curproc) > level)
-        work = work->prev;
+    if (env->lexical)
+        return env->lexical;
 
-    return work;
+    /* Interpreted calls identify the enclosing activation by nesting level. */
+    level = proclevel(env->curproc);
+    parent = env->prev;
+    while (parent && proclevel(parent->curproc) >= level)
+        parent = parent->prev;
+    return parent;
 }
 
-
 PUBLIC struct sym_env *sym_newvarenv(struct sym_env *env) {
-    int level = proclevel(env->curproc);
-
-    while (!env->closed) {
-        level--;
-
-        while (proclevel(env->curproc) != level)
-            env = env->prev;
-    }
-
+    while (!env->closed)
+        env = sym_parent(env);
     return env;
 }
 
@@ -154,19 +153,13 @@ PRIVATE struct sym_item *search_horse(struct sym_env *env,
 
 PUBLIC struct sym_item *sym_search(struct sym_env *env, struct id_rec *id,
                                    enum SYM_TYPE type) {
-    int level = proclevel(env->curproc);
     struct sym_item *ret;
 
-    while (1 == 1) {
+    for (;;) {
         ret = search_horse(env, id, type);
-
         if (ret || env->closed)
             break;
-
-        level--;
-
-        while (proclevel(env->curproc) > level)
-            env = env->prev;
+        env = sym_parent(env);
     }
 
     if (comal_debug)

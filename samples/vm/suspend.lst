@@ -1,0 +1,20 @@
+10 // Simulate masked and enabled escapes in the middle of a function call.
+20 x#:=8
+30 SYS assert, 10+paused#(4)=16, x#=8
+40 PRINT "Ok"
+50 FUNC paused#(x#) CLOSED
+60   TRAP
+70     TRAP ESC-
+80     FOR i#:=1 TO 20 DO x#:+1
+90     TRAP ESC+
+100     FOR i#:=1 TO 20 DO x#:-1
+110     STOP "first"
+120     x#:+1
+130     x#:=1/0
+140   HANDLER
+150     SYS assert, ERRLINE=130
+160     STOP "second"
+170     x#:+1
+180   ENDTRAP
+190   RETURN x#
+200 ENDFUNC

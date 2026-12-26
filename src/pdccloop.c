@@ -109,8 +109,7 @@ PUBLIC void comal_loop(int newstate) {
     curenv->running = newstate;
 
     do {
-        if (curenv->running == HALTED)
-            prompt = "(halted)$ ";
+        prompt = curenv->running == HALTED ? "(halted)$ " : "$ ";
 
         autolist();
 

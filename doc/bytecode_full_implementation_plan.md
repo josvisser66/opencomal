@@ -63,24 +63,25 @@ CLIST
 CRUN
 ```
 
-The current direct-call subset covers top-level routines with scalar value
-parameters and supported bodies. Nested declarations, FOR and RUN in routine
-bodies, externals, array parameters, REF, NAME and routine parameters remain
-on compatibility paths. See [the inventory](bytecode_native_line_status.md).
-The scanner and symbol environments still rely on the parsed program.
-
-### 2. Control transfers and scope
+### 2. Control transfers and scope (complete for direct scalar routines)
 
 - [x] Restore the caller's environment and stack depths on normal return
   and trapped errors from direct calls. Exercise trap3 and retry1.
-- [ ] Handle EXIT across nested TRAPs and test errors in nested handlers.
-  Specify visibility after a CLOSED procedure raises an error. The VM
-  restores the caller, while the interpreter can expose the callee's local.
-- [ ] Complete nested lexical resolution, OPEN/CLOSED, LOCAL, STATIC,
+- [x] Handle EXIT across nested TRAPs and test errors in nested handlers.
+  A caller's handler sees its own bindings after an error in a CLOSED
+  callee. ERRLINE still identifies the failing statement in the callee.
+  The VM test checks this directly because RUN can expose the callee's local.
+- [x] Complete nested lexical resolution, OPEN/CLOSED, LOCAL, STATIC,
   IMPORT and per-activation FOR temporaries. Test proc5, closed2, import2,
   array/function shadowing, STEP 0 and recursive loops.
-- [ ] Support TRAP ESC, STOP, escape, CON, END and RUN through driver
-  actions with explicit continuation and cleanup rules.
+- [x] Support TRAP ESC, STOP, escape, CON, END and RUN through driver
+  actions. STOP resumes after the statement. Escape resumes at the pending
+  instruction. END and RUN discard the old continuation. A program RUN
+  compiles the replacement program and continues in the same driver.
+
+The [runtime guide](bytecode.md) describes continuation invalidation and
+ownership. See [the inventory](bytecode_native_line_status.md) for calls
+and statements that can still enter the interpreter.
 
 ### 3. Complete call semantics
 
@@ -116,6 +117,29 @@ Update the milestone checkboxes, date, compatibility inventory and newest
 session entry with changes, evidence and the next concrete step.
 
 ## Session log
+
+### 2026-12-26 (Control transfers and scope)
+
+- Shared lexical lookup with the scanner. OCB1 1.2 records the parent
+  routine and numeric temporary count. Frames keep separate links to the
+  dynamic caller and lexical parent. IMPORT binds individual aliases and
+  recursive FOR loops have private limits and steps.
+- EXIT closes the intervening TRAPs. Handler errors propagate to the next
+  armed trap. RETRY can cross a nested protected region. STOP and escape
+  return to the prompt with a suspended VM. CON installs a fresh error
+  boundary. END, RUN and cancellation release the old VM before run storage
+  or source lines can disappear.
+- Built all targets and ran `make -C src tests`. All 23 strict programs
+  finished with zero interpreter entries and empty stacks. The suspension
+  test resumed twice after STOP and once after a simulated escape. At the
+  prompt, inspecting locals worked and editing a line inhibited CON.
+- Added run1 and stop1 to the differential suite. `--diff-all` matched
+  100 programs and skipped 7. Two `--asan-repeat` iterations completed
+  without a sanitizer report. The three shared assertion failures recorded
+  below remain visible in the ordinary suite.
+- Next, resolve the binding before evaluating actual arguments. Start with
+  one checked storage location per REF argument, including array elements
+  with side effects in their indices.
 
 ### 2026-12-26 (Direct scalar calls)
 
