@@ -25,6 +25,8 @@
 #include "pdcbyte.h"
 #include "pdcmod.h"
 #include "pdcseg.h"
+#include "pdcsqash.h"
+#include "pdcext.h"
 #include "pdcscan.h"
 
 #include <errno.h>
@@ -106,7 +108,7 @@ PUBLIC struct bc_run_stats *bytecode_stats;
 #define BC_OP_INPUT        0x57
 #define BC_OP_READ         0x58
 #define BC_OP_WRITE        0x59
-#define BC_OP_PRINT_STMT   0x5A
+#define BC_OP_USING        0x5A
 #define BC_OP_RESTORE      0x5B
 #define BC_OP_PAGE         0x5C
 #define BC_OP_COPY         0x5D
@@ -119,9 +121,9 @@ PUBLIC struct bc_run_stats *bytecode_stats;
 #define BC_OP_TRAP_DISARM  0x78
 #define BC_OP_TRAP_END     0x79
 #define BC_OP_RETRY        0x7A
-#define BC_OP_EXEC_CALL    0x7B
+#define BC_OP_LINK         0x7B
 #define BC_OP_IMPORT       0x7D
-#define BC_OP_EXPR_NATIVE  0x7E
+#define BC_OP_SYS_VALUE    0x7E
 #define BC_OP_CALL         0x80
 #define BC_OP_RET          0x81
 #define BC_OP_RET_VALUE    0x82
@@ -139,16 +141,27 @@ PUBLIC struct bc_run_stats *bytecode_stats;
 #define BC_OP_ARG_END      0x8E
 #define BC_OP_DATA_VALUE   0x8F
 #define BC_OP_DATA_NEXT    0x90
+#define BC_OP_CHECK_OPEN   0x91
+#define BC_OP_FILE_BEGIN   0x92
+#define BC_OP_POSITION     0x93
+#define BC_OP_INPUT_BEGIN  0x94
+#define BC_OP_IO_END       0x95
+#define BC_OP_FORMAT       0x96
+#define BC_OP_SHORT        0x97
 
 /* RESOLVE flags distinguish whole-array syntax from a bare identifier. */
 #define BC_WHOLE_ARRAY     4
 #define BC_ARG_STRING      1
 #define BC_ARG_LVALUE      2
 #define BC_ARG_SLICE       4
+#define BC_FILE_SLICE      8
 
 #define BC_MAIN            0
 #define BC_PROC            1
 #define BC_FUNC            2
+#define BC_MODULE          3
+#define BC_STATIC_LINK     1
+#define BC_DYNAMIC_LINK    2
 #define BC_ROUTINE_SIZE    44UL
 
 #define BC_CONST_INT       1
@@ -158,7 +171,6 @@ PUBLIC struct bc_run_stats *bytecode_stats;
 #define BC_HEADER_SIZE     48UL
 #define BC_SECTION_SIZE    32UL
 #define BC_INSTR_SIZE      16UL
-#define BC_STMT_LINE_CACHE_SIZE 32U
 #define BC_CLIST_DETAIL_SIZE 256U
 
 struct bc_buf {
@@ -173,7 +185,7 @@ struct bc_line {
     int cmd;
     unsigned long lineptr_idx;
     unsigned long src_str_idx;
-    unsigned long routine_idx;  /* zero for main or a compatibility declaration */
+    unsigned long routine_idx;  /* zero for non-declarations */
     char *text;
 };
 
@@ -224,6 +236,10 @@ struct bc_routine {
     unsigned long start;
     unsigned long end;          /* exclusive */
     unsigned long decl_line;
+    unsigned long exported, link;
+    /* Decoded metadata owned by the code unit, never by the parser. */
+    struct bc_unit *unit, *cached;
+    struct comal_line decl;
 };
 
 enum bc_param_mode { BC_VALUE, BC_REF, BC_NAME, BC_PROC_PARAM, BC_FUNC_PARAM };
@@ -259,7 +275,7 @@ struct bc_ctx {
     unsigned long cap_ids;
     struct comal_line *declaration;
     struct bc_routine *current;
-    int literal_data;
+    int late_binding;
     unsigned long trap_depth;
     struct bc_loop_scope *loop_scopes;
     unsigned long nr_loop_scopes;
@@ -267,12 +283,6 @@ struct bc_ctx {
     unsigned long *retry_arm_pcs;
     unsigned long nr_retry_scopes;
     unsigned long cap_retry_scopes;
-    struct expression **expr_refs;
-    unsigned long nr_expr_refs;
-    unsigned long cap_expr_refs;
-    struct comal_line **stmt_refs;
-    unsigned long nr_stmt_refs;
-    unsigned long cap_stmt_refs;
 };
 
 struct bc_value {
@@ -289,8 +299,9 @@ struct bc_value {
 PRIVATE const char *bc_opcode_name(unsigned int opcode);
 
 PUBLIC void bytecode_invalidate(struct comal_env *env) {
-    if (env && env->vm) {
-        /* No continuation may retain references to edited source. */
+    /* Edits at the prompt invalidate CON. A running SYS obfuscate may
+     * discard the saved bytes safely: the driver owns its decoded unit. */
+    if (env && env->vm && env->running != RUNNING) {
         clean_runenv(env);
         env->running = CMDLOOP;
     }
@@ -298,19 +309,9 @@ PUBLIC void bytecode_invalidate(struct comal_env *env) {
     if (env && env->bytecode_data)
         free(env->bytecode_data);
 
-    if (env && env->bytecode_exprs)
-        free(env->bytecode_exprs);
-
-    if (env && env->bytecode_stmt_refs)
-        free(env->bytecode_stmt_refs);
-
     if (env) {
         env->bytecode_data = NULL;
         env->bytecode_size = 0;
-        env->bytecode_exprs = NULL;
-        env->bytecode_nr_exprs = 0;
-        env->bytecode_stmt_refs = NULL;
-        env->bytecode_nr_stmt_refs = 0;
     }
 }
 
@@ -461,7 +462,7 @@ PRIVATE unsigned long bc_find_line_index(struct bc_line *lines,
     return BC_NONE_IDX;
 }
 
-PRIVATE struct bc_line *bc_collect_lines(unsigned long *nr_lines) {
+PRIVATE struct bc_line *bc_collect_lines(struct comal_line *root, unsigned long *nr_lines) {
     struct comal_line *work;
     struct bc_line *lines;
     unsigned long i;
@@ -469,7 +470,7 @@ PRIVATE struct bc_line *bc_collect_lines(unsigned long *nr_lines) {
     char textbuf[MAX_LINELEN];
     char *bufptr;
 
-    for (work = curenv->progroot; work; work = work->ld->next)
+    for (work = root; work; work = work->ld->next)
         count++;
 
     *nr_lines = count;
@@ -484,7 +485,7 @@ PRIVATE struct bc_line *bc_collect_lines(unsigned long *nr_lines) {
 
     i = 0;
 
-    for (work = curenv->progroot; work; work = work->ld->next) {
+    for (work = root; work; work = work->ld->next) {
         bufptr = textbuf;
         line_list(&bufptr, work);
 
@@ -565,12 +566,6 @@ PRIVATE void bc_ctx_free(struct bc_ctx *ctx) {
 
     if (ctx->retry_arm_pcs)
         free(ctx->retry_arm_pcs);
-
-    if (ctx->expr_refs)
-        free(ctx->expr_refs);
-
-    if (ctx->stmt_refs)
-        free(ctx->stmt_refs);
 
     memset(ctx, 0, sizeof(*ctx));
 }
@@ -707,98 +702,6 @@ PRIVATE void bc_ctx_reserve_ids(struct bc_ctx *ctx, unsigned long add) {
 
     ctx->ids = newids;
     ctx->cap_ids = cap;
-}
-
-PRIVATE void bc_ctx_reserve_expr_refs(struct bc_ctx *ctx, unsigned long add) {
-    unsigned long need;
-    unsigned long cap;
-    struct expression **newrefs;
-
-    if (ctx->nr_expr_refs > ULONG_MAX - add)
-        run_error(COMPILE_ERR, "Bytecode expression reference overflow");
-
-    need = ctx->nr_expr_refs + add;
-
-    if (need <= ctx->cap_expr_refs)
-        return;
-
-    cap = ctx->cap_expr_refs ? ctx->cap_expr_refs : 32;
-
-    while (cap < need) {
-        if (cap > ULONG_MAX / 2) {
-            cap = need;
-            break;
-        }
-
-        cap *= 2;
-    }
-
-    newrefs = (struct expression **) realloc(ctx->expr_refs,
-                                             cap * sizeof(struct expression *));
-
-    if (!newrefs)
-        run_error(COMPILE_ERR, "Out of memory while compiling bytecode");
-
-    ctx->expr_refs = newrefs;
-    ctx->cap_expr_refs = cap;
-}
-
-PRIVATE unsigned long bc_expr_ref_index(struct bc_ctx *ctx, struct expression *exp) {
-    unsigned long i;
-
-    for (i = 0; i < ctx->nr_expr_refs; i++)
-        if (ctx->expr_refs[i] == exp)
-            return i;
-
-    bc_ctx_reserve_expr_refs(ctx, 1);
-    ctx->expr_refs[ctx->nr_expr_refs] = exp;
-    return ctx->nr_expr_refs++;
-}
-
-PRIVATE void bc_ctx_reserve_stmt_refs(struct bc_ctx *ctx, unsigned long add) {
-    unsigned long need;
-    unsigned long cap;
-    struct comal_line **newrefs;
-
-    if (ctx->nr_stmt_refs > ULONG_MAX - add)
-        run_error(COMPILE_ERR, "Bytecode statement reference overflow");
-
-    need = ctx->nr_stmt_refs + add;
-
-    if (need <= ctx->cap_stmt_refs)
-        return;
-
-    cap = ctx->cap_stmt_refs ? ctx->cap_stmt_refs : 32;
-
-    while (cap < need) {
-        if (cap > ULONG_MAX / 2) {
-            cap = need;
-            break;
-        }
-
-        cap *= 2;
-    }
-
-    newrefs = (struct comal_line **) realloc(ctx->stmt_refs,
-                                             cap * sizeof(struct comal_line *));
-
-    if (!newrefs)
-        run_error(COMPILE_ERR, "Out of memory while compiling bytecode");
-
-    ctx->stmt_refs = newrefs;
-    ctx->cap_stmt_refs = cap;
-}
-
-PRIVATE unsigned long bc_stmt_ref_index(struct bc_ctx *ctx, struct comal_line *line) {
-    unsigned long i;
-
-    for (i = 0; i < ctx->nr_stmt_refs; i++)
-        if (ctx->stmt_refs[i] == line)
-            return i;
-
-    bc_ctx_reserve_stmt_refs(ctx, 1);
-    ctx->stmt_refs[ctx->nr_stmt_refs] = line;
-    return ctx->nr_stmt_refs++;
 }
 
 PRIVATE unsigned long bc_string_index(struct bc_ctx *ctx, const char *s) {
@@ -1000,9 +903,9 @@ PRIVATE void bc_emit_line_instr(struct bc_ctx *ctx, unsigned long line_idx) {
     if (line_idx >= ctx->nr_lines)
         run_error(COMPILE_ERR, "Internal bytecode line index out of range");
 
-    bc_code_emit(ctx, BC_OP_LINE, 2, 0,
+    bc_code_emit(ctx, BC_OP_LINE, 3, 0,
                  ctx->lines[line_idx].lineno,
-                 ctx->lines[line_idx].src_str_idx, 0);
+                 ctx->lines[line_idx].src_str_idx, line_idx);
 }
 
 PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp);
@@ -1628,9 +1531,7 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
         case inputSYM:
         case readSYM:
         case writeSYM:
-            /* Lower long-form statements to dedicated opcodes.
-             * Short-form variants keep fallback behavior for now. */
-            return !short_form;
+            return 1;
 
         case restoreSYM:
             return 1;
@@ -1663,12 +1564,6 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
     }
 }
 
-PRIVATE void bc_compile_native_expr(struct bc_ctx *ctx, struct expression *exp) {
-    bc_code_emit(ctx, BC_OP_EXPR_NATIVE, 1, 0, bc_expr_ref_index(ctx, exp), 0, 0);
-}
-
-/* Resolve the nearest declaration even when it needs compatibility binding.
- * A local declaration must hide a same-named compiled global. */
 PRIVATE unsigned long bc_routine_index(struct bc_ctx *ctx, struct comal_line *decl) {
     unsigned long i = bc_find_line_index(ctx->lines, ctx->nr_lines, decl);
     return i == BC_NONE_IDX ? 0 : ctx->lines[i].routine_idx;
@@ -1689,59 +1584,24 @@ PRIVATE int bc_indirect(struct bc_ctx *ctx, struct id_rec *id, int kind) {
     return 0;
 }
 
-/* An external or otherwise uncompiled callback has no VM entry point yet.
- * Keep the enclosing call on the compatibility path before emitting any
- * argument code. An indirect callee can require either kind of handle. */
-PRIVATE int bc_legacy_callback(struct bc_ctx *ctx, struct exp_list *args,
-                                struct bc_routine *r, int indirect) {
-    unsigned long i;
-    for (i = 0; args && (indirect || i < r->param_count); i++, args = args->next) {
-        unsigned int mode = indirect ? BC_VALUE : ctx->routines.params[r->first_param + i].mode;
-        struct expression *exp = bc_strip_exp_wrapper(args->exp);
-        struct id_rec *id;
-        struct comal_line *decl;
-
-        if ((exp->optype != T_ID && exp->optype != T_SID) || exp->e.expid.exproot)
-            continue;
-        id = exp->e.expid.id;
-        if ((indirect || mode == BC_PROC_PARAM) && !bc_indirect(ctx, id, procSYM)) {
-            decl = scan_find_routine(id, procSYM, ctx->declaration);
-            if (decl && !bc_routine_index(ctx, decl))
-                return 1;
-        }
-        if ((indirect || mode == BC_FUNC_PARAM) && !bc_indirect(ctx, id, funcSYM)) {
-            decl = scan_find_routine(id, funcSYM, ctx->declaration);
-            if (decl && !bc_routine_index(ctx, decl))
-                return 1;
-        }
-    }
-    return 0;
-}
-
 /* Each actual has a single expression range. ARG can evaluate it now, save
  * its entry for NAME, or select the identifier/index part for a reference.
  * The same code works when only the runtime target knows the signature. */
-PRIVATE int bc_compile_call(struct bc_ctx *ctx, struct expression *exp, int kind) {
+PRIVATE void bc_compile_call(struct bc_ctx *ctx, struct expression *exp, int kind) {
     struct id_rec *id = exp->e.expid.id;
-    struct comal_line *decl = scan_find_routine(id, kind, ctx->declaration);
-    int indirect = bc_indirect(ctx, id, kind);
-    unsigned long target = indirect ? 0 : bc_routine_index(ctx, decl);
-    struct bc_routine *r = &ctx->routines.items[target];
+    unsigned long target = ctx->late_binding || bc_indirect(ctx, id, kind) ? 0
+            : bc_routine_index(ctx, scan_find_routine(id, kind, ctx->declaration));
     struct exp_list *arg = exp->e.expid.exproot;
-    unsigned long i, argc = nr_items((struct my_list *) arg);
+    unsigned long argc = nr_items((struct my_list *) arg);
     unsigned int flags = kind == procSYM ? BC_PROC : BC_FUNC;
 
-    if (!indirect && !target && (decl || kind == procSYM))
-        return 0;  /* module, external or unsupported declaration */
-    if (bc_legacy_callback(ctx, arg, r, indirect))
-        return 0;
     if (exp->optype == T_ARRAY || exp->optype == T_SARRAY)
         flags |= BC_WHOLE_ARRAY;
     bc_code_emit(ctx, BC_OP_RESOLVE, 3, flags, bc_id_index(ctx, id), target, argc);
 
-    for (i = 0; arg; i++, arg = arg->next) {
+    for (; arg; arg = arg->next) {
         struct expression *actual = bc_strip_exp_wrapper(arg->exp);
-        unsigned long proc = 0, ref = BC_NONE_IDX, start;
+        unsigned long proc = 0, start;
         unsigned int aflags = arg->exp->optype == T_EXP_IS_STRING ? BC_ARG_STRING : 0;
 
         if (actual->optype == T_ID || actual->optype == T_SID
@@ -1749,31 +1609,22 @@ PRIVATE int bc_compile_call(struct bc_ctx *ctx, struct expression *exp, int kind
             aflags |= BC_ARG_LVALUE;
             if (actual->optype == T_SID && actual->e.expsid.twoexp)
                 aflags |= BC_ARG_SLICE;
-            if (actual->optype == T_ID && !actual->e.expid.exproot)
+            if (!ctx->late_binding && actual->optype == T_ID && !actual->e.expid.exproot)
                 proc = bc_routine_index(ctx, scan_find_routine(actual->e.expid.id,
                                                               procSYM, ctx->declaration));
         }
 
-        /* Direct commands and legacy statement helpers can still inspect
-         * a NAME via exp_name. VM reads use only the fragment PC. */
-        if (indirect || (i < r->param_count &&
-                         ctx->routines.params[r->first_param + i].mode == BC_NAME))
-            ref = bc_expr_ref_index(ctx, arg->exp);
-        start = bc_code_emit(ctx, BC_OP_ARG, 3, aflags, 0, proc, ref);
+        start = bc_code_emit(ctx, BC_OP_ARG, 2, aflags, 0, proc, 0);
         bc_compile_expression(ctx, arg->exp);
         bc_code_emit(ctx, BC_OP_ARG_END, 0, 0, 0, 0, 0);
         bc_code_patch_target(ctx, start, ctx->nr_code);
     }
     if (argc)
         bc_code_emit(ctx, BC_OP_CALL, 0, 0, 0, 0, 0);
-    return 1;
 }
 
 PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp) {
     unsigned long idx;
-    unsigned long jmp1;
-    unsigned long jmp2;
-    unsigned long jmp3;
     unsigned long mode = 0;
     unsigned int opcode;
     unsigned int sflags;
@@ -1835,10 +1686,7 @@ PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp) {
         case T_SID:
         case T_ARRAY:
         case T_SARRAY:
-            if (!bc_compile_call(ctx, exp, funcSYM)) {
-                bc_compile_native_expr(ctx, exp);
-                return;
-            }
+            bc_compile_call(ctx, exp, funcSYM);
             if (exp->optype == T_SID && exp->e.expsid.twoexp) {
                 sflags = bc_compile_substr_bounds(ctx, exp->e.expsid.twoexp);
                 bc_code_emit(ctx, BC_OP_SUBSTR, 1, sflags, 0, 0, 0);
@@ -1847,7 +1695,9 @@ PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp) {
 
         case T_SYS:
         case T_SYSS:
-            bc_compile_native_expr(ctx, exp);
+            bc_code_emit(ctx, BC_OP_SYS_VALUE, 2, exp->optype == T_SYSS,
+                         bc_id_index(ctx, exp_of_id(exp->e.exproot->exp)),
+                         exp->e.exproot->next != NULL, 0);
             return;
 
         case T_UNARY:
@@ -1877,35 +1727,16 @@ PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp) {
             return;
 
         case T_BINARY:
-            if (exp->op == andthenSYM) {
-                idx = bc_const_index_int(ctx, 1);
-                mode = bc_const_index_int(ctx, 0);
+            if (exp->op == andthenSYM || exp->op == orthenSYM ||
+                exp->op == andSYM || exp->op == orSYM) {
+                int is_or = exp->op == orthenSYM || exp->op == orSYM;
+                int always = exp->op == orthenSYM || exp->op == andthenSYM;
+                unsigned long branch;
                 bc_compile_expression(ctx, exp->e.twoexp.exp1);
-                jmp1 = bc_code_emit(ctx, BC_OP_JMP_F, 1, 0, 0, 0, 0);
+                branch = bc_code_emit(ctx, BC_OP_SHORT, 2, always, 0, is_or, 0);
                 bc_compile_expression(ctx, exp->e.twoexp.exp2);
-                jmp2 = bc_code_emit(ctx, BC_OP_JMP_F, 1, 0, 0, 0, 0);
-                bc_code_emit(ctx, BC_OP_PUSH_CONST, 1, 0, idx, 0, 0);
-                jmp3 = bc_code_emit(ctx, BC_OP_JMP, 1, 0, 0, 0, 0);
-                bc_code_patch_target(ctx, jmp1, ctx->nr_code);
-                bc_code_patch_target(ctx, jmp2, ctx->nr_code);
-                bc_code_emit(ctx, BC_OP_PUSH_CONST, 1, 0, mode, 0, 0);
-                bc_code_patch_target(ctx, jmp3, ctx->nr_code);
-                return;
-            }
-
-            if (exp->op == orthenSYM) {
-                idx = bc_const_index_int(ctx, 1);
-                mode = bc_const_index_int(ctx, 0);
-                bc_compile_expression(ctx, exp->e.twoexp.exp1);
-                jmp1 = bc_code_emit(ctx, BC_OP_JMP_T, 1, 0, 0, 0, 0);
-                bc_compile_expression(ctx, exp->e.twoexp.exp2);
-                jmp2 = bc_code_emit(ctx, BC_OP_JMP_T, 1, 0, 0, 0, 0);
-                bc_code_emit(ctx, BC_OP_PUSH_CONST, 1, 0, mode, 0, 0);
-                jmp3 = bc_code_emit(ctx, BC_OP_JMP, 1, 0, 0, 0, 0);
-                bc_code_patch_target(ctx, jmp1, ctx->nr_code);
-                bc_code_patch_target(ctx, jmp2, ctx->nr_code);
-                bc_code_emit(ctx, BC_OP_PUSH_CONST, 1, 0, idx, 0, 0);
-                bc_code_patch_target(ctx, jmp3, ctx->nr_code);
+                bc_code_emit(ctx, is_or ? BC_OP_OR : BC_OP_AND, 0, 0, 0, 0, 0);
+                bc_code_patch_target(ctx, branch, ctx->nr_code);
                 return;
             }
 
@@ -1981,26 +1812,86 @@ PRIVATE void bc_compile_assign_line(struct bc_ctx *ctx, struct comal_line *line)
     }
 }
 
+/* Check the file before evaluating a record number. A sequential file
+ * ignores that expression entirely. The frame also tracks record size. */
+PRIVATE void bc_compile_file(struct bc_ctx *ctx, struct two_exp *file, int writing) {
+    unsigned long start;
+    bc_compile_expression(ctx, file->exp1);
+    start = bc_code_emit(ctx, BC_OP_FILE_BEGIN, 1, writing, 0, 0, 0);
+    if (file->exp2)
+        bc_compile_expression(ctx, file->exp2);
+    bc_code_emit(ctx, BC_OP_POSITION, 0, file->exp2 != NULL, 0, 0, 0);
+    bc_code_patch_target(ctx, start, ctx->nr_code);
+}
+
 PRIVATE void bc_compile_print_line(struct bc_ctx *ctx, struct comal_line *line) {
+    struct print_rec *p = &line->lc.printrec;
+    struct print_modifier *mod = p->modifier;
     struct print_list *work;
+    int file = mod && mod->type == fileSYM;
 
-    if (line->lc.printrec.modifier) {
-        /* Reuse full interpreter PRINT semantics without falling back through
-         * exec_line(), while keeping plain PRINT on the stack VM fast path. */
-        bc_code_emit(ctx, BC_OP_PRINT_STMT, 1, 0,
-                     bc_stmt_ref_index(ctx, line), 0, 0);
-        return;
+    if (file)
+        bc_compile_file(ctx, &mod->data.twoexp, 1);
+    else if (mod) {
+        bc_compile_expression(ctx, mod->data.str);
+        bc_code_emit(ctx, BC_OP_USING, 0, 0, 0, 0, 0);
     }
-
-    for (work = line->lc.printrec.printroot; work; work = work->next) {
+    for (work = p->printroot; work; work = work->next) {
         bc_compile_expression(ctx, work->exp);
-        /* A function in the next item may itself print. */
-        bc_code_emit(ctx, BC_OP_PRINT, 2, 0, 1,
-                     !work->next && !line->lc.printrec.pr_sep, 0);
+        if (mod)
+            bc_code_emit(ctx, file ? BC_OP_WRITE : BC_OP_FORMAT, 0, 0, 0, 0, 0);
+        else
+            bc_code_emit(ctx, BC_OP_PRINT, 2, 0, 1, !work->next && !p->pr_sep, 0);
     }
-
-    if (!line->lc.printrec.printroot && !line->lc.printrec.pr_sep)
+    if (mod)
+        bc_code_emit(ctx, BC_OP_IO_END, 0, 0, 0, 0, 0);
+    if (!file && (mod || !p->printroot) && !p->pr_sep)
         bc_code_emit(ctx, BC_OP_PRINT, 2, 0, 0, 1, 0);
+}
+
+PRIVATE void bc_compile_input(struct bc_ctx *ctx, struct comal_line *line) {
+    struct input_modifier *mod = line->lc.inputrec.modifier;
+    struct exp_list *dst;
+    int file = mod && mod->type == fileSYM;
+    if (file)
+        bc_compile_file(ctx, &mod->data.twoexp, 0);
+    else
+        bc_code_emit(ctx, BC_OP_INPUT_BEGIN, 1, 0,
+                     bc_string_index(ctx, mod ? mod->data.str->s : "? "), 0, 0);
+    for (dst = line->lc.inputrec.lvalroot; dst; dst = dst->next) {
+        struct expression *e = bc_strip_exp_wrapper(dst->exp);
+        bc_code_emit(ctx, BC_OP_INPUT, 1, dst->next == NULL, bc_id_index(ctx, e->e.expid.id), 0, 0);
+        bc_compile_store_lval(ctx, dst->exp);
+    }
+    bc_code_emit(ctx, BC_OP_IO_END, 0, 0, 0, 0, 0);
+}
+
+PRIVATE void bc_compile_read(struct bc_ctx *ctx, struct comal_line *line) {
+    struct exp_list *dst;
+    struct two_exp *file = line->lc.readrec.modifier;
+    if (file)
+        bc_compile_file(ctx, file, 0);
+    for (dst = line->lc.readrec.lvalroot; dst; dst = dst->next) {
+        struct expression *e = bc_strip_exp_wrapper(dst->exp);
+        if (!file) {
+            bc_code_emit(ctx, BC_OP_DATA_VALUE, 0, 0, 0, 0, 0);
+            bc_compile_store_lval(ctx, dst->exp);
+            bc_code_emit(ctx, BC_OP_DATA_NEXT, 0, 0, 0, 0, 0);
+        } else {
+            unsigned long id = bc_id_index(ctx, e->e.expid.id);
+            unsigned long n = bc_compile_explist(ctx, e->e.expid.exproot);
+            int slice = e->optype == T_SID && e->e.expsid.twoexp;
+            /* READ resolves storage before consuming a value. Bounds can
+               themselves call routines that read from the same file. */
+            bc_code_emit(ctx, BC_OP_READ, 2, slice ? BC_FILE_SLICE : 0, id, n, 0);
+            if (slice) {
+                unsigned int flags = bc_compile_substr_bounds(ctx, e->e.expsid.twoexp);
+                bc_code_emit(ctx, BC_OP_STORE_SUBSTR, 2, flags | BC_FILE_SLICE, id, 0, 0);
+            }
+        }
+    }
+    if (file)
+        bc_code_emit(ctx, BC_OP_IO_END, 0, 0, 0, 0, 0);
 }
 
 PRIVATE void bc_compile_sys_stat_line(struct bc_ctx *ctx,
@@ -2031,8 +1922,19 @@ PRIVATE void bc_compile_sys_stat_line(struct bc_ctx *ctx,
         return;
     }
 
-    bc_code_emit(ctx, BC_OP_SYS_STAT, 1, 0,
-                 bc_stmt_ref_index(ctx, line), 0, 0);
+    {
+        unsigned long count = nr_items((struct my_list *)arg->next);
+        unsigned long option = BC_NONE_IDX;
+        int value = ext_string_command(cmd->id_name) || !strcmp(cmd->id_name, "memdump");
+        if (value && count == 1)
+            bc_compile_expression(ctx, arg->next->exp);
+        else if (count) {
+            struct expression *e = bc_strip_exp_wrapper(arg->next->exp);
+            if (e->optype == T_ID && !e->e.expid.exproot)
+                option = bc_id_index(ctx, e->e.expid.id);
+        }
+        bc_code_emit(ctx, BC_OP_SYS_STAT, 3, 0, bc_id_index(ctx, cmd), count, option);
+    }
 }
 
 PRIVATE void bc_compile_dim_line(struct bc_ctx *ctx, struct comal_line *line) {
@@ -2159,7 +2061,6 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                                     unsigned long line_idx, int emit_line) {
     unsigned long jfalse;
     unsigned long loop_pc;
-    unsigned long caller_lineno;
     unsigned long depth;
 
     if (!bc_stmt_supported(line, line->ld == NULL)) {
@@ -2361,16 +2262,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
 
-            if (bc_compile_call(ctx, line->lc.exp, procSYM))
-                return;
-
-            caller_lineno = (ctx->lines[line_idx].line
-                             && ctx->lines[line_idx].line->ld)
-                            ? (unsigned long) ctx->lines[line_idx].line->ld->lineno
-                            : 0;
-
-            bc_code_emit(ctx, BC_OP_EXEC_CALL, 2, 0,
-                         bc_stmt_ref_index(ctx, line), caller_lineno, 0);
+            bc_compile_call(ctx, line->lc.exp, procSYM);
             return;
         }
 
@@ -2397,75 +2289,69 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             return;
         }
 
-        case openSYM:
+        case openSYM: {
+            struct open_rec *o = &line->lc.openrec;
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
-
-            bc_code_emit(ctx, BC_OP_OPEN, 1, 0,
-                         (unsigned long) line->ld->lineno, 0, 0);
+            bc_compile_expression(ctx, o->filename);
+            bc_compile_expression(ctx, o->filenum);
+            bc_code_emit(ctx, BC_OP_CHECK_OPEN, 0, 0, 0, 0, 0);
+            if (o->type == randomSYM)
+                bc_compile_expression(ctx, o->reclen);
+            bc_code_emit(ctx, BC_OP_OPEN, 1, o->type == randomSYM && o->read_only, o->type, 0, 0);
             return;
-
-        case closeSYM:
+        }
+        case closeSYM: {
+            struct exp_list *item = line->lc.exproot;
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
-
-            bc_code_emit(ctx, BC_OP_CLOSE, 1, 0,
-                         (unsigned long) line->ld->lineno, 0, 0);
+            if (!item)
+                bc_code_emit(ctx, BC_OP_CLOSE, 0, 1, 0, 0, 0);
+            for (; item; item = item->next) {
+                bc_compile_expression(ctx, item->exp);
+                bc_code_emit(ctx, BC_OP_CLOSE, 0, 0, 0, 0, 0);
+            }
             return;
-
+        }
         case select_inputSYM:
+        case select_outputSYM: {
+            unsigned int op = line->cmd == select_inputSYM ? BC_OP_SELECT_IN : BC_OP_SELECT_OUT;
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
-
-            bc_code_emit(ctx, BC_OP_SELECT_IN, 1, 0,
-                         (unsigned long) line->ld->lineno, 0, 0);
+            bc_code_emit(ctx, op, 0, 0, 0, 0, 0);
+            bc_compile_expression(ctx, line->lc.exp);
+            bc_code_emit(ctx, op, 0, 1, 0, 0, 0);
             return;
-
-        case select_outputSYM:
-            if (emit_line)
-                bc_emit_line_instr(ctx, line_idx);
-
-            bc_code_emit(ctx, BC_OP_SELECT_OUT, 1, 0,
-                         (unsigned long) line->ld->lineno, 0, 0);
-            return;
-
+        }
         case inputSYM:
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
-
-            bc_code_emit(ctx, BC_OP_INPUT, 1, 0,
-                         (unsigned long) line->ld->lineno, 0, 0);
+            bc_compile_input(ctx, line);
             return;
 
         case readSYM:
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
-
-            if (ctx->literal_data && !line->lc.readrec.modifier) {
-                struct exp_list *dst;
-                for (dst = line->lc.readrec.lvalroot; dst; dst = dst->next) {
-                    bc_code_emit(ctx, BC_OP_DATA_VALUE, 0, 0, 0, 0, 0);
-                    bc_compile_store_lval(ctx, dst->exp);
-                    bc_code_emit(ctx, BC_OP_DATA_NEXT, 0, 0, 0, 0, 0);
-                }
-            } else
-                bc_code_emit(ctx, BC_OP_READ, 1, 0, (unsigned long) line->ld->lineno, 0, 0);
+            bc_compile_read(ctx, line);
             return;
 
-        case writeSYM:
+        case writeSYM: {
+            struct exp_list *item;
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
-
-            bc_code_emit(ctx, BC_OP_WRITE, 1, 0,
-                         (unsigned long) line->ld->lineno, 0, 0);
+            bc_compile_file(ctx, &line->lc.writerec.twoexp, 1);
+            for (item = line->lc.writerec.exproot; item; item = item->next) {
+                bc_compile_expression(ctx, item->exp);
+                bc_code_emit(ctx, BC_OP_WRITE, 0, 0, 0, 0, 0);
+            }
+            bc_code_emit(ctx, BC_OP_IO_END, 0, 0, 0, 0, 0);
             return;
-
+        }
         case restoreSYM:
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
-
             bc_code_emit(ctx, BC_OP_RESTORE, 1, 0,
-                         bc_stmt_ref_index(ctx, line), 0, 0);
+                         line->lineptr ? line->lineptr->ld->lineno : 0, 0, 0);
             return;
 
         case osSYM:
@@ -2478,8 +2364,9 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
 
-            bc_code_emit(ctx, BC_OP_SYS_FILE, 1, 0,
-                         bc_stmt_ref_index(ctx, line), 0, 0);
+            if (line->lc.exp)
+                bc_compile_expression(ctx, line->lc.exp);
+            bc_code_emit(ctx, BC_OP_SYS_FILE, 1, line->lc.exp != NULL, line->cmd, 0, 0);
             return;
 
         case traceSYM:
@@ -2495,24 +2382,16 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
 
-            bc_code_emit(ctx, BC_OP_PAGE, 1, 0,
-                         bc_stmt_ref_index(ctx, line), 0, 0);
+            bc_code_emit(ctx, BC_OP_PAGE, 0, 0, 0, 0, 0);
             return;
 
         case copySYM:
-            if (emit_line)
-                bc_emit_line_instr(ctx, line_idx);
-
-            bc_code_emit(ctx, BC_OP_COPY, 1, 0,
-                         bc_stmt_ref_index(ctx, line), 0, 0);
-            return;
-
         case cursorSYM:
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
-
-            bc_code_emit(ctx, BC_OP_CURSOR, 1, 0,
-                         bc_stmt_ref_index(ctx, line), 0, 0);
+            bc_compile_expression(ctx, line->lc.twoexp.exp1);
+            bc_compile_expression(ctx, line->lc.twoexp.exp2);
+            bc_code_emit(ctx, line->cmd == copySYM ? BC_OP_COPY : BC_OP_CURSOR, 0, 0, 0, 0, 0);
             return;
 
         default:
@@ -3101,49 +2980,6 @@ PRIVATE void bc_build_consts(struct bc_section *sec, struct bc_ctx *ctx) {
     }
 }
 
-/* Nested declarations are independent bodies. Only compile one when
- * its enclosing activation is also available in the VM. */
-PRIVATE int bc_direct_routine(struct bc_ctx *ctx, unsigned long idx) {
-    struct bc_line *decl = &ctx->lines[idx];
-    struct proc_func_rec *pf = &decl->line->lc.pfrec;
-    unsigned long i;
-
-    if (pf->external || (pf->fatherproc && !bc_routine_index(ctx, pf->fatherproc))
-        || !bc_procfunc_long_supported(ctx, idx))
-        return 0;
-
-    for (i = idx + 1; i < decl->lineptr_idx; i++) {
-        struct comal_line *line = ctx->lines[i].line;
-        switch (line->cmd) {
-            case procSYM:
-            case funcSYM:
-                if (!line->lc.pfrec.external)
-                    i = ctx->lines[i].lineptr_idx;
-                break;
-            case endforSYM:
-                break;
-            case trapSYM:
-                if (!line->lc.traprec.esc && !bc_trap_long_supported(ctx, i))
-                    return 0;
-                break;
-            case caseSYM:
-                if (!bc_case_long_supported(ctx, i))
-                    return 0;
-                break;
-            case elifSYM: case elseSYM: case endifSYM:
-            case endwhileSYM: case untilSYM:
-            case loopSYM: case endloopSYM:
-            case whenSYM: case otherwiseSYM: case endcaseSYM:
-            case handlerSYM: case endtrapSYM:
-                break;  /* structural lines consumed by bc_compile_range */
-            default:
-                if (!bc_stmt_supported(line, 0))
-                    return 0;
-        }
-    }
-    return 1;
-}
-
 PRIVATE void bc_discover_routines(struct bc_ctx *ctx) {
     struct bc_routine_table *table = &ctx->routines;
     unsigned long i, next = 0;
@@ -3151,8 +2987,7 @@ PRIVATE void bc_discover_routines(struct bc_ctx *ctx) {
     table->count = 1;  /* main */
     for (i = 0; i < ctx->nr_lines; i++) {
         struct bc_line *line = &ctx->lines[i];
-        if ((line->cmd == procSYM || line->cmd == funcSYM)
-            && bc_direct_routine(ctx, i)) {
+        if (line->cmd == procSYM || line->cmd == funcSYM || line->cmd == moduleSYM) {
             line->routine_idx = table->count++;
             table->nr_params += nr_items((struct my_list *) line->line->lc.pfrec.parmroot);
         }
@@ -3176,7 +3011,13 @@ PRIVATE void bc_discover_routines(struct bc_ctx *ctx) {
         r = &table->items[line->routine_idx];
         pf = &line->line->lc.pfrec;
         r->id = bc_id_index(ctx, pf->id);
-        r->kind = line->cmd == procSYM ? BC_PROC : BC_FUNC;
+        r->kind = line->cmd == moduleSYM ? BC_MODULE
+                    : line->cmd == procSYM ? BC_PROC : BC_FUNC;
+        r->exported = mod_search_routine(pf->id, line->cmd) == line->line;
+        if (pf->external)
+            r->link = pf->external->dynamic == staticSYM ||
+                      (exp_of_string(pf->external->filename) && pf->external->dynamic != dynamicSYM)
+                      ? BC_STATIC_LINK : BC_DYNAMIC_LINK;
         r->closed = pf->closed != 0;
         r->parent = bc_routine_index(ctx, pf->fatherproc);
         r->decl_line = line->lineno;
@@ -3198,14 +3039,26 @@ PRIVATE void bc_discover_routines(struct bc_ctx *ctx) {
     }
 }
 
-PRIVATE void bc_compile_program(struct bc_ctx *ctx) {
+PRIVATE void bc_build_data(struct bc_section *sec, struct bc_ctx *ctx);
+
+PRIVATE void bc_compile_program(struct bc_ctx *ctx, struct bc_section *data) {
+    struct mod_entry *module;
     unsigned long i;
 
     bc_discover_routines(ctx);
     ctx->current = &ctx->routines.items[0];
+    /* The scanner registers used modules in initialization order. */
+    for (module = mod_first(); module; module = module->next) {
+        unsigned long idx = bc_routine_index(ctx, module->line);
+        if (idx)
+            bc_code_emit(ctx, BC_OP_RESOLVE, 3, BC_MODULE, ctx->routines.items[idx].id, idx, 0);
+    }
     bc_compile_range(ctx, 0, ctx->nr_lines);
     /* Always bind pending branches to a terminator, even after inline END. */
     bc_code_emit(ctx, BC_OP_HALT, 0, 0, 0, 0, 0);
+    ctx->late_binding = 1;
+    bc_build_data(data, ctx);
+    ctx->late_binding = 0;
     ctx->routines.items[0].end = ctx->nr_code;
 
     for (i = 0; i < ctx->nr_lines; i++) {
@@ -3217,6 +3070,14 @@ PRIVATE void bc_compile_program(struct bc_ctx *ctx) {
         ctx->declaration = line->line;
         ctx->current = r;
         r->start = ctx->nr_code;
+        if (r->link) {
+            /* Resolve the filename in the caller before binding any actual. */
+            ctx->declaration = line->line->lc.pfrec.fatherproc;
+            bc_compile_expression(ctx, line->line->lc.pfrec.external->filename);
+            bc_code_emit(ctx, BC_OP_LINK, 0, 0, 0, 0, 0);
+            r->end = ctx->nr_code;
+            continue;
+        }
         bc_compile_range(ctx, i + 1, line->lineptr_idx);
         bc_emit_line_instr(ctx, line->lineptr_idx);
         /* RET without a value in a function raises NORETURN_ERR. */
@@ -3250,8 +3111,8 @@ PRIVATE void bc_build_routines(struct bc_section *params, struct bc_section *rou
         bc_buf_put_u32_checked(buf, r->param_count, "parameter count");
         bc_buf_put_u32_checked(buf, r->start, "code start");
         bc_buf_put_u32_checked(buf, r->end, "code end");
-        bc_buf_put_u32(buf, BC_NONE_IDX);  /* module owner */
-        bc_buf_put_u32(buf, BC_NONE_IDX);  /* external name */
+        bc_buf_put_u32(buf, r->exported);
+        bc_buf_put_u32(buf, r->link);
         bc_buf_put_u32_checked(buf, r->nr_temps, "numeric temporary count");
         bc_buf_put_u32_checked(buf, r->decl_line, "declaration line");
     }
@@ -3266,42 +3127,23 @@ PRIVATE void bc_build_code(struct bc_section *sec, struct bc_ctx *ctx) {
         bc_emit_instruction(&sec->buf, &ctx->code[i]);
 }
 
-/* Literal DATA can feed compiled READs directly. Expressions in DATA are
- * evaluated in the reader's scope and still require compatibility READ. */
+/* DATA expressions run at READ time, in the reader's environment. The
+ * ranges follow HALT, so reaching the DATA statement has no side effects. */
 PRIVATE void bc_build_data(struct bc_section *sec, struct bc_ctx *ctx) {
     struct exp_list *item;
-    unsigned long i, count = 0, blocks = 0;
-
+    unsigned long i, count = 0;
+    for (i = 0; i < ctx->nr_lines; i++)
+        if (ctx->lines[i].cmd == dataSYM)
+            count += nr_items((struct my_list *)ctx->lines[i].line->lc.exproot);
+    bc_buf_put_u32_checked(&sec->buf, count, "DATA count");
     for (i = 0; i < ctx->nr_lines; i++) {
         if (ctx->lines[i].cmd != dataSYM)
             continue;
-        blocks++;
         for (item = ctx->lines[i].line->lc.exproot; item; item = item->next) {
-            struct expression *e = bc_strip_exp_wrapper(item->exp);
-            if (e->optype != T_INTNUM && e->optype != T_FLOAT && e->optype != T_STRING) {
-                bc_buf_put_u32(&sec->buf, 0);
-                bc_buf_put_u32(&sec->buf, 0);
-                return;
-            }
-            count++;
-        }
-    }
-
-    ctx->literal_data = 1;
-    bc_buf_put_u32_checked(&sec->buf, blocks, "DATA blocks");
-    bc_buf_put_u32_checked(&sec->buf, count, "DATA items");
-    for (i = 0; i < ctx->nr_lines; i++) {
-        if (ctx->lines[i].cmd != dataSYM)
-            continue;
-        item = ctx->lines[i].line->lc.exproot;
-        bc_buf_put_u32_checked(&sec->buf, ctx->lines[i].lineno, "DATA line");
-        bc_buf_put_u32_checked(&sec->buf, nr_items((struct my_list *) item), "DATA length");
-        for (; item; item = item->next) {
-            struct expression *e = bc_strip_exp_wrapper(item->exp);
-            unsigned long k = e->optype == T_INTNUM ? bc_const_index_int(ctx, e->e.num)
-                    : e->optype == T_FLOAT ? bc_const_index_float(ctx, e->e.fnum.val)
-                    : bc_const_index_string(ctx, e->e.str);
-            bc_buf_put_u32_checked(&sec->buf, k, "DATA constant");
+            bc_buf_put_u32_checked(&sec->buf, ctx->lines[i].lineno, "DATA line");
+            bc_buf_put_u32_checked(&sec->buf, ctx->nr_code, "DATA entry");
+            bc_compile_expression(ctx, item->exp);
+            bc_code_emit(ctx, BC_OP_ARG_END, 0, 0, 0, 0, 0);
         }
     }
 }
@@ -3323,9 +3165,8 @@ PRIVATE void bc_build_linemap(struct bc_section *sec, struct bc_ctx *ctx) {
         if (ctx->code[i].opcode == BC_OP_LINE) {
             src_idx = ctx->code[i].op1;
             line_no = ctx->code[i].op0;
-            cmd = src_idx < ctx->nr_lines && ctx->lines[src_idx].cmd >= 0
-                    ? (unsigned long) ctx->lines[src_idx].cmd : 0;
-        } else if (i + 1 == ctx->routines.items[0].end) {
+            cmd = ctx->lines[ctx->code[i].op2].cmd;
+        } else if (ctx->code[i].opcode == BC_OP_HALT) {
             /* Main's final HALT now precedes the routine bodies. */
             cmd = endSYM;
         } else
@@ -3377,7 +3218,7 @@ PRIVATE void bc_build_image(struct bc_buf *image, struct bc_section *secs,
     bc_buf_init(image);
     bc_buf_put(image, "OCB1", 4);
     bc_buf_put_u16(image, 1);                                    /* major */
-    bc_buf_put_u16(image, 3);                                    /* minor */
+    bc_buf_put_u16(image, 4);                                    /* minor */
     bc_buf_put_u32(image, 0);                                    /* flags */
     bc_buf_put_u32(image, 48);                                   /* header_size */
     bc_buf_put_u32_checked(image, nr_secs, "section count");
@@ -3416,7 +3257,8 @@ PRIVATE void bc_build_image(struct bc_buf *image, struct bc_section *secs,
     }
 }
 
-PUBLIC void bytecode_compiler(void) {
+PRIVATE struct bc_buf bc_compile_unit(struct comal_line *root, int report,
+                                      struct expression *direct, int kind) {
     struct bc_line *lines = NULL;
     unsigned long nr_lines = 0;
     struct bc_section secs[9];
@@ -3426,15 +3268,7 @@ PUBLIC void bytecode_compiler(void) {
     unsigned long nr_instr = 0;
     unsigned long i;
 
-    if (!curenv->progroot)
-        run_error(CMD_ERR, "No program (to COMPILE)");
-
-    prog_total_scan();
-
-    if (!curenv->scan_ok)
-        return;
-
-    lines = bc_collect_lines(&nr_lines);
+    lines = bc_collect_lines(root, &nr_lines);
     bc_ctx_init(&ctx, lines, nr_lines);
 
     for (i = 0; i < nr_lines; i++)
@@ -3450,8 +3284,20 @@ PUBLIC void bytecode_compiler(void) {
     bc_section_init(&secs[nr_secs++], BC_SEC_LINEMAP);
     bc_section_init(&secs[nr_secs++], BC_SEC_SRCLINES);
 
-    bc_build_data(&secs[6], &ctx);
-    bc_compile_program(&ctx);
+    if (direct) {
+        /* A procedure or function entered at STOP is a new call site
+         * against the suspended lexical environment. */
+        bc_discover_routines(&ctx);
+        ctx.current = &ctx.routines.items[0];
+        ctx.late_binding = 1;
+        bc_compile_call(&ctx, direct, kind);
+        if (kind == funcSYM)
+            bc_code_emit(&ctx, BC_OP_ARG_END, 0, 0, 0, 0, 0);
+        bc_code_emit(&ctx, BC_OP_HALT, 0, 0, 0, 0, 0);
+        ctx.current->end = ctx.nr_code;
+        bc_buf_put_u32(&secs[6].buf, 0);
+    } else
+        bc_compile_program(&ctx, &secs[6]);
     bc_build_strings(&secs[0], &ctx);
     bc_build_ids(&secs[1], &ctx);
     bc_build_consts(&secs[2], &ctx);
@@ -3461,31 +3307,32 @@ PUBLIC void bytecode_compiler(void) {
     bc_build_srclines(&secs[8], &ctx);
 
     bc_build_image(&image, secs, nr_secs, 0, 0);
-    bytecode_invalidate(curenv);
-    curenv->bytecode_data = image.data;
-    curenv->bytecode_size = image.size;
-    curenv->bytecode_exprs = ctx.expr_refs;
-    curenv->bytecode_nr_exprs = ctx.nr_expr_refs;
-    curenv->bytecode_stmt_refs = ctx.stmt_refs;
-    curenv->bytecode_nr_stmt_refs = ctx.nr_stmt_refs;
-    ctx.expr_refs = NULL;
-    ctx.nr_expr_refs = 0;
-    ctx.cap_expr_refs = 0;
-    ctx.stmt_refs = NULL;
-    ctx.nr_stmt_refs = 0;
-    ctx.cap_stmt_refs = 0;
-
     for (i = 0; i < nr_secs; i++)
         bc_section_free(&secs[i]);
 
     nr_instr = ctx.nr_code;
     bc_ctx_free(&ctx);
     bc_free_lines(lines, nr_lines);
-    my_printf(MSG_DIALOG, 1,
+    if (report)
+        my_printf(MSG_DIALOG, 1,
               "Compiled %lu line%s into %lu instruction%s (%lu bytes)",
               nr_lines, nr_lines == 1 ? "" : "s",
               nr_instr, nr_instr == 1 ? "" : "s",
-              curenv->bytecode_size);
+              image.size);
+    return image;
+}
+
+PUBLIC void bytecode_compiler(void) {
+    struct bc_buf image;
+    if (!curenv->progroot)
+        run_error(CMD_ERR, "No program (to COMPILE)");
+    prog_total_scan();
+    if (!curenv->scan_ok)
+        return;
+    image = bc_compile_unit(curenv->progroot, 1, NULL, 0);
+    bytecode_invalidate(curenv);
+    curenv->bytecode_data = image.data;
+    curenv->bytecode_size = image.size;
 }
 
 PUBLIC void bytecode_save(const char *filename) {
@@ -3621,8 +3468,8 @@ PRIVATE void bc_find_section(const unsigned char *data, unsigned long total,
         || !bc_read_u32(data, total, 28, &entry_pc))
         run_error(COMPILE_ERR, "Corrupt bytecode: invalid header fields");
 
-    (void) major;
-    (void) minor;
+    if (major != 1 || minor != 4)
+        run_error(COMPILE_ERR, "Unsupported OCB1 version %u.%u", major, minor);
     (void) flags;
     (void) entry_routine;
     (void) entry_pc;
@@ -3732,6 +3579,8 @@ PRIVATE void bc_load_routines(const unsigned char *data, unsigned long total,
             || !bc_read_u32(data, total, pos + 16, &r->param_count)
             || !bc_read_u32(data, total, pos + 20, &r->start)
             || !bc_read_u32(data, total, pos + 24, &r->end)
+            || !bc_read_u32(data, total, pos + 28, &r->exported) || r->exported > 1
+            || !bc_read_u32(data, total, pos + 32, &r->link) || r->link > BC_DYNAMIC_LINK
             || !bc_read_u32(data, total, pos + 36, &r->nr_temps)
             || !bc_read_u32(data, total, pos + 40, &r->decl_line)
             || (i ? r->parent >= i : r->parent != BC_NONE_IDX)
@@ -3739,7 +3588,7 @@ PRIVATE void bc_load_routines(const unsigned char *data, unsigned long total,
             || flags > 1 || r->start != next_pc || r->start >= r->end
             || r->end > nr_instr
             || (i == 0 && (r->kind != BC_MAIN || r->param_count))
-            || (i && (r->id >= nr_ids || (r->kind != BC_PROC && r->kind != BC_FUNC)))
+            || (i && (r->id >= nr_ids || (r->kind != BC_PROC && r->kind != BC_FUNC && r->kind != BC_MODULE)))
             || (r->param_count && (r->first_param >= table->nr_params
                 || r->param_count > table->nr_params - r->first_param)))
             run_error(COMPILE_ERR, "Corrupt bytecode: invalid routine %lu", i);
@@ -4278,7 +4127,7 @@ PRIVATE long bc_file_eof(long fno) {
 #endif
 }
 
-PRIVATE struct bc_value bc_runtime_const_value(unsigned long sym) {
+PRIVATE struct bc_value bc_runtime_const_value(unsigned long sym, int eod) {
     struct bc_value r;
 
     r.type = V_ERROR;
@@ -4299,7 +4148,7 @@ PRIVATE struct bc_value bc_runtime_const_value(unsigned long sym) {
             return r;
         case _EOD:
             r.type = V_INT;
-            r.v.i = !curenv->dataeptr;
+            r.v.i = eod;
             return r;
         case _ERR:
             r.type = V_INT;
@@ -5074,35 +4923,31 @@ PRIVATE void bc_store_elem(struct bc_rt_id *ids, unsigned long nr_ids,
     }
 }
 
-PRIVATE void bc_store_substr_sym(struct bc_rt_id *ids, unsigned long nr_ids,
-                                 unsigned long idx, unsigned int flags,
-                                 long *indices, unsigned long nr_indices,
-                                 long raw_from, long raw_to,
-                                 struct bc_value *v) {
+PRIVATE struct string **bc_substr_target(struct bc_rt_id *ids, unsigned long nr_ids,
+                                        unsigned long idx, long *indices, unsigned long nr_indices) {
     struct var_item *var;
-    struct string **spp = NULL;
+
+    if (idx >= nr_ids)
+        run_error(COMPILE_ERR, "Bytecode symbol index out of range");
+    var = bc_lookup_var(&ids[idx], nr_indices == 0);
+    if (var->type != V_STRING)
+        run_error(TYPE_ERR, "Substring assignment requires string variable");
+    if (nr_indices)
+        return (struct string **) bc_array_lval_ptr(var, indices, nr_indices);
+    if (var->array)
+        run_error(ARRAY_ERR, "Substring assignment requires a single string");
+    return (struct string **) var_data(var);
+}
+
+PRIVATE void bc_store_substr(struct string **spp, unsigned int flags,
+                             long raw_from, long raw_to, struct bc_value *v) {
     struct string *src;
     int free_src = 0;
     long from;
     long to;
 
-    if (idx >= nr_ids)
-        run_error(COMPILE_ERR, "Bytecode symbol index out of range");
-
-    if (v->type != V_STRING)
+    if (!spp || v->type != V_STRING)
         run_error(TYPE_ERR, "Type mismatch in substring assignment (string expected)");
-
-    var = bc_lookup_var(&ids[idx], nr_indices ? 0 : 1);
-
-    if (var->type != V_STRING)
-        run_error(TYPE_ERR, "Substring assignment requires string variable");
-
-    if (nr_indices)
-        spp = (struct string **) bc_array_lval_ptr(var, indices, nr_indices);
-    else if (var->array)
-        run_error(ARRAY_ERR, "Array values not yet supported in bytecode VM");
-    else
-        spp = (struct string **) var_data(var);
 
     if (!*spp) {
         *spp = str_make3(RUN_POOL, 0);
@@ -5324,47 +5169,7 @@ PRIVATE struct bc_value bc_const_value(struct bc_rt_const *consts,
     return v;
 }
 
-struct bc_stmt_line_cache_entry {
-    unsigned long lineno;
-    struct comal_line *line;
-};
-
-PRIVATE struct bc_stmt_line_cache_entry
-        bc_stmt_line_cache[BC_STMT_LINE_CACHE_SIZE];
-PRIVATE unsigned int bc_stmt_line_cache_next = 0;
 PRIVATE struct string *bc_char_cache[256];
-
-PRIVATE void bc_stmt_line_cache_reset() {
-    unsigned int i;
-
-    for (i = 0; i < BC_STMT_LINE_CACHE_SIZE; i++) {
-        bc_stmt_line_cache[i].lineno = BC_NONE_IDX;
-        bc_stmt_line_cache[i].line = NULL;
-    }
-
-    bc_stmt_line_cache_next = 0;
-}
-
-PRIVATE struct comal_line *bc_stmt_line_cache_lookup(unsigned long lineno) {
-    unsigned int i;
-
-    for (i = 0; i < BC_STMT_LINE_CACHE_SIZE; i++)
-        if (bc_stmt_line_cache[i].line
-            && bc_stmt_line_cache[i].lineno == lineno)
-            return bc_stmt_line_cache[i].line;
-
-    return NULL;
-}
-
-PRIVATE void bc_stmt_line_cache_store(unsigned long lineno,
-                                      struct comal_line *line) {
-    bc_stmt_line_cache[bc_stmt_line_cache_next].lineno = lineno;
-    bc_stmt_line_cache[bc_stmt_line_cache_next].line = line;
-    bc_stmt_line_cache_next++;
-
-    if (bc_stmt_line_cache_next >= BC_STMT_LINE_CACHE_SIZE)
-        bc_stmt_line_cache_next = 0;
-}
 
 PRIVATE void bc_char_cache_reset() {
     memset(bc_char_cache, 0, sizeof(bc_char_cache));
@@ -5384,73 +5189,6 @@ PRIVATE struct string *bc_char_cache_get(unsigned char ch) {
     return s;
 }
 
-PRIVATE struct comal_line *bc_runtime_stmt_line(unsigned long lineno,
-                                                const char *opname) {
-    struct comal_line *line;
-
-    if (lineno > LONG_MAX)
-        run_error(COMPILE_ERR, "Bytecode %s line out of range", opname);
-
-    line = bc_stmt_line_cache_lookup(lineno);
-
-    if (!line) {
-        line = search_line((long) lineno, 1);
-
-        if (line)
-            bc_stmt_line_cache_store(lineno, line);
-    }
-
-    if (!line)
-        run_error(COMPILE_ERR,
-                  "Bytecode %s line %lu not found in program",
-                  opname, lineno);
-
-    return line;
-}
-
-PRIVATE struct comal_line *bc_runtime_stmt_ref(unsigned long stmt_idx,
-                                               const char *opname) {
-    struct comal_line *line;
-
-    if (!curenv->bytecode_stmt_refs
-        || stmt_idx >= curenv->bytecode_nr_stmt_refs)
-        run_error(COMPILE_ERR, "Bytecode %s statement index out of range",
-                  opname);
-
-    line = curenv->bytecode_stmt_refs[stmt_idx];
-
-    if (!line)
-        run_error(COMPILE_ERR, "Bytecode %s statement reference is null",
-                  opname);
-
-    return line;
-}
-
-PRIVATE struct comal_line *bc_runtime_stmt_ref_try(unsigned long stmt_idx) {
-    if (!curenv->bytecode_stmt_refs
-        || stmt_idx >= curenv->bytecode_nr_stmt_refs)
-        return NULL;
-
-    return curenv->bytecode_stmt_refs[stmt_idx];
-}
-
-PRIVATE struct expression *bc_runtime_expr_ref(unsigned long expr_idx,
-                                               const char *opname) {
-    struct expression *exp;
-
-    if (!curenv->bytecode_exprs || expr_idx >= curenv->bytecode_nr_exprs)
-        run_error(COMPILE_ERR, "Bytecode %s expression index out of range",
-                  opname);
-
-    exp = curenv->bytecode_exprs[expr_idx];
-
-    if (!exp)
-        run_error(COMPILE_ERR, "Bytecode %s expression reference is null",
-                  opname);
-
-    return exp;
-}
-
 struct bc_rt_trap_scope {
     unsigned long handler_pc;
     unsigned long end_pc;
@@ -5458,15 +5196,26 @@ struct bc_rt_trap_scope {
     unsigned long frame_depth;
     unsigned long stack_depth;
     struct sym_env *env;
-    struct seg_des *seg_marker;
     int active;
 };
 
-enum bc_frame_kind { BC_BINDING, BC_RUNNING, BC_INDEX, BC_FRAGMENT };
+enum bc_frame_kind { BC_BINDING, BC_RUNNING, BC_INDEX, BC_FRAGMENT, BC_EVAL, BC_IO };
+
+struct bc_io {
+    long number, bytes;
+    int writing;
+    char format[32];
+    char *line, *cursor, *prompt;
+    struct string **slice;
+};
 
 struct bc_frame {
     enum bc_frame_kind kind;
     struct bc_routine *routine;
+    struct bc_unit *caller_unit, *dynamic;
+    struct bc_io *io;
+    struct sym_env *parent;
+    unsigned long argc;
     struct bc_value *temps;
     unsigned long return_pc;
     unsigned long stack_base;
@@ -5486,93 +5235,134 @@ struct bc_frame {
 enum bc_action { BC_FAILED, BC_FINISHED, BC_END, BC_SUSPEND, BC_CHAIN };
 
 struct bc_data_item {
-    struct comal_line *line;
-    struct exp_list *source;
-    unsigned long constant;
+    unsigned long line, entry;
 };
 
-struct bc_vm {
+/* A diagnostic record shares the line-printing interface with RUN. It
+ * contains only a line number and already formatted text from the image. */
+struct bc_source {
+    struct comal_line line;
+    struct comal_line_data ld;
+};
+
+struct bc_unit {
+    struct bc_routine_table routines;
+    struct bc_source *source;
+    struct comal_line *globals;
     struct bc_data_item *data;
-    unsigned long nr_data, cursor;
+    unsigned long nr_data;
     struct bc_instr *code;
     struct bc_rt_id *ids;
     struct bc_rt_const *consts;
     char **strings;
     unsigned long nr_instr, nr_ids, nr_consts, nr_strings;
+};
+
+struct bc_vm {
+    struct bc_unit main, *unit;
+    struct sym_env *root;
+    unsigned long cursor;
     struct comal_line *paused_line;
     struct sym_env *paused_env;
     int paused_traps;
     unsigned long pc;
-    struct bc_routine_table routines;
     struct bc_stack stack;
     struct bc_value *main_temps;
     struct bc_frame *frames;
-    unsigned long depth, frame_cap, call_depth;
+    unsigned long depth, frame_cap, call_depth, inspect_depth;
     struct bc_rt_trap_scope *traps;
     unsigned long nr_traps, trap_cap;
 };
 
-/* Only legacy evaluators (including direct commands at STOP) need the
- * source expression. VM binding and reads never dereference this table. */
-PUBLIC struct expression *bytecode_legacy_name(unsigned long entry_pc) {
-    struct bc_vm *vm = curenv->vm;
-    if (!vm || !entry_pc || entry_pc >= vm->nr_instr
-        || vm->code[entry_pc - 1].opcode != BC_OP_ARG)
-        run_error(COMPILE_ERR, "Invalid NAME fragment");
-    return bc_runtime_expr_ref(vm->code[entry_pc - 1].op2, "NAME");
+PRIVATE void bc_free_unit(struct bc_unit *unit) {
+    unsigned long i;
+    if (unit->routines.items)
+        for (i = 1; i < unit->routines.count; i++) {
+            struct bc_routine *r = &unit->routines.items[i];
+            if (r->cached) {
+                bc_free_unit(r->cached);
+                free(r->cached);
+            }
+            if (r->decl.lc.pfrec.staticenv)
+                sym_freeenv(r->decl.lc.pfrec.staticenv, 0);
+        }
+    free(unit->source);
+    free(unit->routines.items);
+    free(unit->routines.params);
+    free(unit->data);
+    free(unit->code);
+    free(unit->ids);
+    free(unit->consts);
+    bc_free_string_table(unit->strings, unit->nr_strings);
 }
 
-PRIVATE void bc_load_data(struct bc_vm *vm, const unsigned char *data, unsigned long total) {
-    unsigned long pos, size, blocks, line, count, i = 0;
-
-    bc_find_section(data, total, BC_SEC_DATA, &pos, &size, 1);
-    if (size < 8 || !bc_read_u32(data, total, pos, &blocks)
-        || !bc_read_u32(data, total, pos + 4, &vm->nr_data)
-        || blocks > (size - 8) / 8 || vm->nr_data != (size - 8 - blocks * 8) / 4)
-        run_error(COMPILE_ERR, "Invalid DATA section");
-    if (!vm->nr_data)
-        return;
-    vm->data = calloc(vm->nr_data, sizeof(*vm->data));
-    if (!vm->data)
-        run_error(COMPILE_ERR, "Out of memory loading DATA");
-    pos += 8;
-    while (blocks--) {
-        struct comal_line *stmt;
-        struct exp_list *item;
-        if (!bc_read_u32(data, total, pos, &line)
-            || !bc_read_u32(data, total, pos + 4, &count) || count > vm->nr_data - i)
-            run_error(COMPILE_ERR, "Invalid DATA block");
-        pos += 8;
-        stmt = bc_runtime_stmt_line(line, "DATA");
-        if (stmt->cmd != dataSYM)
-            run_error(COMPILE_ERR, "Invalid DATA line");
-        item = stmt->lc.exproot;
-        for (; count; count--, i++, pos += 4) {
-            if (!item || !bc_read_u32(data, total, pos, &vm->data[i].constant)
-                || vm->data[i].constant >= vm->nr_consts)
-                run_error(COMPILE_ERR, "Invalid DATA item");
-            vm->data[i].line = stmt;
-            vm->data[i].source = item;
-            item = item->next;
+PRIVATE void bc_decode_unit(struct bc_unit *unit, const unsigned char *data,
+                            unsigned long total) {
+    unsigned long off, size, i, n = 0;
+    bc_find_section(data, total, BC_SEC_CODE, &off, &size, 1);
+    bc_load_code(data, total, off, size, &unit->code, &unit->nr_instr);
+    bc_find_section(data, total, BC_SEC_STRINGS, &off, &size, 1);
+    bc_load_strings(data, total, off, size, &unit->strings, &unit->nr_strings);
+    bc_find_section(data, total, BC_SEC_IDS, &off, &size, 1);
+    bc_load_ids(data, total, off, size, unit->strings, unit->nr_strings,
+                &unit->ids, &unit->nr_ids);
+    bc_find_section(data, total, BC_SEC_CONST, &off, &size, 1);
+    bc_load_consts(data, total, off, size, unit->strings, unit->nr_strings,
+                   &unit->consts, &unit->nr_consts);
+    bc_load_routines(data, total, unit->nr_ids, unit->nr_instr, &unit->routines);
+    bc_find_section(data, total, BC_SEC_SRCLINES, &off, &size, 1);
+    if (size < 4 || !bc_read_u32(data, total, off, &n) || n > (size - 4) / 4)
+        run_error(COMPILE_ERR, "Invalid source map");
+    unit->source = calloc(n + 1, sizeof(*unit->source));
+    if (!unit->source)
+        run_error(COMPILE_ERR, "Out of memory loading source map");
+    for (i = 0; i < unit->nr_instr; i++) {
+        struct bc_instr *op = &unit->code[i];
+        if (op->opcode == BC_OP_LINE) {
+            struct bc_source *src;
+            if (op->op2 >= n || op->op1 >= unit->nr_strings || op->op0 > LONG_MAX)
+                run_error(COMPILE_ERR, "Invalid LINE record");
+            src = &unit->source[op->op2];
+            src->ld.lineno = (long)op->op0;
+            src->line.ld = &src->ld;
+            src->line.cmd = BC_SOURCE_LINE;
+            src->line.lc.source_text = unit->strings[op->op1];
         }
     }
-    if (i != vm->nr_data)
-        run_error(COMPILE_ERR, "Incomplete DATA section");
-}
-
-/* RESTORE and interpreted helpers share the program's existing cursor. */
-PRIVATE unsigned long bc_data_position(struct bc_vm *vm) {
-    unsigned long i;
-
-    if (!curenv->dataeptr)
-        run_error(EOD_ERR, "End of DATA");
-    if (vm->cursor < vm->nr_data && vm->data[vm->cursor].source == curenv->dataeptr)
-        return vm->cursor;
-    for (i = 0; i < vm->nr_data; i++)
-        if (vm->data[i].source == curenv->dataeptr)
-            return vm->cursor = i;
-    run_error(COMPILE_ERR, "Invalid DATA cursor");
-    return 0;
+    /* Symbol services use declaration identity, lexical links and STATIC
+     * storage. Build just this metadata from ROUTINES, without any bodies. */
+    for (i = 1; i < unit->routines.count; i++) {
+        struct bc_routine *r = &unit->routines.items[i];
+        struct proc_func_rec *pf = &r->decl.lc.pfrec;
+        struct comal_line **list = &unit->globals;
+        r->unit = unit;
+        r->decl.cmd = r->kind == BC_MODULE ? moduleSYM : r->kind == BC_PROC ? procSYM : funcSYM;
+        pf->id = unit->ids[r->id].id;
+        pf->closed = r->closed;
+        if (r->parent) {
+            pf->fatherproc = &unit->routines.items[r->parent].decl;
+            pf->level = pf->fatherproc->lc.pfrec.level + 1;
+            list = &pf->fatherproc->lc.pfrec.localproc;
+        }
+        pf->proclink = *list;
+        *list = &r->decl;
+    }
+    bc_find_section(data, total, BC_SEC_DATA, &off, &size, 1);
+    if (size < 4 || !bc_read_u32(data, total, off, &unit->nr_data)
+        || unit->nr_data > (size - 4) / 8)
+        run_error(COMPILE_ERR, "Invalid DATA section");
+    if (!unit->nr_data)
+        return;
+    unit->data = calloc(unit->nr_data, sizeof(*unit->data));
+    if (!unit->data)
+        run_error(COMPILE_ERR, "Out of memory loading DATA");
+    off += 4;
+    for (i = 0; i < unit->nr_data; i++, off += 8) {
+        if (!bc_read_u32(data, total, off, &unit->data[i].line)
+            || !bc_read_u32(data, total, off + 4, &unit->data[i].entry)
+            || unit->data[i].entry >= unit->routines.items[0].end)
+            run_error(COMPILE_ERR, "Invalid DATA entry");
+    }
 }
 
 PRIVATE void *bc_grow_stack(void *data, unsigned long *cap, size_t item_size) {
@@ -5624,7 +5414,7 @@ PRIVATE struct bc_value *bc_new_temps(struct bc_routine *r) {
 
 PRIVATE struct bc_value *bc_temp(struct bc_vm *vm, unsigned long slot) {
     struct bc_frame *frame = vm->depth ? &vm->frames[vm->depth - 1] : NULL;
-    struct bc_routine *r = frame ? frame->routine : &vm->routines.items[0];
+    struct bc_routine *r = frame ? frame->routine : &vm->main.routines.items[0];
     if (!r || slot >= r->nr_temps)
         run_error(COMPILE_ERR, "Bytecode temporary out of range");
     return (frame ? frame->temps : vm->main_temps) + slot;
@@ -5643,6 +5433,7 @@ PRIVATE struct bc_frame *bc_push_frame(struct bc_vm *vm, enum bc_frame_kind kind
     frame->kind = kind;
     frame->stack_base = vm->stack.size;
     frame->trap_base = vm->nr_traps;
+    frame->caller_unit = vm->unit;
     frame->caller = curenv->curline;
     frame->caller_env = curenv->curenv;
     return frame;
@@ -5653,13 +5444,22 @@ PRIVATE void bc_leave_frame(struct bc_vm *vm) {
 
     bc_trim_traps(vm, frame->trap_base);
     bc_trim_values(&vm->stack, frame->stack_base);
+    vm->unit = frame->caller_unit;
     curenv->curline = frame->caller;
     curenv->curenv = frame->caller_env;
     if (frame->kind == BC_RUNNING)
         vm->call_depth--;
     free(frame->temps);
-    if (frame->env)
+    if (frame->io) {
+        free(frame->io->line);
+        free(frame->io);
+    }
+    if (frame->env && frame->routine->kind != BC_MODULE)
         sym_freeenv(frame->env, 0);
+    if (frame->dynamic) {
+        bc_free_unit(frame->dynamic);
+        free(frame->dynamic);
+    }
     vm->pc = frame->return_pc;
 }
 
@@ -5671,34 +5471,65 @@ PRIVATE struct bc_frame *bc_top(struct bc_vm *vm) {
 
 /* A declaration alone is insufficient when the enclosing routine recurses.
  * Resolve in the evaluation environment, which can itself be a NAME capture. */
-PRIVATE unsigned long bc_handle(struct bc_vm *vm, struct id_rec *id, int kind,
-                                unsigned long target, struct sym_env **parent) {
-    struct sym_item *sym = sym_search(curenv->curenv, id,
-                                     kind == BC_PROC ? S_PROCVAR : S_FUNCVAR);
-    struct bc_routine *r;
+PRIVATE struct bc_routine *bc_handle(struct bc_vm *vm, struct id_rec *id, int kind,
+                                      unsigned long target, struct sym_env **parent) {
+    struct sym_item *sym = kind == BC_MODULE ? NULL : sym_search(curenv->curenv, id,
+                                      kind == BC_PROC ? S_PROCVAR : S_FUNCVAR);
+    struct bc_routine *r = NULL;
     struct sym_env *env;
+    unsigned long i;
 
-    if (sym)
-        target = sym->data.routine.target;
-    if (!target)
-        return 0;
-    if (target >= vm->routines.count || vm->routines.items[target].kind != kind)
+    if (sym) {
+        *parent = sym->data.routine.lexical;
+        return sym->data.routine.target;
+    }
+    if (target) {
+        if (target >= vm->unit->routines.count)
+            run_error(COMPILE_ERR, "Invalid bytecode target");
+        r = &vm->unit->routines.items[target];
+    } else {
+        /* DATA runs in the reader's lexical scope. The same lookup handles
+         * calls from a separately compiled segment back to its importer. */
+        for (env = curenv->curenv; env && env->compiled; env = env->lexical) {
+            struct bc_unit *unit = env->compiled->unit;
+            for (i = 1; i < unit->routines.count; i++) {
+                struct bc_routine *candidate = &unit->routines.items[i];
+                if (candidate->decl.lc.pfrec.fatherproc == env->curproc &&
+                    candidate->kind == kind && candidate->decl.lc.pfrec.id == id) {
+                    *parent = env;
+                    return candidate;
+                }
+            }
+        }
+        for (i = 1; i < vm->main.routines.count; i++) {
+            struct bc_routine *candidate = &vm->main.routines.items[i];
+            if (candidate->kind == kind && candidate->decl.lc.pfrec.id == id &&
+                (!candidate->parent || candidate->exported)) {
+                r = candidate;
+                if (!r->parent)
+                    break;
+            }
+        }
+    }
+    if (!r)
+        return NULL;
+    if (r->kind != kind)
         run_error(COMPILE_ERR, "Invalid bytecode routine handle");
-    r = &vm->routines.items[target];
-    if (sym)
-        env = sym->data.routine.lexical;
-    else {
-        struct comal_line *decl = r->parent
-                ? bc_runtime_stmt_line(vm->routines.items[r->parent].decl_line, "parent")
-                : NULL;
-        env = curenv->curenv;
-        while (env && env->curproc != decl)
-            env = env->lexical;
+    env = vm->root;
+    if (r->parent) {
+        struct bc_routine *owner = &r->unit->routines.items[r->parent];
+        if (owner->kind == BC_MODULE)
+            env = owner->decl.lc.pfrec.staticenv;
+        else {
+            env = curenv->curenv;
+            while (env && env->curproc != &owner->decl)
+                env = env->lexical;
+        }
     }
     if (!env)
         run_error(COMPILE_ERR, "Inactive lexical parent for %s", id->id_name);
     *parent = env;
-    return target;
+    return r;
 }
 
 PRIVATE void bc_begin_index(struct bc_vm *vm, struct var_item *var, unsigned long argc,
@@ -5719,6 +5550,112 @@ PRIVATE void bc_begin_index(struct bc_vm *vm, struct var_item *var, unsigned lon
 
 PRIVATE void bc_call(struct bc_vm *vm);
 
+PRIVATE void bc_begin_binding(struct bc_vm *vm, struct bc_frame *frame) {
+    struct bc_routine *r = frame->routine;
+    vm->unit = frame->caller_unit;
+    vm->pc = frame->return_pc;
+    frame->env = sym_newenv(r->closed || r->kind == BC_MODULE, curenv->curenv,
+                            NULL, &r->decl, r->decl.lc.pfrec.id->id_name);
+    frame->env->lexical = frame->parent;
+    frame->env->compiled = r;
+    if (r->kind == BC_MODULE)
+        r->decl.lc.pfrec.staticenv = frame->env;
+    if (frame->argc)
+        vm->pc++;
+    else
+        bc_call(vm);
+}
+
+/* Only the loader needs a parsed segment. Isolate its allocations and
+ * restore the scanner's namespace even if opening or scanning fails. */
+PRIVATE struct bc_buf bc_compile_segment(struct bc_vm *vm, struct bc_routine *r,
+                                          char *path) {
+    struct seg_des seg = {0};
+    struct comal_line signature = r->decl;
+    struct parm_list **tail = &signature.lc.pfrec.parmroot;
+    struct mem_pool *saved_pool = curenv->program_pool;
+    struct comal_line *saved_globals = curenv->globalproc;
+    struct mem_pool *pool = pool_new();
+    struct bc_buf image;
+    unsigned long i;
+    jmp_buf saved;
+    memcpy(saved, ERRBUF, sizeof(saved));
+    if (setjmp(ERRBUF)) {
+        memcpy(ERRBUF, saved, sizeof(saved));
+        curenv->program_pool = saved_pool;
+        curenv->globalproc = saved_globals;
+        pool_free(pool);
+        longjmp(ERRBUF, 666);
+    }
+    curenv->program_pool = pool;
+    curenv->globalproc = vm->main.globals;
+    for (i = 0; i < r->param_count; i++) {
+        static const int modes[] = {0, refSYM, nameSYM, procSYM, funcSYM};
+        struct bc_param *param = &r->unit->routines.params[r->first_param + i];
+        struct parm_list *p = GETCORE_PRIVATE(pool, struct parm_list);
+        p->id = r->unit->ids[param->id].id;
+        p->array = param->array;
+        p->ref = modes[param->mode];
+        *tail = p;
+        tail = &p->next;
+    }
+    *tail = NULL;
+    /* Include exported procedures in the scanner's view of the host.
+     * Do not relink the persistent module's private declaration list. */
+    for (i = 1; i < vm->main.routines.count; i++) {
+        struct bc_routine *export = &vm->main.routines.items[i];
+        if (export->exported) {
+            struct comal_line *alias = GETCORE_PRIVATE(pool, struct comal_line);
+            *alias = export->decl;
+            alias->lc.pfrec.proclink = curenv->globalproc;
+            curenv->globalproc = alias;
+        }
+    }
+    seg.compiled_caller = 1;
+    seg.has_data = vm->main.nr_data != 0;
+    seg.extdef = &signature;
+    seg.lineroot = expand_fromfile(path);
+    seg_total_scan(&seg);
+    seg_proccheck(&signature, seg.procdef);
+    image = bc_compile_unit(seg.lineroot, 0, NULL, 0);
+    curenv->program_pool = saved_pool;
+    curenv->globalproc = saved_globals;
+    pool_free(pool);
+    memcpy(ERRBUF, saved, sizeof(saved));
+    return image;
+}
+
+PRIVATE void bc_link(struct bc_vm *vm) {
+    struct bc_frame *frame = bc_top(vm);
+    struct bc_routine *r = frame->routine;
+    struct bc_buf image;
+    struct bc_value *filename;
+    struct bc_unit *unit;
+
+    if (frame->kind != BC_BINDING || !r->link || vm->stack.size != frame->stack_base + 1)
+        run_error(COMPILE_ERR, "Invalid LINK");
+    filename = &vm->stack.data[frame->stack_base];
+    if (filename->type != V_STRING)
+        run_error(TYPE_ERR, "External filename must be a string");
+    image = bc_compile_segment(vm, r, filename->v.s->s);
+    bc_trim_values(&vm->stack, frame->stack_base);
+    unit = frame->dynamic = calloc(1, sizeof(*unit));
+    if (!unit)
+        run_error(COMPILE_ERR, "Out of memory loading external segment");
+    bc_decode_unit(unit, image.data, image.size);
+    bc_buf_free(&image);
+    if (unit->routines.count < 2 || unit->routines.items[1].link)
+        run_error(EXT_ERR, "External segment has no routine body");
+    if (r->link == BC_STATIC_LINK) {
+        r->cached = unit;
+        frame->dynamic = NULL;
+    }
+    frame->routine = &unit->routines.items[1];
+    if (bytecode_stats)
+        bytecode_stats->links++;
+    bc_begin_binding(vm, frame);
+}
+
 /* With no actuals, RESOLVE completes a load or invokes a routine directly.
  * Otherwise it prepares a binding or index frame for ARG ... CALL. */
 PRIVATE void bc_resolve(struct bc_vm *vm, struct bc_instr op) {
@@ -5727,13 +5664,11 @@ PRIVATE void bc_resolve(struct bc_vm *vm, struct bc_instr op) {
     struct sym_env *parent;
     struct bc_routine *r;
     struct bc_frame *frame;
-    struct comal_line *decl;
-    unsigned long target;
     int kind = op.flags & ~BC_WHOLE_ARRAY;
 
-    if (op.op0 >= vm->nr_ids)
+    if (op.op0 >= vm->unit->nr_ids)
         run_error(COMPILE_ERR, "Invalid bytecode identifier");
-    id = vm->ids[op.op0].id;
+    id = vm->unit->ids[op.op0].id;
     if (kind == BC_FUNC) {
         sym = sym_search(curenv->curenv, id, S_VAR);
         if (sym) {
@@ -5766,12 +5701,13 @@ PRIVATE void bc_resolve(struct bc_vm *vm, struct bc_instr op) {
             struct name_rec *name = sym->data.name;
             if (op.op2 || (op.flags & BC_WHOLE_ARRAY))
                 run_error(NAME_ERR, "NAMEs can't take parameters or dimensions");
-            if (!name->entry_pc || name->entry_pc >= vm->nr_instr)
+            if (!name->unit || name->entry_pc >= name->unit->nr_instr)
                 run_error(COMPILE_ERR, "Invalid NAME entry");
             frame = bc_push_frame(vm, BC_FRAGMENT);
             frame->result_type = id->type;
             frame->return_pc = vm->pc + 1;
             curenv->curenv = name->env;
+            vm->unit = name->unit;
             vm->pc = name->entry_pc;
             if (bytecode_stats)
                 bytecode_stats->name_reads++;
@@ -5779,21 +5715,26 @@ PRIVATE void bc_resolve(struct bc_vm *vm, struct bc_instr op) {
         }
     }
 
-    target = bc_handle(vm, id, kind, op.op1, &parent);
-    if (!target)
+    r = bc_handle(vm, id, kind, op.op1, &parent);
+    if (!r)
         run_error(UNFUNC_ERR, "Unknown identifier %s", id->id_name);
-    r = &vm->routines.items[target];
-    decl = bc_runtime_stmt_line(r->decl_line, "CALL");
     frame = bc_push_frame(vm, BC_BINDING);
     frame->routine = r;
-    frame->env = sym_newenv(r->closed, curenv->curenv, NULL, decl, id->id_name);
-    frame->env->lexical = parent;
-    if (bytecode_stats && !op.op1)
+    frame->parent = parent;
+    frame->argc = op.op2;
+    frame->return_pc = vm->pc;
+    if (bytecode_stats && !op.op1 &&
+        sym_search(curenv->curenv, id, kind == BC_PROC ? S_PROCVAR : S_FUNCVAR))
         bytecode_stats->indirect_calls++;
-    if (op.op2)
-        vm->pc++;
-    else
-        bc_call(vm);
+    if (r->link) {
+        if (!r->cached) {
+            vm->unit = r->unit;
+            vm->pc = r->start;
+            return;
+        }
+        frame->routine = &r->cached->routines.items[1];
+    }
+    bc_begin_binding(vm, frame);
 }
 
 PRIVATE struct bc_param *bc_next_param(struct bc_vm *vm, struct bc_frame *frame) {
@@ -5801,7 +5742,7 @@ PRIVATE struct bc_param *bc_next_param(struct bc_vm *vm, struct bc_frame *frame)
         run_error(COMPILE_ERR, "ARG outside a pending call");
     if (frame->bound >= frame->routine->param_count)
         run_error(PARM_ERR, "Too much parameters provided");
-    return &vm->routines.params[frame->routine->first_param + frame->bound];
+    return &frame->routine->unit->routines.params[frame->routine->first_param + frame->bound];
 }
 
 PRIVATE struct sym_item *bc_bind(struct bc_frame *frame, struct id_rec *id,
@@ -5817,7 +5758,7 @@ PRIVATE void bc_bind_storage(struct bc_vm *vm, struct var_item *var, void *ptr,
                              int whole) {
     struct bc_frame *frame = bc_top(vm);
     struct bc_param *param = bc_next_param(vm, frame);
-    struct id_rec *id = vm->ids[param->id].id;
+    struct id_rec *id = frame->routine->unit->ids[param->id].id;
     struct var_item *bound;
 
     if (param->mode == BC_REF) {
@@ -5841,12 +5782,11 @@ PRIVATE void bc_bind_handle(struct bc_vm *vm, struct bc_frame *frame,
                             struct bc_param *param, struct bc_instr arg,
                             struct bc_instr actual) {
     int proc = param->mode == BC_PROC_PARAM;
-    struct id_rec *id = vm->ids[param->id].id;
+    struct id_rec *id = frame->routine->unit->ids[param->id].id;
     struct id_rec *source;
     struct sym_env *parent;
-    unsigned long target;
+    struct bc_routine *target;
     struct sym_item *item;
-    struct comal_line *decl;
 
     if (!(arg.flags & BC_ARG_LVALUE) || actual.opcode != BC_OP_RESOLVE
         || (actual.flags & BC_WHOLE_ARRAY))
@@ -5855,15 +5795,14 @@ PRIVATE void bc_bind_handle(struct bc_vm *vm, struct bc_frame *frame,
         run_error(ID_ERR, "Expression should be an identifier only (no substring spec.)");
     if (actual.op2)
         run_error(ID_ERR, "Expression should be an identifier only (no parm's or dim's)");
-    source = vm->ids[actual.op0].id;
+    source = vm->unit->ids[actual.op0].id;
     target = bc_handle(vm, source, proc ? BC_PROC : BC_FUNC,
                        proc ? arg.op1 : actual.op1, &parent);
     if (!target)
         run_error(PARM_ERR, "%s %s not found", proc ? "PROC" : "FUNC", source->id_name);
     if (source->type != id->type)
         run_error(PARM_ERR, "FUNC types differ (%s, %s)", source->id_name, id->id_name);
-    decl = bc_runtime_stmt_line(vm->routines.items[target].decl_line, "routine argument");
-    item = bc_bind(frame, id, proc ? S_PROCVAR : S_FUNCVAR, decl);
+    item = bc_bind(frame, id, proc ? S_PROCVAR : S_FUNCVAR, &target->decl);
     item->data.routine.target = target;
     item->data.routine.lexical = parent;
 }
@@ -5874,17 +5813,17 @@ PRIVATE void bc_argument(struct bc_vm *vm, struct bc_instr arg) {
     struct id_rec *id;
     struct bc_instr actual;
 
-    if (arg.op0 <= vm->pc + 1 || arg.op0 >= vm->nr_instr
-        || vm->code[arg.op0 - 1].opcode != BC_OP_ARG_END)
+    if (arg.op0 <= vm->pc + 1 || arg.op0 >= vm->unit->nr_instr
+        || vm->unit->code[arg.op0 - 1].opcode != BC_OP_ARG_END)
         run_error(COMPILE_ERR, "Invalid bytecode argument range");
     if (frame->kind == BC_INDEX) {
         vm->pc++;
         return;
     }
     param = bc_next_param(vm, frame);
-    id = vm->ids[param->id].id;
-    actual = vm->code[vm->pc + 1];
-    if (actual.opcode == BC_OP_RESOLVE && actual.op0 >= vm->nr_ids)
+    id = frame->routine->unit->ids[param->id].id;
+    actual = vm->unit->code[vm->pc + 1];
+    if (actual.opcode == BC_OP_RESOLVE && actual.op0 >= vm->unit->nr_ids)
         run_error(COMPILE_ERR, "Invalid bytecode argument identifier");
 
     if (param->mode == BC_NAME) {
@@ -5892,6 +5831,7 @@ PRIVATE void bc_argument(struct bc_vm *vm, struct bc_instr arg) {
         if ((id->type == V_STRING) != !!(arg.flags & BC_ARG_STRING))
             run_error(PARM_ERR, "NAME expression is of the wrong type");
         name = name_new(curenv->curenv, NULL);
+        name->unit = vm->unit;
         name->entry_pc = vm->pc + 1;
         bc_bind(frame, id, S_NAME, name);
     } else if (param->mode == BC_PROC_PARAM || param->mode == BC_FUNC_PARAM)
@@ -5901,7 +5841,7 @@ PRIVATE void bc_argument(struct bc_vm *vm, struct bc_instr arg) {
         struct var_item *var;
         if (!(arg.flags & BC_ARG_LVALUE) || actual.opcode != BC_OP_RESOLVE)
             run_error(LVAL_ERR, "Expression is not an lvalue");
-        sym = sym_search(curenv->curenv, vm->ids[actual.op0].id, S_VAR);
+        sym = sym_search(curenv->curenv, vm->unit->ids[actual.op0].id, S_VAR);
         if (!sym)
             run_error(LVAL_ERR, "Lvalue is not a variable in current environment");
         if (arg.flags & BC_ARG_SLICE)
@@ -5929,6 +5869,12 @@ PRIVATE void bc_end_argument(struct bc_vm *vm) {
     if (vm->stack.size != frame->stack_base + 1)
         run_error(COMPILE_ERR, "Unbalanced argument expression");
     value = &vm->stack.data[frame->stack_base];
+    if (frame->kind == BC_EVAL) {
+        struct bc_value result = bc_stack_pop(&vm->stack);
+        bc_leave_frame(vm);
+        bc_stack_push(&vm->stack, result);
+        return;
+    }
     if (frame->kind == BC_FRAGMENT) {
         /* End of a delayed expression. Convert to the NAME's declared type. */
         struct bc_value result;
@@ -5956,7 +5902,7 @@ PRIVATE void bc_end_argument(struct bc_vm *vm) {
         frame->dimension = dim->next;
     } else {
         struct bc_param *param = bc_next_param(vm, frame);
-        struct id_rec *id = vm->ids[param->id].id;
+        struct id_rec *id = frame->routine->unit->ids[param->id].id;
         struct var_item *var = var_newvar(id->type, NULL, LONG_MAX);
         bc_bind(frame, id, S_VAR, var);
         val_copy(&var->data, value->type == V_STRING ? (void *) value->v.s : &value->v,
@@ -5996,6 +5942,7 @@ PRIVATE void bc_call(struct bc_vm *vm) {
     frame->kind = BC_RUNNING;
     frame->return_pc = vm->pc + 1;
     curenv->curenv = frame->env;
+    vm->unit = frame->routine->unit;
     vm->pc = frame->routine->start;
     vm->call_depth++;
     if (bytecode_stats) {
@@ -6043,9 +5990,10 @@ PRIVATE int bc_handle_error(struct bc_vm *vm) {
     struct bc_rt_trap_scope *scope;
 
     /* An error in a handler propagates to the next armed trap. */
-    while (vm->nr_traps && !vm->traps[vm->nr_traps - 1].active)
+    unsigned long floor = vm->inspect_depth ? vm->frames[vm->inspect_depth - 1].trap_base : 0;
+    while (vm->nr_traps > floor && !vm->traps[vm->nr_traps - 1].active)
         vm->nr_traps--;
-    if (!vm->nr_traps)
+    if (vm->nr_traps == floor)
         return 0;
     scope = &vm->traps[vm->nr_traps - 1];
     bc_rt_trap_disarm(scope);
@@ -6053,8 +6001,7 @@ PRIVATE int bc_handle_error(struct bc_vm *vm) {
         bc_leave_frame(vm);
     bc_trim_values(&vm->stack, scope->stack_depth);
     curenv->curenv = scope->env;
-    while (curenv->segroot != scope->seg_marker)
-        seg_dynamic_free(curenv->segroot);
+    curenv->errline = NULL;
     curenv->error = 0;
     mem_free(curenv->errmsg);
     curenv->errmsg = NULL;
@@ -6069,6 +6016,8 @@ PRIVATE int bc_escape_pending(void) {
 }
 
 PRIVATE enum bc_action bc_suspend(struct bc_vm *vm) {
+    if (vm->inspect_depth)
+        run_error(CMD_ERR, "Cannot suspend a direct command during inspection");
     /* Direct commands can replace a string that a partial expression read. */
     bc_keep_operands(vm, vm->stack.size);
     vm->paused_line = curenv->curline;
@@ -6078,13 +6027,189 @@ PRIVATE enum bc_action bc_suspend(struct bc_vm *vm) {
     return BC_SUSPEND;
 }
 
+PRIVATE struct bc_value *bc_operand(struct bc_stack *st, unsigned long offset) {
+    if (offset >= st->size)
+        run_error(COMPILE_ERR, "Missing bytecode operand");
+    return &st->data[st->size - offset - 1];
+}
+
+PRIVATE char *bc_path(struct bc_stack *st, unsigned long offset) {
+    struct bc_value *v = bc_operand(st, offset);
+    if (v->type != V_STRING)
+        run_error(TYPE_ERR, "String expected");
+    return v->v.s->s;
+}
+
+/* Leaf services use the same numeric cells and strings as direct commands. */
+PRIVATE struct bc_value bc_take_result(void *ptr, enum VAL_TYPE type) {
+    struct bc_value v = {0};
+    v.type = type;
+    if (type == V_STRING) {
+        v.owns_string = 1;
+        v.v.s = ptr;
+    } else {
+        if (type == V_INT)
+            v.v.i = *(long *)ptr;
+        else
+            v.v.f = *(double *)ptr;
+        cell_free(ptr);
+    }
+    return v;
+}
+
+PRIVATE void bc_sys_statement(struct bc_vm *vm, struct bc_instr op) {
+    char *cmd, *setting;
+    struct bc_stack *st = &vm->stack;
+    struct bc_value *v;
+    if (op.op0 >= vm->unit->nr_ids || (op.op2 != BC_NONE_IDX && op.op2 >= vm->unit->nr_ids))
+        run_error(COMPILE_ERR, "Invalid SYS identifier");
+    cmd = vm->unit->ids[op.op0].id->id_name;
+    setting = op.op2 == BC_NONE_IDX ? NULL : vm->unit->ids[op.op2].id->id_name;
+    if (ext_flag(cmd, setting))
+        return;
+    if (ext_string_command(cmd) || !strcmp(cmd, "env_changed")) {
+        if (op.op1 != 1)
+            run_error(SYS_ERR, op.op1 ? "Too many parameters" : "Too few parameters");
+        v = bc_operand(st, 0);
+        if (v->type != V_STRING)
+            run_error(TYPE_ERR, "Parameter should be a string");
+        ext_set_string(cmd, v->v.s);
+        bc_trim_values(st, st->size - 1);
+    } else if (!strcmp(cmd, "memdump")) {
+        if (op.op1 != 1)
+            run_error(SYS_ERR, op.op1 ? "Too many  parameters for SYS memdump"
+                                      : "Too few parameters for SYS memdump");
+        v = bc_operand(st, 0);
+        if (v->type != V_INT)
+            run_error(TYPE_ERR, "Integer expected");
+        mem_debug((int)v->v.i);
+        bc_trim_values(st, st->size - 1);
+    } else if (!strcmp(cmd, "listvars")) {
+        if (op.op1)
+            run_error(SYS_ERR, "No parameters allowed for SYS listvars");
+        sym_list(curenv->curenv, 1);
+    } else if (!strcmp(cmd, "obfuscate")) {
+        if (op.op1)
+            run_error(SYS_ERR, "No parameters allowed for SYS obfuscate");
+        prog_obfuscate();
+    } else
+        run_error(SYS_ERR, "Unknown SYS statement command");
+}
+
+PRIVATE struct bc_io *bc_io_begin(struct bc_vm *vm) {
+    struct bc_frame *frame = bc_push_frame(vm, BC_IO);
+    frame->io = calloc(1, sizeof(*frame->io));
+    if (!frame->io)
+        run_error(COMPILE_ERR, "Out of memory starting I/O");
+    return frame->io;
+}
+
+PRIVATE struct bc_io *bc_io_top(struct bc_vm *vm) {
+    struct bc_frame *frame = bc_top(vm);
+    if (frame->kind != BC_IO)
+        run_error(COMPILE_ERR, "Missing I/O frame");
+    return frame->io;
+}
+
+PRIVATE void bc_file_begin(struct bc_vm *vm, struct bc_instr op) {
+    struct bc_value number = bc_stack_pop(&vm->stack);
+    long n = bc_value_to_long(&number, 1);
+    struct file_rec *file = file_lookup(n);
+    struct bc_io *io = bc_io_begin(vm);
+    io->number = n;
+    io->writing = op.flags;
+    if (file->mode == randomSYM)
+        vm->pc++;
+    else {
+        if (io->writing && file->read_only)
+            run_error(WRITE_ERR, "File open for READ (only)");
+        vm->pc = op.op0;
+    }
+}
+
+PRIVATE void bc_file_write(struct bc_io *io, struct bc_value *value) {
+    void *data = &value->v;
+    if (value->type == V_STRING)
+        data = value->v.s;
+    else if (value->type == V_ARRAY)
+        data = value->v.a;
+    file_write_value(file_lookup(io->number), data, value->type, &io->bytes);
+}
+
+PRIVATE struct bc_value bc_file_value(struct bc_io *io, struct id_rec *id) {
+    void *data = NULL;
+    enum VAL_TYPE type;
+    file_read_value(file_lookup(io->number), id, &data, &type, &io->bytes);
+    return bc_take_result(data, type);
+}
+
+PRIVATE void bc_file_read(struct bc_vm *vm, struct bc_instr op) {
+    struct bc_io *io = bc_io_top(vm);
+    struct bc_rt_id *id;
+    struct var_item *var;
+    char *ptr;
+    long n = 1;
+    if (op.op0 >= vm->unit->nr_ids)
+        run_error(COMPILE_ERR, "Invalid READ identifier");
+    id = &vm->unit->ids[op.op0];
+    if (op.flags & BC_FILE_SLICE) {
+        long *indices = bc_pop_indices(&vm->stack, op.op1);
+        io->slice = bc_substr_target(vm->unit->ids, vm->unit->nr_ids, op.op0, indices, op.op1);
+        free(indices);
+        bc_stack_push(&vm->stack, bc_file_value(io, id->id));
+        return;
+    }
+    var = bc_lookup_var(id, op.op1 == 0);
+    if (op.op1) {
+        long *indices = bc_pop_indices(&vm->stack, op.op1);
+        ptr = bc_array_lval_ptr(var, indices, op.op1);
+        free(indices);
+    } else {
+        ptr = var_data(var);
+        if (var->array)
+            n = var->array->nritems;
+    }
+    for (; n; n--, ptr += type_size(var->type)) {
+        struct bc_value v = bc_file_value(io, id->id);
+        if (var->type == V_STRING) {
+            struct string **dest = (struct string **)ptr;
+            if (*dest)
+                mem_free(*dest);
+            *dest = str_maxdup(RUN_POOL, v.v.s, var->strlen);
+        } else
+            val_copy(ptr, &v.v, var->type, v.type);
+        bc_value_free(&v);
+    }
+}
+
+PRIVATE int bc_input_value(struct bc_vm *vm, struct bc_instr op) {
+    struct bc_io *io = bc_io_top(vm);
+    struct bc_value v = {0};
+    struct id_rec *id;
+    if (op.op0 >= vm->unit->nr_ids)
+        run_error(COMPILE_ERR, "Invalid INPUT identifier");
+    id = vm->unit->ids[op.op0].id;
+    if (io->line) {
+        while (!io->cursor[strspn(io->cursor, " \t")]) {
+            if (input_line(io->line, io->prompt)) {
+                bc_leave_frame(vm);
+                my_printf(MSG_DIALOG, 1, "Please re-INPUT from start");
+                return curenv->escallowed;
+            }
+            io->prompt = "?? ";
+            io->cursor = io->line;
+        }
+        v.type = id->type;
+        v.owns_string = v.type == V_STRING;
+        input_field(&io->cursor, v.type, op.flags, &v.v);
+    } else
+        v = bc_file_value(io, id);
+    bc_stack_push(&vm->stack, v);
+    vm->pc++;
+    return 0;
+}
+
 PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
-    struct bc_instr *code = vm->code;
-    struct bc_rt_id *ids = vm->ids;
-    struct bc_rt_const *consts = vm->consts;
-    char **strings = vm->strings;
-    unsigned long nr_instr = vm->nr_instr, nr_ids = vm->nr_ids;
-    unsigned long nr_consts = vm->nr_consts;
     struct bc_instr instr;
     struct bc_stack *st = &vm->stack;
     struct bc_value a;
@@ -6098,7 +6223,6 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
     long *indices;
     unsigned long nr_indices;
     int truth;
-    struct comal_line *line;
     struct file_rec *f;
     unsigned int sflags;
     long ltmp;
@@ -6116,18 +6240,22 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
     struct bc_rt_trap_scope *trap_scope;
     void *call_result = NULL;
     enum VAL_TYPE call_type = V_ERROR;
-    struct expression *native_exp = NULL;
     unsigned int escape_poll;
 
-    /* Mutable execution state that survives a jump belongs to vm.
-     * A compatibility call can overwrite ERRBUF before propagating an
-     * error here. Reinstall our boundary before executing the handler. */
+    /* All mutable state that survives a trapped error belongs to the VM. */
     while (setjmp(ERRBUF) != 0) {
         if (!bc_handle_error(vm))
             return BC_FAILED;
     }
     escape_poll = 0;
     while (1) {
+        struct bc_unit *unit = vm->unit;
+        struct bc_instr *code = unit->code;
+        struct bc_rt_id *ids = unit->ids;
+        struct bc_rt_const *consts = unit->consts;
+        char **strings = unit->strings;
+        unsigned long nr_instr = unit->nr_instr, nr_ids = unit->nr_ids;
+        unsigned long nr_consts = unit->nr_consts;
         if (escape_poll == 0) {
             escape_poll = 63;
 
@@ -6160,8 +6288,7 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 break;
 
             case BC_OP_LINE:
-                line = bc_runtime_stmt_line(instr.op0, "LINE");
-                curenv->curline = line;
+                curenv->curline = &unit->source[instr.op2].line;
 
                 vm->pc++;
                 break;
@@ -6198,7 +6325,7 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 break;
 
             case BC_OP_PUSH_RCONST:
-                r = bc_runtime_const_value(instr.op0);
+                r = bc_runtime_const_value(instr.op0, vm->cursor >= vm->main.nr_data);
                 bc_stack_push(st, r);
                 vm->pc++;
                 break;
@@ -6302,7 +6429,8 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 vm->pc++;
                 break;
 
-            case BC_OP_STORE_SUBSTR:
+            case BC_OP_STORE_SUBSTR: {
+                struct string **dest;
                 sflags = instr.flags;
                 raw_from = 0;
                 raw_to = 0;
@@ -6326,16 +6454,14 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 }
 
                 a = bc_stack_pop(st);
-                bc_store_substr_sym(ids, nr_ids, instr.op0, sflags,
-                                    indices, nr_indices,
-                                    raw_from, raw_to, &a);
-
-                if (indices)
-                    free(indices);
-
+                dest = sflags & BC_FILE_SLICE ? bc_io_top(vm)->slice :
+                       bc_substr_target(ids, nr_ids, instr.op0, indices, nr_indices);
+                free(indices);
+                bc_store_substr(dest, sflags, raw_from, raw_to, &a);
                 bc_value_free(&a);
                 vm->pc++;
                 break;
+            }
 
             case BC_OP_NEG:
             case BC_OP_NOT:
@@ -6526,54 +6652,31 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 vm->pc++;
                 break;
 
-            case BC_OP_EXPR_NATIVE:
-                native_exp = bc_runtime_expr_ref(instr.op0, "EXPR_NATIVE");
-                call_result = NULL;
-                call_type = V_ERROR;
-                bc_keep_operands(vm, st->size);
-                calc_exp(native_exp, &call_result, &call_type);
-
-                if (call_type == V_INT) {
-                    if (!call_result)
-                        run_error(COMPILE_ERR,
-                                  "Bytecode EXPR_NATIVE returned null integer value");
-
-                    r.type = V_INT;
-                    r.owns_string = 0;
-                    r.v.i = *(long *) call_result;
-                    cell_free(call_result);
-                } else if (call_type == V_FLOAT) {
-                    if (!call_result)
-                        run_error(COMPILE_ERR,
-                                  "Bytecode EXPR_NATIVE returned null float value");
-
-                    r.type = V_FLOAT;
-                    r.owns_string = 0;
-                    r.v.f = *(double *) call_result;
-                    cell_free(call_result);
-                } else if (call_type == V_STRING) {
-                    r.type = V_STRING;
-                    r.owns_string = 1;
-                    r.v.s = (struct string *) call_result;
-
-                    if (!r.v.s)
-                        r.v.s = str_make(RUN_POOL, "", 0);
-                } else if (call_type == V_ARRAY) {
-                    if (!call_result)
-                        run_error(COMPILE_ERR,
-                                  "Bytecode EXPR_NATIVE returned null array value");
-
-                    r.type = V_ARRAY;
-                    r.owns_string = 0;
-                    r.v.a = (struct var_item *) call_result;
-                }
-                else
-                    run_error(COMPILE_ERR,
-                              "Bytecode EXPR_NATIVE returned unsupported type");
-
-                bc_stack_push(st, r);
+            case BC_OP_SYS_VALUE:
+                if (instr.op0 >= nr_ids)
+                    run_error(COMPILE_ERR, "Invalid SYS identifier");
+                if (instr.flags) {
+                    struct string *str;
+                    if (ext_string(ids[instr.op0].id->id_name, instr.op1, &str, &call_type) < 0)
+                        run_error(SYS_ERR, "Unknown SYS$() command");
+                    call_result = str;
+                } else
+                    sys_number(ids[instr.op0].id->id_name, instr.op1, &call_result, &call_type);
+                bc_stack_push(st, bc_take_result(call_result, call_type));
                 vm->pc++;
                 break;
+
+            case BC_OP_SHORT: {
+                extern int short_circuit;
+                struct bc_value *lhs = bc_operand(st, 0);
+                if ((instr.flags || short_circuit) && bc_value_truth(lhs) == instr.op1) {
+                    lhs->type = V_INT;
+                    lhs->v.i = instr.op1;
+                    vm->pc = instr.op0;
+                } else
+                    vm->pc++;
+                break;
+            }
 
             case BC_OP_JMP:
                 target = instr.op0;
@@ -6623,7 +6726,6 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 trap_scope->frame_depth = vm->depth;
                 trap_scope->stack_depth = st->size;
                 trap_scope->env = curenv->curenv;
-                trap_scope->seg_marker = curenv->segroot;
                 trap_scope->active = 0;
                 vm->pc++;
                 break;
@@ -6655,6 +6757,10 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 vm->pc++;
                 break;
 
+            case BC_OP_LINK:
+                bc_link(vm);
+                break;
+
             case BC_OP_RESOLVE:
                 bc_resolve(vm, instr);
                 break;
@@ -6665,6 +6771,8 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
 
             case BC_OP_ARG_END:
                 bc_end_argument(vm);
+                if (vm->inspect_depth && vm->depth < vm->inspect_depth)
+                    return BC_FINISHED;
                 break;
 
             case BC_OP_CALL:
@@ -6682,33 +6790,6 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 bc_value_free(&a);
                 if (!truth)
                     run_error(SYS_ERR, "Assertion failed");
-                vm->pc++;
-                break;
-
-            case BC_OP_EXEC_CALL:
-                line = bc_runtime_stmt_ref_try(instr.op0);
-
-                if (!line && instr.op1) {
-                    line = bc_runtime_stmt_line(instr.op1, "EXEC");
-
-                    if (line_2line(line) && line_2line(line)->cmd == execSYM)
-                        line = line_2line(line);
-                }
-
-                if (!line)
-                    run_error(COMPILE_ERR,
-                              "Bytecode EXEC statement index out of range");
-
-                if (line->ld)
-                    curenv->curline = line;
-                else if (instr.op1)
-                    curenv->curline = bc_runtime_stmt_line(instr.op1, "EXEC");
-
-                if (!line->lc.exp)
-                    run_error(COMPILE_ERR, "Malformed EXEC line in bytecode VM");
-
-                exec_proc_call(line);
-
                 vm->pc++;
                 break;
 
@@ -6764,118 +6845,149 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 vm->pc++;
                 break;
 
-            case BC_OP_PRINT_STMT:
-                line = bc_runtime_stmt_ref(instr.op0, "PRINT");
-                curenv->curline = line;
-                exec_print(line);
+            case BC_OP_USING: {
+                struct bc_io *io;
+                char format[32];
+                format_using(bc_path(st, 0), format);
+                bc_trim_values(st, st->size - 1);
+                io = bc_io_begin(vm);
+                strcpy(io->format, format);
+                vm->pc++;
+                break;
+            }
+            case BC_OP_FORMAT:
+                my_printf(MSG_PROGRAM, 0, bc_io_top(vm)->format, bc_value_to_double(bc_operand(st, 0)));
+                bc_trim_values(st, st->size - 1);
                 vm->pc++;
                 break;
 
             case BC_OP_SYS_STAT:
-                line = bc_runtime_stmt_ref(instr.op0, "SYS");
-                curenv->curline = line;
-                sys_sys_stat(line->lc.exproot);
+                bc_sys_statement(vm, instr);
                 vm->pc++;
                 break;
 
-            case BC_OP_OPEN:
-                line = bc_runtime_stmt_line(instr.op0, "OPEN");
-                curenv->curline = line;
-                exec_open(line);
+            case BC_OP_CHECK_OPEN:
+                file_check_open(bc_value_to_long(bc_operand(st, 0), 1));
                 vm->pc++;
                 break;
 
+            case BC_OP_OPEN: {
+                unsigned long extra = instr.op0 == randomSYM;
+                long length = extra ? bc_value_to_long(bc_operand(st, 0), 1) : 0;
+                file_open_value(bc_path(st, extra + 1), bc_value_to_long(bc_operand(st, extra), 1),
+                                instr.op0, length, instr.flags);
+                bc_trim_values(st, st->size - 2 - extra);
+                vm->pc++;
+                break;
+            }
             case BC_OP_CLOSE:
-                line = bc_runtime_stmt_line(instr.op0, "CLOSE");
-                curenv->curline = line;
-                exec_close(line);
+                file_close_value(instr.flags, instr.flags ? 0 : bc_value_to_long(bc_operand(st, 0), 1));
+                if (!instr.flags)
+                    bc_trim_values(st, st->size - 1);
                 vm->pc++;
                 break;
 
             case BC_OP_SELECT_IN:
-                line = bc_runtime_stmt_line(instr.op0, "SELECT INPUT");
-                curenv->curline = line;
-                exec_select_input(line);
-                vm->pc++;
-                break;
-
             case BC_OP_SELECT_OUT:
-                line = bc_runtime_stmt_line(instr.op0, "SELECT OUTPUT");
-                curenv->curline = line;
-                exec_select_output(line);
+                file_select(instr.opcode == BC_OP_SELECT_OUT, instr.flags ? bc_path(st, 0) : NULL);
+                if (instr.flags)
+                    bc_trim_values(st, st->size - 1);
                 vm->pc++;
                 break;
 
+            case BC_OP_FILE_BEGIN:
+                bc_file_begin(vm, instr);
+                break;
+
+            case BC_OP_POSITION: {
+                struct bc_io *io = bc_io_top(vm);
+                f = file_lookup(io->number);
+                file_position(f, instr.flags, instr.flags ? bc_value_to_long(bc_operand(st, 0), 1) : 0);
+                if (instr.flags)
+                    bc_trim_values(st, st->size - 1);
+                if (io->writing && f->read_only)
+                    run_error(WRITE_ERR, "File open for READ (only)");
+                vm->pc++;
+                break;
+            }
+            case BC_OP_INPUT_BEGIN: {
+                struct bc_io *io = bc_io_begin(vm);
+                if (instr.op0 >= unit->nr_strings)
+                    run_error(COMPILE_ERR, "Invalid INPUT prompt");
+                io->prompt = unit->strings[instr.op0];
+                io->line = io->cursor = calloc(MAX_LINELEN, 1);
+                if (!io->line)
+                    run_error(COMPILE_ERR, "Out of memory for INPUT");
+                bc_top(vm)->return_pc = vm->pc;
+                vm->pc++;
+                break;
+            }
             case BC_OP_INPUT:
-                line = bc_runtime_stmt_line(instr.op0, "INPUT");
-                curenv->curline = line;
-                exec_input(line);
-                vm->pc++;
+                if (bc_input_value(vm, instr))
+                    return bc_suspend(vm);
                 break;
 
+            case BC_OP_IO_END: {
+                struct bc_io *io = bc_io_top(vm);
+                if (io->cursor && *io->cursor)
+                    my_printf(MSG_DIALOG, 1, "Extra input ignored");
+                bc_top(vm)->return_pc = vm->pc + 1;
+                bc_leave_frame(vm);
+                break;
+            }
             case BC_OP_DATA_VALUE:
-                i = bc_data_position(vm);
-                r = bc_const_value(consts, nr_consts, strings, vm->data[i].constant);
-                bc_stack_push(st, r);
-                vm->pc++;
+                if (vm->cursor >= vm->main.nr_data)
+                    run_error(EOD_ERR, "End of DATA");
+                bc_push_frame(vm, BC_EVAL)->return_pc = vm->pc + 1;
+                vm->unit = &vm->main;
+                vm->pc = vm->main.data[vm->cursor].entry;
                 break;
 
             case BC_OP_DATA_NEXT:
-                i = bc_data_position(vm) + 1;
-                vm->cursor = i;
-                curenv->datalptr = i < vm->nr_data ? vm->data[i].line : NULL;
-                curenv->dataeptr = i < vm->nr_data ? vm->data[i].source : NULL;
+                vm->cursor++;
                 vm->pc++;
                 break;
 
             case BC_OP_READ:
-                line = bc_runtime_stmt_line(instr.op0, "READ");
-                curenv->curline = line;
-                exec_read(line);
+                bc_file_read(vm, instr);
                 vm->pc++;
                 break;
 
             case BC_OP_WRITE:
-                line = bc_runtime_stmt_line(instr.op0, "WRITE");
-                curenv->curline = line;
-                exec_write(line);
+                bc_file_write(bc_io_top(vm), bc_operand(st, 0));
+                bc_trim_values(st, st->size - 1);
                 vm->pc++;
                 break;
 
             case BC_OP_RESTORE:
-                line = bc_runtime_stmt_ref(instr.op0, "RESTORE");
-                curenv->curline = line;
-                exec_restore(line);
+                vm->cursor = 0;
+                while (vm->cursor < vm->main.nr_data && vm->main.data[vm->cursor].line < instr.op0)
+                    vm->cursor++;
                 vm->pc++;
                 break;
 
             case BC_OP_PAGE:
-                line = bc_runtime_stmt_ref(instr.op0, "PAGE");
-                curenv->curline = line;
                 sys_page(sel_outfile);
                 vm->pc++;
                 break;
 
             case BC_OP_COPY:
-                line = bc_runtime_stmt_ref(instr.op0, "COPY");
-                curenv->curline = line;
-                exec_copy(&line->lc.twoexp);
+                file_copy_value(bc_path(st, 1), bc_path(st, 0));
+                bc_trim_values(st, st->size - 2);
                 vm->pc++;
                 break;
 
             case BC_OP_CURSOR:
-                line = bc_runtime_stmt_ref(instr.op0, "CURSOR");
-                curenv->curline = line;
-                sys_cursor(sel_outfile,
-                           calc_intexp(line->lc.twoexp.exp1),
-                           calc_intexp(line->lc.twoexp.exp2));
+                sys_cursor(sel_outfile, bc_value_to_long(bc_operand(st, 1), 1),
+                           bc_value_to_long(bc_operand(st, 0), 1));
+                bc_trim_values(st, st->size - 2);
                 vm->pc++;
                 break;
 
             case BC_OP_SYS_FILE:
-                line = bc_runtime_stmt_ref(instr.op0, "SYSTEM/FILE");
-                curenv->curline = line;
-                exec_sysfile(line);
+                system_file_value(instr.op0, instr.flags ? bc_path(st, 0) : "");
+                if (instr.flags)
+                    bc_trim_values(st, st->size - 1);
                 vm->pc++;
                 break;
 
@@ -6914,6 +7026,61 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                           instr.opcode, vm->pc);
         }
     }
+}
+
+/* Direct commands at STOP enter a compiled call or a captured NAME.
+ * The suspended continuation and its handlers stay below this frame. */
+PUBLIC void bytecode_inspect(struct name_rec *name, struct expression *call, int kind,
+                             void **out, enum VAL_TYPE *type) {
+    struct bc_vm *vm = curenv->vm;
+    struct bc_value v;
+    struct bc_frame *frame;
+    struct bc_unit *unit;
+    enum bc_action action;
+    char filename[PATH_MAX];
+    jmp_buf saved;
+    if (!vm || vm->inspect_depth || !vm->paused_env)
+        run_error(CMD_ERR, "No suspended execution");
+    if (name)
+        unit = name->unit;
+    else {
+        struct bc_buf image = bc_compile_unit(NULL, 0, call, kind);
+        unit = calloc(1, sizeof(*unit));
+        if (!unit)
+            run_error(COMPILE_ERR, "Out of memory compiling direct call");
+        bc_decode_unit(unit, image.data, image.size);
+        bc_buf_free(&image);
+    }
+    memcpy(saved, ERRBUF, sizeof(saved));
+    frame = bc_push_frame(vm, BC_EVAL);
+    frame->return_pc = vm->pc;
+    if (!name)
+        frame->dynamic = unit;
+    vm->inspect_depth = vm->depth;
+    vm->unit = unit;
+    vm->pc = name ? name->entry_pc : 0;
+    if (name)
+        curenv->curenv = name->env;
+    action = bc_exec_seq(vm, filename);
+    memcpy(ERRBUF, saved, sizeof(saved));
+    while (vm->depth >= vm->inspect_depth)
+        bc_leave_frame(vm);
+    vm->inspect_depth = 0;
+    if (action == BC_FAILED)
+        longjmp(ERRBUF, 666);
+    if (action != BC_FINISHED)
+        run_error(CMD_ERR, "Control transfer during inspection");
+    if (kind == procSYM)
+        return;
+    v = bc_stack_pop(&vm->stack);
+    *type = v.type;
+    if (v.type == V_STRING) {
+        bc_keep_value(&v);
+        *out = v.v.s;
+    } else if (v.type == V_INT)
+        *out = val_int(v.v.i, NULL, type);
+    else
+        *out = val_float(v.v.f, NULL, type);
 }
 
 PRIVATE const char *bc_section_name(unsigned long kind) {
@@ -6957,6 +7124,9 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
 
         case BC_OP_LINE:
             return "LINE";
+
+        case BC_OP_SHORT:
+            return "SHORT";
 
         case BC_OP_JMP:
             return "JMP";
@@ -7075,8 +7245,26 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
         case BC_OP_PRINT:
             return "PRINT";
 
-        case BC_OP_PRINT_STMT:
-            return "PRINT_STMT";
+        case BC_OP_USING:
+            return "USING";
+
+        case BC_OP_FORMAT:
+            return "FORMAT";
+
+        case BC_OP_CHECK_OPEN:
+            return "CHECK_OPEN";
+
+        case BC_OP_FILE_BEGIN:
+            return "FILE_BEGIN";
+
+        case BC_OP_POSITION:
+            return "POSITION";
+
+        case BC_OP_INPUT_BEGIN:
+            return "INPUT_BEGIN";
+
+        case BC_OP_IO_END:
+            return "IO_END";
 
         case BC_OP_SYS_STAT:
             return "SYS_STAT";
@@ -7147,8 +7335,8 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
         case BC_OP_RETRY:
             return "RETRY";
 
-        case BC_OP_EXEC_CALL:
-            return "EXEC_CALL";
+        case BC_OP_LINK:
+            return "LINK";
 
         case BC_OP_RESOLVE:
             return "RESOLVE";
@@ -7189,8 +7377,8 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
         case BC_OP_IMPORT:
             return "IMPORT";
 
-        case BC_OP_EXPR_NATIVE:
-            return "EXPR_NATIVE";
+        case BC_OP_SYS_VALUE:
+            return "SYS_VALUE";
 
         case BC_OP_END:
             return "END";
@@ -7250,41 +7438,6 @@ PRIVATE const char *bc_id_name_for_list(struct bc_rt_id *ids,
         return NULL;
 
     return ids[idx].id->id_name;
-}
-
-PRIVATE struct comal_line *bc_stmt_ref_try_for_list(unsigned long stmt_idx) {
-    if (!curenv->bytecode_stmt_refs
-        || stmt_idx >= curenv->bytecode_nr_stmt_refs)
-        return NULL;
-
-    return curenv->bytecode_stmt_refs[stmt_idx];
-}
-
-PRIVATE void bc_stmt_ref_desc(unsigned long stmt_idx,
-                              char *out, size_t out_size) {
-    struct comal_line *line = bc_stmt_ref_try_for_list(stmt_idx);
-    long lineno = 0;
-    const char *cmd_name = "UNKNOWN";
-
-    if (!line) {
-        snprintf(out, out_size, "stmt_ref=%lu", stmt_idx);
-        return;
-    }
-
-    if (line->ld)
-        lineno = line->ld->lineno;
-    else if (line_2line(line) && line_2line(line)->ld)
-        lineno = line_2line(line)->ld->lineno;
-
-    cmd_name = lex_sym(line->cmd);
-    if (!cmd_name || !*cmd_name)
-        cmd_name = "UNKNOWN";
-
-    if (lineno)
-        snprintf(out, out_size, "stmt_ref=%lu line=%ld cmd=%s",
-                 stmt_idx, lineno, cmd_name);
-    else
-        snprintf(out, out_size, "stmt_ref=%lu cmd=%s", stmt_idx, cmd_name);
 }
 
 PRIVATE void bc_format_const_for_list(char *out, size_t out_size,
@@ -7363,7 +7516,7 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
 
     switch (opcode) {
         case BC_OP_LINE:
-            snprintf(out, out_size, "line=%lu src_idx=%lu", op0, op1);
+            snprintf(out, out_size, "line=%lu src_idx=%lu", op0, op2);
             break;
 
         case BC_OP_JMP:
@@ -7462,17 +7615,31 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
                      op0, op1 ? "yes" : "no");
             break;
 
-        case BC_OP_PRINT_STMT:
-        case BC_OP_RESTORE:
-        case BC_OP_PAGE:
-        case BC_OP_COPY:
-        case BC_OP_CURSOR:
-        case BC_OP_SYS_FILE:
-            bc_stmt_ref_desc(op0, out, out_size);
+        case BC_OP_SYS_VALUE:
+        case BC_OP_SYS_STAT:
+        case BC_OP_READ:
+        case BC_OP_INPUT:
+            id_name = bc_id_name_for_list(ids, nr_ids, op0);
+            snprintf(out, out_size, "%s", id_name ? id_name : "?");
             break;
 
-        case BC_OP_SYS_STAT:
-            bc_stmt_ref_desc(op0, out, out_size);
+        case BC_OP_FILE_BEGIN:
+            snprintf(out, out_size, "%s sequential_pc=%lu", flags ? "write" : "read", op0);
+            break;
+
+        case BC_OP_SHORT:
+            snprintf(out, out_size, "%s%s target=%lu", op1 ? "OR" : "AND",
+                     flags ? " THEN" : "", op0);
+            break;
+
+        case BC_OP_RESTORE:
+            snprintf(out, out_size, "DATA line=%lu", op0);
+            break;
+
+        case BC_OP_OPEN:
+        case BC_OP_SYS_FILE:
+            mode_name = lex_sym((int)op0);
+            snprintf(out, out_size, "%s", mode_name ? mode_name : "?");
             break;
 
         case BC_OP_DIM:
@@ -7488,15 +7655,11 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
                          op0, op1, mode_name);
             break;
 
-        case BC_OP_EXEC_CALL:
-            bc_stmt_ref_desc(op0, tmp, sizeof(tmp));
-            snprintf(out, out_size, "%s caller_line=%lu", tmp, op1);
-            break;
-
         case BC_OP_RESOLVE:
             id_name = bc_id_name_for_list(ids, nr_ids, op0);
             snprintf(out, out_size, "%s%s%s target=%lu argc=%lu",
-                     flags == BC_PROC ? "PROC " : "", id_name ? id_name : "?",
+                     flags == BC_PROC ? "PROC " : flags == BC_MODULE ? "MODULE " : "",
+                     id_name ? id_name : "?",
                      flags & BC_WHOLE_ARRAY ? "()" : "", op1, op2);
             break;
 
@@ -7510,16 +7673,6 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
                          flags ? "()" : "", op1 == BC_NONE_IDX ? "parent" : ids[op1].id->id_name);
             break;
 
-        case BC_OP_OPEN:
-        case BC_OP_CLOSE:
-        case BC_OP_SELECT_IN:
-        case BC_OP_SELECT_OUT:
-        case BC_OP_INPUT:
-        case BC_OP_READ:
-        case BC_OP_WRITE:
-            snprintf(out, out_size, "line=%lu", op0);
-            break;
-
         case BC_OP_TRACE:
             snprintf(out, out_size, "trace=%s", op0 ? "on" : "off");
             break;
@@ -7531,10 +7684,6 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
         case BC_OP_TRAP_ENTER:
             snprintf(out, out_size, "handler_pc=%lu end_pc=%lu arm_pc=%lu",
                      op0, op1, op2);
-            break;
-
-        case BC_OP_EXPR_NATIVE:
-            snprintf(out, out_size, "expr_ref=%lu", op0);
             break;
 
         default:
@@ -7637,19 +7786,11 @@ PUBLIC void bytecode_cancel(struct comal_env *env) {
     free(vm->frames);
     free(vm->main_temps);
     free(vm->traps);
-    free(vm->routines.items);
-    free(vm->routines.params);
-    free(vm->data);
-    free(vm->code);
-    free(vm->ids);
-    free(vm->consts);
-    bc_free_string_table(vm->strings, vm->nr_strings);
+    bc_free_unit(&vm->main);
     free(vm);
 }
 
 PRIVATE void bc_start(void) {
-    const unsigned char *data;
-    unsigned long total, off, size;
     struct bc_vm *vm;
 
     if (!curenv->bytecode_data || !curenv->bytecode_size)
@@ -7658,33 +7799,16 @@ PRIVATE void bc_start(void) {
     clean_runenv(curenv);
     curenv->running = CMDLOOP;
     curenv->curenv = ROOTENV;
-    prog_total_scan();
-    if (!curenv->scan_ok)
-        return;
-    mod_initall();
-
-    data = curenv->bytecode_data;
-    total = curenv->bytecode_size;
     vm = calloc(1, sizeof(*vm));
     if (!vm)
         run_error(COMPILE_ERR, "Out of memory starting bytecode VM");
     curenv->vm = vm;
-    bc_find_section(data, total, BC_SEC_CODE, &off, &size, 1);
-    bc_load_code(data, total, off, size, &vm->code, &vm->nr_instr);
-    bc_find_section(data, total, BC_SEC_STRINGS, &off, &size, 1);
-    bc_load_strings(data, total, off, size, &vm->strings, &vm->nr_strings);
-    bc_find_section(data, total, BC_SEC_IDS, &off, &size, 1);
-    bc_load_ids(data, total, off, size, vm->strings, vm->nr_strings,
-                &vm->ids, &vm->nr_ids);
-    bc_find_section(data, total, BC_SEC_CONST, &off, &size, 1);
-    bc_load_consts(data, total, off, size, vm->strings, vm->nr_strings,
-                   &vm->consts, &vm->nr_consts);
-    bc_load_routines(data, total, vm->nr_ids, vm->nr_instr, &vm->routines);
-    vm->main_temps = bc_new_temps(&vm->routines.items[0]);
-    bc_stmt_line_cache_reset();
+    vm->root = curenv->curenv;
+    vm->unit = &vm->main;
+    bc_decode_unit(vm->unit, curenv->bytecode_data, curenv->bytecode_size);
+    vm->main_temps = bc_new_temps(&vm->main.routines.items[0]);
     bc_char_cache_reset();
-    bc_load_data(vm, data, total);
-    curenv->curline = curenv->progroot;
+    curenv->curline = &vm->main.source[0].line;
 }
 
 /* A suspended VM belongs to its environment. Neither the dispatch loop nor
@@ -7886,7 +8010,7 @@ PUBLIC void bytecode_list(void) {
             struct bc_routine *r = &table.items[i];
             unsigned long j;
             my_printf(MSG_DIALOG, 0, "  [%lu] %s%s(", i,
-                      r->kind == BC_FUNC ? "FUNC " : r->kind == BC_PROC ? "PROC " : "",
+                      r->kind == BC_FUNC ? "FUNC " : r->kind == BC_PROC ? "PROC " : r->kind == BC_MODULE ? "MODULE " : "",
                       i ? ids[r->id].id->id_name : "main");
             for (j = 0; j < r->param_count; j++) {
                 static const char *modes[] = {"", "REF ", "NAME ", "PROC ", "FUNC "};
@@ -7897,7 +8021,9 @@ PUBLIC void bytecode_list(void) {
             my_printf(MSG_DIALOG, 0, ")%s pc=[%lu,%lu) temps=%lu", r->closed ? " CLOSED" : "",
                       r->start, r->end, r->nr_temps);
             if (i)
-                my_printf(MSG_DIALOG, 0, " parent=%lu", r->parent);
+                my_printf(MSG_DIALOG, 0, " parent=%lu%s%s", r->parent,
+                          r->exported ? " EXPORT" : "", r->link == BC_STATIC_LINK ? " STATIC EXTERNAL"
+                          : r->link == BC_DYNAMIC_LINK ? " DYNAMIC EXTERNAL" : "");
             my_nl(MSG_DIALOG);
         }
         free(table.items);

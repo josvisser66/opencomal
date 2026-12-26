@@ -199,7 +199,8 @@ PUBLIC struct string *str_partcpy2(struct string *s1, struct string *s2,
     while (from <= to)
         *w1 = ' ', w1++, from++;
 
-    *w1 = '\0';
+    /* The replacement may end in the middle of the destination. */
+    s1->s[s1->len] = '\0';
 
     return s1;
 }

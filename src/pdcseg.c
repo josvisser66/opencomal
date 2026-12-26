@@ -31,7 +31,7 @@ PUBLIC void seg_total_scan(struct seg_des *seg) {
 }
 
 
-PRIVATE void seg_proccheck(struct comal_line *mline, struct comal_line
+PUBLIC void seg_proccheck(struct comal_line *mline, struct comal_line
 *sline) {
     struct proc_func_rec *mpf = &mline->lc.pfrec;
     struct proc_func_rec *spf = &sline->lc.pfrec;
@@ -93,6 +93,7 @@ PUBLIC struct seg_des *seg_static_load(struct comal_line *line) {
     seg = GETCORE(RUN_POOL, struct seg_des);
     seg->lineroot = expand_fromfile(name->s);
     mem_free(name);
+    seg->compiled_caller = 0;
     seg->extdef = line;
     seg->save_localproc = line->lc.pfrec.localproc;
     seg_total_scan(seg);

@@ -180,6 +180,10 @@ PUBLIC struct comal_line *mod_search_routine(struct id_rec *id, int type) {
 /*
  * Initialize all registered modules
  */
+PUBLIC struct mod_entry *mod_first(void) {
+    return mod_root;
+}
+
 PUBLIC void mod_initall() {
     struct mod_entry *walk = mod_root;
 

@@ -80,8 +80,8 @@ CRUN
   compiles the replacement program and continues in the same driver.
 
 The [runtime guide](bytecode.md) describes continuation invalidation and
-ownership. See [the inventory](bytecode_native_line_status.md) for calls
-and statements that can still enter the interpreter.
+ownership. See [the inventory](bytecode_native_line_status.md) for the
+boundary between VM execution and shared runtime services.
 
 ### 3. Complete call semantics (complete for compiled routines)
 
@@ -93,14 +93,14 @@ and statements that can still enter the interpreter.
   PROC/FUNC parameters and resolve indirect signatures before binding.
   Exercise ref1, ref2, name1 and same-named routines in nested scopes.
 
-### 4. Modules, external segments and remaining runtime services
+### 4. Modules, external segments and remaining runtime services (complete)
 
-- [ ] Compile module initializers and exports with persistent environments.
+- [x] Compile module initializers and exports with persistent environments.
   Compile external segments on load and respect static reuse and dynamic
   reload. Exercise externa1 through externa6, including callbacks.
-- [ ] Lower remaining expressions in SYS, I/O, nonliteral DATA and file operations.
+- [x] Lower remaining expressions in SYS, I/O, nonliteral DATA and file operations.
   Preserve side-effect order, including PRINT items. Keep leaf services in C.
-- [ ] Remove transitional interpreter calls and syntax-tree reference tables.
+- [x] Remove transitional interpreter calls and syntax-tree reference tables.
   Execute a compiled image after detaching the parsed program. Check the
   saved image, diagnostics, CLIST, tracing and repeated runs.
 
@@ -117,6 +117,34 @@ Update the milestone checkboxes, date, compatibility inventory and newest
 session entry with changes, evidence and the next concrete step.
 
 ## Session log
+
+### 2026-12-26 (Independent images and runtime services)
+
+- OCB1 1.4 stores module and export metadata, external linkage, source
+  locations and DATA expression entry points. Removed EXEC_CALL, EXPR_NATIVE,
+  PRINT_STMT and the statement and expression reference tables. Recompile
+  older images. CRUN decodes declarations and source records from the image.
+- Used modules initialize before main and keep their environment for one
+  run. External files compile on demand. Static calls share one decoded
+  unit per declaration. Dynamic calls release theirs on return or unwind.
+  Calls, callbacks, NAME reads and error handlers resume in the right unit.
+- Lowered SYS, formatted and file PRINT, INPUT, READ, WRITE and other file
+  operations. DATA expressions run in the reader's scope. A new READ FILE
+  test checks evaluation order and caught a shared substring copy bug.
+  Fixing the terminator also resolved assign1, negstridx and substr1.
+- Ran the build and `make -C src tests`. All 129 strict cases ran from
+  CSAVE bytes after clearing the parsed program, with empty stacks and
+  zero entries into exec_line, exec_call or calc_exp. These include
+  externa1 through externa6, module state, dynamic reload, calls during
+  I/O, DATA, STOP/CON and an injected escape.
+- `--diff-all` matched 103 programs. The seven skips (end1, eof()1,
+  random1, selin1, selout1, sysinout and write1) passed in strict mode.
+  Two `--asan-repeat` passes completed without sanitizer reports.
+  Verified CLIST, CSAVE, repeated CRUN, a traced error at line 40 and
+  inspecting a NAME and a nested function from the suspended prompt.
+- All four milestones are complete. Before offering a public command to
+  load arbitrary saved images, add a verifier and malformed-image tests.
+  The strict harness reloads images produced locally by the compiler.
 
 ### 2026-12-26 (Argument binding and indirect calls)
 

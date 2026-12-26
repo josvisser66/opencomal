@@ -1,0 +1,10 @@
+10 PROC worker(REF dest#,NAME x#,FUNC transform#) CLOSED
+20   IF x#<0 THEN
+30     dest#:=1/0
+40   ENDIF
+50   STOP "in external routine"
+60   dest#:=transform#(x#)
+70   RESTORE
+80   READ num#
+90   validate(num#)
+100 ENDPROC

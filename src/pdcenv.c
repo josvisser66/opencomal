@@ -51,10 +51,6 @@ PUBLIC struct comal_env *env_new(char *name) {
     work->vm = NULL;
     work->bytecode_data = NULL;
     work->bytecode_size = 0;
-    work->bytecode_exprs = NULL;
-    work->bytecode_nr_exprs = 0;
-    work->bytecode_stmt_refs = NULL;
-    work->bytecode_nr_stmt_refs = 0;
     work->lasterr = 0;
     work->lasterrmsg = my_strdup(MISC_POOL, copyright);
     work->errline = 0;
@@ -151,6 +147,7 @@ PUBLIC void clear_env(struct comal_env *env) {
     bytecode_invalidate(env);
 
     env->progroot = NULL;
+    env->globalproc = NULL;
     env->rootenv = NULL;
     env->changed = 0;
     env->scan_ok = 0;

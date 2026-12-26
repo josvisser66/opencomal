@@ -307,7 +307,11 @@ PRIVATE int scan_pass4(struct seg_des *seg, char *errtxt,
                 }
             }
         } else if (theline->cmd == restoreSYM) {
-            if (seg) {
+            if (seg && seg->compiled_caller) {
+                if (!seg->has_data)
+                    err = "RESTORE in external segment without any DATA line in main program";
+                theline->lineptr = NULL;  /* the VM restores its main DATA cursor */
+            } else if (seg) {
                 walk = curenv->progroot;
 
                 while (walk && walk->cmd != dataSYM)
@@ -640,6 +644,10 @@ PUBLIC int scan_scan(struct seg_des *seg, char *errtxt,
     if (seg) {
         seg->procdef = procroot;
 
+        if (!procroot) {
+            strcpy(errtxt, "Missing PROC/FUNC in external segment");
+            return 0;
+        }
         if (procroot->lc.pfrec.proclink) {
             strcpy(errtxt,
                    "More than 1 PROC/FUNC/MODULE in external segment");

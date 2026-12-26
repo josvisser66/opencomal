@@ -498,6 +498,24 @@ PRIVATE void remove_test_dir(char *test_dir) {
     EXIT_WHEN(rmdir(test_dir) < 0, test_dir, "rmdir");
 }
 
+/* Strict runs exercise the exact bytes written by CSAVE. Destroy both
+ * compiler output and parsed source before loading the saved image. */
+PRIVATE void reload_image(void) {
+    const char *path = "strict.ocb";
+    unsigned long size = curenv->bytecode_size;
+    FILE *file;
+    bytecode_save(path);
+    prog_new();
+    file = fopen(path, "rb");
+    EXIT_WHEN(!file, "fopen", path);
+    curenv->bytecode_data = malloc(size);
+    EXIT_WHEN(!curenv->bytecode_data, "malloc", path);
+    EXIT_WHEN(fread(curenv->bytecode_data, 1, size, file) != size || fgetc(file) != EOF,
+              "invalid CSAVE size", path);
+    curenv->bytecode_size = size;
+    EXIT_WHEN(fclose(file) || unlink(path), "remove test image", path);
+}
+
 PRIVATE int run_loaded(int bytecode_mode, int *restart_code_out,
                        double *compile_seconds_out) {
     int restart_code;
@@ -541,6 +559,8 @@ PRIVATE int run_loaded(int bytecode_mode, int *restart_code_out,
             started = now_seconds();
             bytecode_compiler();
             compile_seconds += now_seconds() - started;
+            if (bytecode_stats)
+                reload_image();
             bytecode_run();
             /* Use the same command path as the prompt. Strict programs get
              * an automatic CON, ordinary tests supply commands via SYSIN. */
@@ -912,11 +932,11 @@ PRIVATE int run_vm_only(char *test_dir, int argc, char *argv[]) {
                   || stats.final_values || stats.final_frames || stats.final_traps;
         printf("%s %s calls=%lu returns=%lu peak=%lu values=%lu frames=%lu traps=%lu "
                "exec_line=%lu exec_call=%lu calc_exp=%lu stops=%lu escapes=%lu chains=%lu "
-               "name_reads=%lu indirect=%lu\n",
+               "name_reads=%lu indirect=%lu links=%lu\n",
                argv[i], failed ? "FAIL" : "OK", stats.calls, stats.returns,
                stats.peak_frames, stats.final_values, stats.final_frames,
                stats.final_traps, stats.exec_line, stats.exec_call, stats.calc_exp,
-               stats.stops, stats.escapes, stats.chains, stats.name_reads, stats.indirect_calls);
+               stats.stops, stats.escapes, stats.chains, stats.name_reads, stats.indirect_calls, stats.links);
         fail |= failed;
         prog_new();
         mem_freepool(PARSE_POOL);

@@ -10,6 +10,7 @@
 
 /* OpenComal external segment routines header file */
 
+extern void seg_proccheck(struct comal_line *main_decl, struct comal_line *segment_decl);
 extern void seg_total_scan(struct seg_des *seg);
 
 extern struct seg_des *seg_static_load(struct comal_line *line);

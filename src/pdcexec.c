@@ -325,6 +325,11 @@ PUBLIC void exec_call(struct expression *exp, int calltype, void **result,
     if (bytecode_stats)
         bytecode_stats->exec_call++;
 
+    if (curenv->vm && curenv->running == HALTED) {
+        bytecode_inspect(NULL, exp, calltype, result, type);
+        return;
+    }
+
     /*
      * If we are running in the command loop, first scan the program
      * before we execute something...
@@ -1187,21 +1192,17 @@ PUBLIC struct file_rec *fsearch(long i) {
 }
 
 
-PUBLIC void exec_open(struct comal_line *line) {
-    struct string *name;
-    enum VAL_TYPE type;
+PUBLIC void file_check_open(long number) {
+    if (fsearch(number))
+        run_error(OPEN_ERR, "File %ld already open", number);
+}
+
+PUBLIC void file_open_value(char *name, long number, int mode, long length, int readonly) {
     struct file_rec *frec;
-    struct open_rec *o = &line->lc.openrec;
     int flags = 0;
-
-    calc_exp(o->filename, (void **) &name, &type);
     frec = GETCORE(RUN_POOL, struct file_rec);
-    frec->cfno = calc_intexp(o->filenum);
-
-    if (fsearch(frec->cfno))
-        run_error(OPEN_ERR, "File %ld already open", frec->cfno);
-
-    frec->mode = o->type;
+    frec->cfno = number;
+    frec->mode = mode;
     frec->read_only = 0;
 
     switch (frec->mode) {
@@ -1219,13 +1220,13 @@ PUBLIC void exec_open(struct comal_line *line) {
             break;
 
         case randomSYM:
-            frec->reclen = calc_intexp(o->reclen);
+            frec->reclen = length;
 
             if (frec->reclen <= 0)
                 run_error(OPEN_ERR, "Invalid record length %ld",
                           frec->reclen);
 
-            if (o->read_only) {
+            if (readonly) {
                 flags = O_RDONLY;
                 frec->read_only = 1;
             } else
@@ -1237,7 +1238,7 @@ PUBLIC void exec_open(struct comal_line *line) {
             fatal("open filemode switch default action");
     }
 
-    frec->hfno = open(name->s, flags | O_BINARY, S_IREAD | S_IWRITE);
+    frec->hfno = open(name, flags | O_BINARY, S_IREAD | S_IWRITE);
 
     if (frec->hfno == -1)
         run_error(OPEN_ERR, "OPEN error: %s", strerror(errno));
@@ -1247,113 +1248,79 @@ PUBLIC void exec_open(struct comal_line *line) {
 }
 
 
+PUBLIC void exec_open(struct comal_line *line) {
+    struct open_rec *o = &line->lc.openrec;
+    struct string *name;
+    enum VAL_TYPE type;
+    long number;
+    calc_exp(o->filename, (void **)&name, &type);
+    number = calc_intexp(o->filenum);
+    file_check_open(number);
+    file_open_value(name->s, number, o->type, o->type == randomSYM ? calc_intexp(o->reclen) : 0,
+                    o->type == randomSYM && o->read_only);
+    mem_free(name);
+}
+
+PUBLIC void file_close_value(int all, long number) {
+    struct file_rec **link = &curenv->fileroot;
+    while (*link) {
+        struct file_rec *file = *link;
+        if (all || file->cfno == number) {
+            if (close(file->hfno) == -1)
+                run_error(CLOSE_ERR, "CLOSE error on file %ld: %s", file->cfno, strerror(errno));
+            *link = file->next;
+            mem_free(file);
+            if (!all)
+                return;
+        } else
+            link = &file->next;
+    }
+    if (!all)
+        run_error(CLOSE_ERR, "File %ld not open", number);
+}
+
 PUBLIC void exec_close(struct comal_line *line) {
     struct exp_list *work = line->lc.exproot;
-    struct file_rec *walk;
-    struct file_rec *last;
-    struct file_rec *next;
-    long fno;
-
-    if (!work) {
-        /* Close all open files */
-        walk = curenv->fileroot;
-
-        while (walk) {
-            if (comal_debug)
-                my_printf(MSG_DEBUG, 1,
-                          "Closing Comal file %ld",
-                          walk->cfno);
-
-            if (close(walk->hfno) == -1)
-                run_error(CLOSE_ERR,
-                          "Close error on file %ld: %s",
-                          walk->cfno, strerror(errno));
-
-            next = walk->next;
-            mem_free(walk);
-            walk = next;
-        }
-
-        curenv->fileroot = NULL;
-    } else {
-        /* Close one or more specific files */
-        while (work) {
-            fno = calc_intexp(work->exp);
-            walk = curenv->fileroot;
-            last = NULL;
-
-            while (walk && walk->cfno != fno) {
-                last = walk;
-                walk = walk->next;
-            }
-
-            if (!walk)
-                run_error(CLOSE_ERR, "File %ld not open",
-                          fno);
-
-            if (close(walk->hfno) == -1)
-                run_error(CLOSE_ERR,
-                          "CLOSE error on file %ld: %s",
-                          walk->cfno, strerror(errno));
-            else {
-                if (last)
-                    last->next = walk->next;
-                else
-                    curenv->fileroot = walk->next;
-
-                mem_free(walk);
-            }
-
-            work = work->next;
-        }
-    }
+    if (!work)
+        file_close_value(1, 0);
+    for (; work; work = work->next)
+        file_close_value(0, calc_intexp(work->exp));
 }
 
+PUBLIC struct file_rec *file_lookup(long number) {
+    struct file_rec *file = fsearch(number);
+    if (!file)
+        run_error(POS_ERR, "File %ld not open", number);
+    return file;
+}
+
+PUBLIC void file_position(struct file_rec *file, int has_record, long record) {
+    if (file->mode != randomSYM)
+        return;
+    if (!has_record)
+        run_error(POS_ERR, "Record number needed for a RANDOM file");
+    if (record < 1)
+        run_error(POS_ERR, "Random file record number must be >=1");
+    if (lseek(file->hfno, (record - 1) * file->reclen, SEEK_SET) == -1)
+        run_error(POS_ERR, "Random file positioning error: %s", strerror(errno));
+}
 
 PRIVATE struct file_rec *pos_file(struct two_exp *r) {
-    long cfno = calc_intexp(r->exp1);
-    long recno;
-    struct file_rec *f = fsearch(cfno);
-
-    if (!f)
-        run_error(POS_ERR, "File %ld not open", cfno);
-
-    if (f->mode == randomSYM) {
-        if (!r->exp2)
-            run_error(POS_ERR,
-                      "Record number needed for a RANDOM file");
-
-        recno = calc_intexp(r->exp2);
-
-        if (recno < 1)
-            run_error(POS_ERR,
-                      "Random file record number must be >=1");
-
-        if (comal_debug)
-            my_printf(MSG_DEBUG, 1,
-                      "Positioning file %ld (host=%d) to record %ld, offset %ld",
-                      f->cfno, f->hfno, recno,
-                      (recno - 1) * f->reclen);
-
-        if (lseek(f->hfno, (recno - 1) * f->reclen, SEEK_SET) ==
-            -1)
-            run_error(POS_ERR,
-                      "Random file positioning error: %s",
-                      strerror(errno));
-    }
-
-    return f;
+    struct file_rec *file = file_lookup(calc_intexp(r->exp1));
+    if (file->mode == randomSYM)
+        file_position(file, r->exp2 != NULL, r->exp2 ? calc_intexp(r->exp2) : 0);
+    return file;
 }
 
-
-PRIVATE void read1(struct file_rec *f, struct id_rec *id, void **data,
+PUBLIC void file_read_value(struct file_rec *f, struct id_rec *id, void **data,
                    enum VAL_TYPE *type, long *totsize) {
     long size;
     long r;
-    char c;
+    char c = 0;
 
-    *type = (enum VAL_TYPE) 0;
     r = read(f->hfno, &c, 1);
+    if (r == 0)
+        run_error(READ_ERR, "End of file");
     *type = (enum VAL_TYPE) c;
 
     if (r > 0) {
@@ -1379,6 +1346,8 @@ PRIVATE void read1(struct file_rec *f, struct id_rec *id, void **data,
 
             case V_STRING:
                 r = read(f->hfno, &size, sizeof(long));
+                if (r != sizeof(long) || size < 0 || size > LONG_MAX - sizeof(struct string))
+                    run_error(READ_ERR, "Invalid string length in file");
                 break;
 
             default:
@@ -1445,7 +1414,7 @@ PUBLIC void do_readfile(struct two_exp *twoexp, struct exp_list *lvalroot) {
         size = type_size(ltype);
 
         for (; nr > 0; --nr) {
-            read1(f, work->exp->e.expid.id, &result, &rtype,
+            file_read_value(f, work->exp->e.expid.id, &result, &rtype,
                   &totsize);
 
             if (ltype == V_STRING)
@@ -1499,8 +1468,8 @@ PUBLIC void exec_read(struct comal_line *line) {
 }
 
 
-PRIVATE void write1(struct file_rec *f, void *data, enum VAL_TYPE type,
-                    long *totsize) {
+PRIVATE void file_write_item(struct file_rec *f, void *data, enum VAL_TYPE type,
+                             long *totsize) {
     long size = sizeof(long);
     long w;
     char c;
@@ -1514,6 +1483,8 @@ PRIVATE void write1(struct file_rec *f, void *data, enum VAL_TYPE type,
         case V_STRING:
             if (data)
                 size += ((struct string *) data)->len;
+            else
+                size = 0;
             break;
         default:
             fatal("write1 type switch default action");
@@ -1539,10 +1510,8 @@ PRIVATE void write1(struct file_rec *f, void *data, enum VAL_TYPE type,
         if (type == V_STRING) {
             w = write(f->hfno, &size, sizeof(long));
 
-            if (w > 0)
-                w = my_write(f->hfno,
-                             ((struct string *) data)->s,
-                             size);
+            if (w > 0 && size)
+                w = my_write(f->hfno, ((struct string *)data)->s, size);
         } else
             w = my_write(f->hfno, (char *) data, size);
     }
@@ -1553,42 +1522,35 @@ PRIVATE void write1(struct file_rec *f, void *data, enum VAL_TYPE type,
 }
 
 
-PUBLIC void exec_write(struct comal_line *line) {
-    struct file_rec *f = pos_file(&line->lc.writerec.twoexp);
-    struct exp_list *work = line->lc.writerec.exproot;
-    enum VAL_TYPE type;
-    long totsize = 0;
-    char HUGE_POINTER
-    *result;
-    long nr;
-    struct var_item *var;
-    long size;
-
-    if (f->read_only)
+PUBLIC void file_write_value(struct file_rec *file, void *data, enum VAL_TYPE type,
+                             long *bytes) {
+    if (file->read_only)
         run_error(WRITE_ERR, "File open for READ (only)");
-
-    while (work) {
-        calc_exp(work->exp, (void **) &result, &type);
-
-        if (type == V_ARRAY) {
-            var = (struct var_item *) result;
-            result = (char *) &var->data.str[0];
-            nr = var->array->nritems;
-            type = var->type;
-        } else
-            nr = 1;
-
-        size = type_size(type);
-
-        for (; nr > 0; --nr) {
-            write1(f, (type == V_STRING) ? (void *) *(struct string **) result : (void *) result, type, &totsize);
-            result += size;
-        }
-
-        work = work->next;
-    }
+    if (type == V_ARRAY) {
+        struct var_item *var = data;
+        char *ptr = var_data(var);
+        long i;
+        for (i = 0; i < var->array->nritems; i++, ptr += type_size(var->type))
+            file_write_item(file, var->type == V_STRING ? (void *)*(struct string **)ptr : (void *)ptr,
+                            var->type, bytes);
+    } else
+        file_write_item(file, data, type, bytes);
 }
 
+PUBLIC void exec_write(struct comal_line *line) {
+    struct file_rec *file = pos_file(&line->lc.writerec.twoexp);
+    struct exp_list *work;
+    long bytes = 0;
+    if (file->read_only)
+        run_error(WRITE_ERR, "File open for READ (only)");
+    for (work = line->lc.writerec.exproot; work; work = work->next) {
+        enum VAL_TYPE type;
+        void *value;
+        calc_exp(work->exp, &value, &type);
+        file_write_value(file, value, type, &bytes);
+        val_free(value, type);
+    }
+}
 
 PUBLIC void print_file(struct two_exp *twoexp,
                        struct print_list *printroot) {
@@ -1603,7 +1565,7 @@ PUBLIC void print_file(struct two_exp *twoexp,
 
     while (work) {
         calc_exp(work->exp, &result, &type);
-        write1(f, result, type, &totsize);
+        file_write_value(f, result, type, &totsize);
         val_free(result, type);
         work = work->next;
     }
@@ -1627,7 +1589,7 @@ PRIVATE void print_con(struct print_list *printroot, int pr_sep) {
 }
 
 
-PRIVATE void format_using(char *u, char *p) {
+PUBLIC void format_using(char *u, char *p) {
     int err = 0;
     char *s;
     int decpoint = 0;
@@ -1703,38 +1665,36 @@ PUBLIC void exec_print(struct comal_line *line) {
 }
 
 
-PRIVATE void exec_selfile(FILE **f, struct expression *exp, char *mode) {
-    struct string *result;
-    enum VAL_TYPE type;
-
-    if (*f)
-        if (fclose(*f))
-            run_error(SELECT_ERR,
-                      "Error when closing current SELECT file: %s",
-                      strerror(errno));
-
-    calc_exp(exp, (void **) &result, &type);
-
-    if (result->len == 0)
+PUBLIC void file_select(int output, char *path) {
+    FILE **f = output ? &sel_outfile : &sel_infile;
+    if (*f) {
+        FILE *previous = *f;
         *f = NULL;
-    else {
-        *f = fopen(result->s, mode);
-
-        if (!*f)
-            run_error(SELECT_ERR,
-                      "Error when opening new SELECT file: %s",
-                      strerror(errno));
+        if (fclose(previous))
+            run_error(SELECT_ERR, "Error when closing current SELECT file: %s", strerror(errno));
     }
+    if (path && *path) {
+        *f = fopen(path, output ? "at" : "rt");
+        if (!*f)
+            run_error(SELECT_ERR, "Error when opening new SELECT file: %s", strerror(errno));
+    }
+}
 
-    mem_free(result);
+PRIVATE void exec_selfile(int output, struct expression *exp) {
+    struct string *name;
+    enum VAL_TYPE type;
+    file_select(output, NULL);
+    calc_exp(exp, (void **)&name, &type);
+    file_select(output, name->s);
+    mem_free(name);
 }
 
 PUBLIC void exec_select_output(struct comal_line *line) {
-    exec_selfile(&sel_outfile, line->lc.exp, "at");
+    exec_selfile(1, line->lc.exp);
 }
 
 PUBLIC void exec_select_input(struct comal_line *line) {
-    exec_selfile(&sel_infile, line->lc.exp, "rt");
+    exec_selfile(0, line->lc.exp);
 }
 
 
@@ -1794,14 +1754,14 @@ PUBLIC void input_file(struct two_exp *twoexp, struct exp_list *lvalroot) {
     long totsize = 0;
 
     while (work) {
-        read1(f, work->exp->e.expid.id, &result, &type, &totsize);
+        file_read_value(f, work->exp->e.expid.id, &result, &type, &totsize);
         do_assign2(work->exp, result, type, 1);
         work = work->next;
     }
 }
 
 
-PRIVATE int input_line(char *s, char *p) {
+PUBLIC int input_line(char *s, char *p) {
     if (sel_infile && feof(sel_infile)) {
         fclose(sel_infile);
         sel_infile = NULL;
@@ -1830,146 +1790,78 @@ PRIVATE int input_line(char *s, char *p) {
 }
 
 
-PRIVATE void input_con(struct string *prompt, struct exp_list *lvalroot) {
-    struct exp_list *work = lvalroot;
-    enum VAL_TYPE type;
-    char line[MAX_LINELEN];
-    char field[MAX_LINELEN];
-    char *j;
-    char *i = NULL;
-    char *st;
-    int nr;
-    int n;
-    int quote;
-    int esc = 0;
-    void *data;
-    int must_free_mem;
-    char *p;
-
-    if (prompt)
-        p = prompt->s;
-    else
-        p = "? ";
-
-    esc = input_line(line, p);
-    i = st = line;
-
-    while (work) {
-        while (esc) {
-            if (curenv->running == RUNNING) {
-                if (curenv->escallowed)
-                    exec_temphalt("Escape from INPUT");
-
-                my_printf(MSG_DIALOG, 1,
-                          "Please re-INPUT from start");
-                work = lvalroot;
-                esc = input_line(line, p);
-                i = st = line;
-            } else
-                run_error(ESCAPE_ERR, "Escape");
+/* Parse a single field without evaluating the destination. A final
+ * string takes the untrimmed remainder, including any leading spaces. */
+PUBLIC void input_field(char **cursor, enum VAL_TYPE type, int last, void *out) {
+    char *s = *cursor, *begin = s, *end;
+    int n = 0;
+    while (*s == ' ' || *s == '\t')
+        s++;
+    if (type == V_STRING) {
+        if (last)
+            s += strlen(s);
+        else {
+            int quoted = *s == '"';
+            if (quoted)
+                s++;
+            begin = s;
+            while (*s && *s != (quoted ? '"' : ','))
+                s++;
         }
-
-        type = work->exp->e.expid.id->type;
-        st = i;
-
-        while (1 == 1) {
-            while (*i && (*i == ' ' || *i == '\t'))
-                i++;
-
-            if (*i)
-                break;
-            else {
-                esc = input_line(line, "?? ");
-                i = st = line;
-            }
+        end = s;
+        if (!last) {
+            while (end > begin && (end[-1] == ' ' || end[-1] == '\t'))
+                end--;
+            if (*s == '"')
+                s++;
         }
-
-        if (comal_debug)
-            my_printf(MSG_DEBUG, 1,
-                      "Assessing \"%s\" for input type %d", i,
-                      type);
-
-        n = 0;
-        data = field;
-        must_free_mem = 0;
-
-        switch (type) {
-            case V_INT:
-                nr = sscanf(i, "%ld%n", (long *) field, &n);
-                i += n;
-                break;
-
-            case V_FLOAT:
-                nr = sscanf(i, "%lf%n", (double *) field, &n);
-                i += n;
-                break;
-
-            case V_STRING:
-                /* Special case: If this is the last expression and it is a string,
-                 * assign the entire rest of the input line to that string.
-                 * In that case leading spaces are retained!
-                 */
-                if (!work->next) {
-                    strncpy(field, st, sizeof(field) - 1);
-                    field[sizeof(field) - 1] = '\0';
-
-                    while (*i)
-                        ++i;
-                } else {
-                    j = i;
-                    n = -1;
-
-                    quote = (*j == '"');
-
-                    if (quote)
-                        j++;
-
-                    while (*j && !((*j == ',' && !quote)
-                                   || (*j == '"' && quote))
-                           && n < (int)sizeof(field) - 2) {
-                        ++n;
-                        field[n] = *j;
-                        j++;
-                    }
-
-                    while ((field[n] == ' ' || field[n] == '\t')
-                           && n >= 0)
-                        --n;
-
-                    field[n + 1] = '\0';
-                    i += n + 1;
-
-                    if (quote)
-                        i += 2;    /* Past the quotes */
-                }
-
-                nr = 1;
-                data = str_make(RUN_POOL, field, 0);
-                must_free_mem = 1;
-                break;
-
-            default:
-                fatal("In input_con; default switch reached");
-                break;
-        }
-
+        *(struct string **)out = str_make3(RUN_POOL, end - begin);
+        memcpy((*(struct string **)out)->s, begin, end - begin);
+        (*(struct string **)out)->s[end - begin] = '\0';
+    } else {
+        int nr = type == V_INT ? sscanf(s, "%ld%n", (long *)out, &n)
+                               : sscanf(s, "%lf%n", (double *)out, &n);
         if (nr != 1)
-            run_error(INPUT_ERR, "Input error @ %s", i);
-
-        while (*i && (*i == ' ' || *i == '\t'))
-            i++;
-
-        if (*i == ',')
-            i++;
-
-        do_assign2(work->exp, data, type, must_free_mem);
-        work = work->next;
+            run_error(INPUT_ERR, "Input error @ %s", s);
+        s += n;
     }
-
-    if (*i)
-        my_printf(MSG_DIALOG, 1, "Extra input ignored");
+    while (*s == ' ' || *s == '\t')
+        s++;
+    *cursor = *s == ',' ? s + 1 : s;
 }
 
+PRIVATE void input_con(struct string *prompt, struct exp_list *lvalroot) {
+    struct exp_list *work = lvalroot;
+    char line[MAX_LINELEN], *cursor = line;
+    char *p = prompt ? prompt->s : "? ";
+    *line = 0;
+    while (work) {
+        enum VAL_TYPE type;
+        union { long i; double d; struct string *s; } field;
+        while (!cursor[strspn(cursor, " \t")]) {
+            if (input_line(line, p)) {
+                if (curenv->running != RUNNING)
+                    run_error(ESCAPE_ERR, "Escape");
+                if (curenv->escallowed)
+                    exec_temphalt("Escape from INPUT");
+                my_printf(MSG_DIALOG, 1, "Please re-INPUT from start");
+                work = lvalroot;
+                *line = 0;
+                cursor = line;
+                continue;
+            }
+            p = "?? ";
+            cursor = line;
+        }
+        type = work->exp->e.expid.id->type;
+        input_field(&cursor, type, !work->next, &field);
+        do_assign2(work->exp, type == V_STRING ? (void *)field.s : (void *)&field,
+                   type, type == V_STRING);
+        work = work->next;
+    }
+    if (*cursor)
+        my_printf(MSG_DIALOG, 1, "Extra input ignored");
+}
 
 PUBLIC void exec_input(struct comal_line *line) {
     struct input_rec *i = &line->lc.inputrec;
@@ -2046,69 +1938,34 @@ PUBLIC int exec_return_stmt(struct comal_line *line) {
     return returnSYM;
 }
 
-PUBLIC void exec_sysfile(struct comal_line *line) {
-    enum VAL_TYPE type;
-    struct string *result;
-
-    switch (line->cmd) {
+PUBLIC void system_file_value(int cmd, char *path) {
+    switch (cmd) {
         case osSYM:
-            calc_exp(line->lc.exp, (void **) &result, &type);
-
-            if (sys_system(result->s) == -1)
+            if (sys_system(path) == -1)
                 run_error(OS_ERR, "OS command failed");
-
-            mem_free(result);
             sys_screen_readjust();
             break;
-
         case delSYM:
-            calc_exp(line->lc.exp, (void **) &result, &type);
-
-            if (unlink(result->s) == -1)
-                run_error(DEL_ERR,
-                          "DELete of %s failed: %s",
-                          result->s, strerror(errno));
-
-            mem_free(result);
+            if (unlink(path) == -1)
+                run_error(DEL_ERR, "DELete of %s failed: %s", path, strerror(errno));
             break;
-
-        case chdirSYM:
-            calc_exp(line->lc.exp, (void **) &result, &type);
-            sys_chdir(result->s);
-            mem_free(result);
-            break;
-
-        case mkdirSYM:
-            calc_exp(line->lc.exp, (void **) &result, &type);
-            sys_mkdir(result->s);
-            mem_free(result);
-            break;
-
-        case rmdirSYM:
-            calc_exp(line->lc.exp, (void **) &result, &type);
-            sys_rmdir(result->s);
-            mem_free(result);
-            break;
-
-        case unitSYM:
-            calc_exp(line->lc.exp, (void **) &result, &type);
-            sys_unit(result->s);
-            mem_free(result);
-            break;
-
-        case dirSYM:
-            if (line->lc.exp) {
-                calc_exp(line->lc.exp, (void **) &result, &type);
-                sys_dir(result->s);
-                mem_free(result);
-            } else
-                sys_dir("");
-
-            break;
-
-        default:
-            run_error(COMPILE_ERR, "Internal error: invalid system/file statement");
+        case chdirSYM: sys_chdir(path); break;
+        case mkdirSYM: sys_mkdir(path); break;
+        case rmdirSYM: sys_rmdir(path); break;
+        case unitSYM: sys_unit(path); break;
+        case dirSYM: sys_dir(path); break;
+        default: run_error(COMPILE_ERR, "Invalid system/file statement");
     }
+}
+
+PUBLIC void exec_sysfile(struct comal_line *line) {
+    enum VAL_TYPE type;
+    struct string *result = NULL;
+    if (line->lc.exp)
+        calc_exp(line->lc.exp, (void **)&result, &type);
+    system_file_value(line->cmd, result ? result->s : "");
+    if (result)
+        mem_free(result);
 }
 
 PUBLIC void exec_trace(struct comal_line *line) {
@@ -2121,35 +1978,32 @@ PUBLIC void exec_copy(struct two_exp *exp) {
     struct string *from;
     struct string *to;
     enum VAL_TYPE type;
+    calc_exp(exp->exp1, (void **)&from, &type);
+    calc_exp(exp->exp2, (void **)&to, &type);
+    file_copy_value(from->s, to->s);
+    mem_free(from);
+    mem_free(to);
+}
+
+PUBLIC void file_copy_value(char *from, char *to) {
     int fin, fout;
     char buf[1024];
-    size_t n;
-
-    calc_exp(exp->exp1, (void **) &from, &type);
-    calc_exp(exp->exp2, (void **) &to, &type);
-
-    if ((fin = open(from->s, O_RDONLY, 0644)) < 0)
+    ssize_t n;
+    if ((fin = open(from, O_RDONLY, 0644)) < 0)
         run_error(OPEN_ERR, "Input file does not exist");
-
-    mem_free(from);
-
-    if ((fout = open(to->s, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) {
+    if ((fout = open(to, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) {
         close(fin);
         run_error(OPEN_ERR, "Cannot create output file");
     }
-
-    mem_free(to);
-
-    while ((n = read(fin, buf, 1024)) > 0) {
+    while ((n = read(fin, buf, sizeof(buf))) > 0)
         if (write(fout, buf, n) != n)
-            run_error(WRITE_ERR, "Write error");
-    }
-
-    if (n < 0)
-        run_error(READ_ERR, "Read error");
-
+            break;
     close(fin);
     close(fout);
+    if (n > 0)
+        run_error(WRITE_ERR, "Write error");
+    if (n < 0)
+        run_error(READ_ERR, "Read error");
 }
 
 PUBLIC int exec_line(struct comal_line *line) {

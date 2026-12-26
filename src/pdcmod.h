@@ -21,6 +21,7 @@ extern struct comal_line *mod_search_routine(struct id_rec *id, int type);
 
 extern void mod_freeall();
 
+extern struct mod_entry *mod_first(void);
 extern void mod_initall();
 
 #endif

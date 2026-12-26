@@ -1,0 +1,21 @@
+       10 // READ FILE into part of a string must preserve the suffix.
+       20 OPEN FILE 1,"slice.tmp",WRITE
+       30 PRINT FILE 1: "xy", "index", "ab", "bound"
+       40 CLOSE
+       50 OPEN FILE 1,"slice.tmp",READ
+       60 text$:="abcde"
+       70 READ FILE 1: text$(2:4)
+       80 SYS assert, text$="axy e"
+       90 // Resolve array indices before reading and bounds afterwards.
+      100 DIM items$(1)
+      110 items$(1):="12345"
+      120 READ FILE 1: items$(take#("index",1))(take#("bound",2):4)
+      130 SYS assert, items$(1)="1ab 5"
+      140 CLOSE
+      150 DELETE "slice.tmp"
+      160 PRINT "Ok"
+      170 FUNC take#(expected$,n#)
+      180   READ FILE 1: token$
+      190   SYS assert, token$=expected$
+      200   RETURN n#
+      210 ENDFUNC

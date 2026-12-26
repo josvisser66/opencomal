@@ -1,0 +1,22 @@
+10 // DATA expressions execute on each READ in the scope of the reader.
+20 calls#:=0
+30 readpair(7)
+40 RESTORE
+50 readpair(11)
+60 SYS assert, calls#=2, EOD
+70 PRINT "Ok"
+80 DATA seed#+tick#+extra#, STR$(seed#)
+90 FUNC tick#
+100   calls#:+1
+110   RETURN 1
+120 ENDFUNC
+130 PROC readpair(seed#) CLOSED
+140   READ value#, label$
+150   SYS assert, value#=seed#+3, label$=STR$(seed#)
+160   FUNC extra#
+170     RETURN 2
+180   ENDFUNC
+190 ENDPROC
+200 FUNC extra#
+210   RETURN -1
+220 ENDFUNC

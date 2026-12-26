@@ -75,6 +75,8 @@ extern int sys_call_scan(struct id_rec *id, struct exp_list *exproot,
 extern int sys_call(struct id_rec *id, struct exp_list *exproot,
                     int calltype, void **result, enum VAL_TYPE *type);
 
+extern void sys_number(char *cmd, int has_args, void **result, enum VAL_TYPE *type);
+
 extern void sys_sys_exp(struct exp_list *exproot, void **result, enum
         VAL_TYPE *type);
 

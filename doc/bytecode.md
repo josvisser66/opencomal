@@ -1,9 +1,9 @@
 # OpenComal Bytecode Architecture And Maintenance Guide
 
 Status: active implementation
-Primary source: `/Users/josv/opencomal/src/pdcbyte.c`
-Plan tracker: `/Users/josv/opencomal/doc/bytecode_full_implementation_plan.md`
-Fallback inventory: `/Users/josv/opencomal/doc/bytecode_native_line_status.md`
+Primary source: `src/pdcbyte.c`
+Plan tracker: `doc/bytecode_full_implementation_plan.md`
+Execution inventory: `doc/bytecode_native_line_status.md`
 
 ## 1. Purpose
 
@@ -20,46 +20,44 @@ The bytecode subsystem uses these commands in [pdccmd.c](../src/pdccmd.c).
 - `CSAVE` -> `bytecode_save()`
 - `CLIST` -> `bytecode_list()`
 
-In automated tests (`/Users/josv/opencomal/src/pdctests.c`), CRUN mode also uses `bytecode_compiler()` followed by `bytecode_run()`.
-
-Core implementation is centralized in `/Users/josv/opencomal/src/pdcbyte.c`.
+The [test harness](../src/pdctests.c) can also save the image, discard
+the parsed program and reload the bytes before calling `bytecode_run()`.
 
 ## 3. Environment Ownership Model
 
-Bytecode state is attached to the active environment (`struct comal_env`) and consists of:
+`struct comal_env` owns the OCB1 bytes in `bytecode_data` and
+`bytecode_size` and an optional `vm` for a running or suspended program.
+The VM owns a decoded main unit. Each `bc_unit` owns its instructions,
+constants, strings, identifiers, routines, source records and DATA table.
+Each routine has a minimal declaration header for symbol services. A
+`BC_SOURCE_LINE` record supplies the line number and formatted text to
+diagnostics. Neither requires the parser's statements or expressions.
 
-- `bytecode_data` and `bytecode_size` (compiled OCB1 image)
-- `bytecode_exprs` and `bytecode_nr_exprs` hold expressions for `BC_OP_EXPR_NATIVE` and for interpreter access to VM NAME bindings.
-- `bytecode_stmt_refs` and `bytecode_nr_stmt_refs` (statement refs used by lowered statement ops)
-- `vm` holds the current execution, including any suspended continuation.
+`bytecode_invalidate(env)` discards the cached image when source changes.
+At the prompt, editing also discards any suspended execution. An active
+execution has its own decoded storage and can finish if SYS obfuscate
+changes the source. Keep this distinction when adding editing operations.
 
-Invalidation is handled by `bytecode_invalidate(env)` and is called by environment/program lifecycle paths (for example when program text changes or env is reset).
+## 4. Compiler Pipeline
 
-Rule: any feature that mutates program structure must preserve this invalidation behavior.
+`bytecode_compiler()` scans the current program and calls `bc_compile_unit`.
+External segments use the same compiler after a segment scan.
 
-## 4. Compiler Pipeline (Current)
-
-`bytecode_compiler()` performs these high-level steps:
-
-1. Build compile context (`bc_ctx`) from current program lines.
-2. Discover eligible PROC and FUNC declarations, including nested
-   ones. Assign indices before compiling expressions. Resolve names through
-   `scan_find_routine` so a nearer declaration hides an outer one even if
-   the nearer declaration requires compatibility binding.
-3. Compile main via `bc_compile_range`, terminate it with HALT, then compile
-   each eligible body into its own contiguous instruction range. An inline
-   RETURN uses its enclosing source line. Emit a final RET at each terminator.
-4. Emit OCB1 sections, then replace the previous environment image and
-   reference tables with the new ones.
-
-`bc_direct_routine` decides which declarations can use VM frames. An eligible
-body can still contain compatibility instructions such as calls to external
-procedures. See [the inventory](bytecode_native_line_status.md) and run
-`make -C src test_vm` to check interpreter independence on the migrated cases.
+1. Collect lines and discover PROC, FUNC and MODULE declarations. Assign
+   routine indices before compiling expressions. Use `scan_find_routine`
+   to identify the nearest lexical declaration.
+2. Emit calls to used module initializers in registration order. Compile
+   main with `bc_compile_range`, skipping declarations. Append HALT, then
+   DATA expression ranges that can be entered by READ.
+3. Compile each body into its own range with a final RET. An inline RETURN
+   uses its enclosing source line. External declarations contain a filename
+   expression followed by LINK.
+4. Serialize the sections and publish the image. The compiler can release
+   its temporary tables as soon as the image has been built.
 
 ## 5. OCB1 Container As Implemented
 
-Current section kind IDs in `/Users/josv/opencomal/src/pdcbyte.c`:
+Current section kind IDs in `src/pdcbyte.c`:
 
 - `BC_SEC_STRINGS = 1`
 - `BC_SEC_IDS = 2`
@@ -78,30 +76,30 @@ Instruction encoding is fixed-width (`BC_INSTR_SIZE = 16` bytes):
 - `flags: u16`
 - `op0/op1/op2: u32`
 
-Version 1.3 stores full parameter signatures and literal DATA.
+Version 1.4 requires recompiling programs saved with earlier formats.
 PARAMS and ROUTINES each start with a 32-bit count. Each 8-byte PARAMS
 entry contains a 32-bit IDS index, a 16-bit mode (0 value, 1 REF, 2 NAME,
-3 PROC, 4 FUNC) and a 16-bit array flag. Each 44-byte
-ROUTINES entry has an identifier, kind (main, procedure or function), result
-type, CLOSED flag, parent, parameter slice, half-open code range, reserved
-module and external fields, temporary count and source declaration line.
-Routine zero is main. Its parent is the sentinel 0xffffffff. Every other
-parent index must precede the child. `bc_load_routines` validates parents,
-ranges and parameter slices for CRUN and CLIST. The listing shows each
-signature, code range, parent and temporary count.
+3 PROC, 4 FUNC) and a 16-bit array flag. Each 44-byte ROUTINES entry
+stores an identifier, kind (0 main, 1 procedure, 2 function, 3 module),
+result type, CLOSED flag, parent, parameter slice, half-open code range,
+export flag, linkage (0 local, 1 static external, 2 dynamic external),
+temporary count and source declaration line. Routine zero is main. Its
+parent is 0xffffffff. Every other parent precedes the child.
+`bc_load_routines` checks parents, ranges and parameter slices for CRUN
+and CLIST. CLIST shows signatures, ranges, parents, exports and linkage.
 
-DATA starts with the block count and total item count. Each block gives
-the source line, item count and one CONST index per item. All fields are
-32-bit. If any DATA item requires expression evaluation, the compiler emits
-two zero counts and uses compatibility READ throughout the program.
+DATA starts with a 32-bit item count. Each item has a 32-bit source line
+and a 32-bit entry PC. Each LINE instruction carries the source line
+number, STRINGS index of its formatted text and source ordinal. The
+decoder uses these to populate the source records indexed by ordinal.
 
 ## 6. Runtime Execution Pipeline
 
 `bytecode_run()` starts a fresh execution with `bc_start`. It resets the
-run environment, rescans, initializes modules and decodes the image into
-VM-owned tables. `bc_drive` dispatches until the program finishes, fails,
-suspends or asks to run another program. CON re-enters this driver with
-the existing VM. The prompt retains no dispatch call or error jump target.
+run environment and decodes the image. `bc_drive` dispatches until the
+program finishes, fails, suspends or asks to run another program. CON
+re-enters this driver with the existing VM. The prompt retains no dispatch
+call or error jump target.
 
 `bc_exec_seq(...)` is the VM dispatch loop:
 
@@ -114,8 +112,9 @@ the existing VM. The prompt retains no dispatch call or error jump target.
 
 The per-run `bc_vm` holds the PC and growable operand, frame and trap
 stacks. The frame stack holds running routines, pending bindings, subscript
-calculations and delayed NAME expressions. Each frame saves the caller's
-line, environment, continuation and stack bases. This lets STOP suspend
+calculations, delayed NAME and DATA expressions and pending I/O operations.
+Each frame saves the caller's code unit, line, environment, continuation
+and stack bases. This lets STOP suspend
 partway through an argument and lets a trap discard a partially bound call.
 
 1. RESOLVE carries an identifier, a static routine candidate (zero for
@@ -124,15 +123,14 @@ partway through an argument and lets a trap discard a partially bound call.
    checks the array rank before executing the first argument. With zero
    arguments RESOLVE completes the load or enters the routine directly.
 2. Each ARG points past its matching ARG_END. It also records a possible
-   PROC target and an optional expression reference for interpreter clients.
+   PROC target and flags for capturing storage or routine arguments.
    The selected formal controls how the VM uses this instruction range.
    Value arguments are copied in order, including array bounds and string
    elements. REF binds storage after evaluating each required index once.
    A PROC or FUNC handle captures the target and its lexical parent.
-3. NAME saves the range's entry PC and the caller's environment. Each read
+3. NAME saves the unit, entry PC and caller's environment. Each read
    enters that range on a fresh frame. ARG_END converts the result and
-   resumes the reader. Direct commands at STOP and compatibility helpers
-   can retrieve the source expression through `bytecode_legacy_name`.
+   resumes the reader, even across a segment boundary.
 4. CALL completes a pending subscript or turns a fully bound frame into
    a running routine and jumps to its entry PC. RET restores the caller.
    RET_VALUE also converts the result and puts it on the caller's stack.
@@ -162,17 +160,37 @@ handler's own trap. An error in a handler reaches the next active trap.
 After an error in a CLOSED callee, the caller's handler sees the caller's
 bindings. ERRLINE retains the source of the error.
 
-Plain PRINT emits each item in order. SYS assert compiles one ASSERT per
-argument, so a failure stops evaluation before the next argument. For
-literal DATA, plain READ emits DATA_VALUE, a compiled store and DATA_NEXT
-per destination. The cursor is shared with RESTORE, EOD and legacy readers.
+### Modules and external segments
 
-Current performance-oriented runtime helpers include:
+Module initialization uses the same frames as calls. The module keeps
+its environment until the run ends. Its exported routines and private
+helpers use that environment as their lexical parent. A new CRUN starts
+with fresh module state.
 
-- line lookup cache for runtime line mapping
-- one-character string cache (`CHR$` and 1-char substring fast paths)
-- single-character substring read/write fast paths
-- bounded-interval escape polling (instead of per-instruction polling)
+For an external call, LINK resolves the filename in the caller's scope
+before argument binding. `bc_compile_segment` expands the .sq file in a
+temporary pool, checks declarations and compiles a separate OCB1 unit.
+After decoding, the VM switches units on calls and returns. A static
+declaration caches its unit for this run. A dynamic call owns its unit
+until return or unwind. A literal filename defaults to static linkage
+and an expression defaults to dynamic linkage. External files remain
+runtime dependencies.
+
+### Expressions and I/O
+
+- DATA_VALUE enters the next DATA expression in the reader's environment.
+  ARG_END hands its result back to the compiled store. DATA_NEXT advances
+  the shared cursor only after a successful assignment. RESTORE selects
+  the first item at or after its target line. EOD checks the same cursor.
+- PRINT emits one item at a time. An I/O frame keeps the format, input
+  cursor or file position information across calls and suspension. File
+  operations validate the file before evaluating a random record number
+  or any items. READ FILE resolves each destination before consuming a
+  value. Substring bounds are evaluated after the read.
+- SYS assert emits one ASSERT per argument, so failure prevents evaluation
+  of later arguments. SYS_VALUE and SYS_STAT identify the command and pass
+  evaluated operands to shared runtime services. SHORT checks the current
+  short-circuit setting after evaluating the left operand of AND or OR.
 
 ## 7. Value And Memory Rules
 
@@ -210,6 +228,9 @@ Tracing:
 | Unhandled error | Report the failing line, release the execution and retain the error diagnostics. |
 
 The prompt can inspect or change variables in a suspended activation.
+`bytecode_inspect` evaluates a captured NAME range or compiles a newly
+entered call against the suspended environment. It isolates the prompt's
+error handling so a failed inspection leaves CON available.
 Editing program text, replacing the compiled image, starting another run,
 switching environments, clearing the program or quitting cancels the
 continuation. The shared RUN_POOL must outlive all VM frames. A direct
@@ -221,21 +242,21 @@ RUN command at the prompt still starts the interpreter.
 
 Do all of the following in one change:
 
-1. Add opcode constant in `/Users/josv/opencomal/src/pdcbyte.c`.
+1. Add opcode constant in `src/pdcbyte.c`.
 2. Add compiler emission path (statement and/or expression lowering).
 3. Add VM dispatch semantics in `bc_exec_seq(...)`.
 4. Add readable name in `bc_opcode_name(...)`.
 5. Ensure `CLIST` output stays understandable for that opcode.
 6. Add/extend focused tests (or targeted `opencomal_tests --diff` cases).
 
-### 9.2 When Lowering A Previously Native Construct
+### 9.2 When Adding A Language Construct
 
-Do all of the following:
-
-1. Extend support gates (`bc_stmt_supported` / `bc_expr_supported`).
-2. Replace compatibility emission for that construct with concrete opcodes.
-3. Keep line/error behavior compatible.
-4. Update `/Users/josv/opencomal/doc/bytecode_native_line_status.md`.
+1. Update `bc_stmt_supported` or `bc_expr_supported` as needed.
+2. Emit code for each expression in evaluation order. Pass evaluated
+   values and storage locations to C helpers.
+3. Check errors, suspension and unwinding partway through the construct.
+4. Run `doc/gen_bytecode_unsupported_report.sh` and update
+   [the execution inventory](bytecode_native_line_status.md).
 
 ### 9.3 When Changing Program/Environment Lifecycle
 
@@ -249,34 +270,38 @@ Do all of the following:
 
 Minimum validation gate per bytecode change:
 
-- `make -C /Users/josv/opencomal/src`
-- `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests`
+- `make -C src`
+- `bin/opencomal_tests samples/tests`
 
 When touching test harness:
 
-- `make -C /Users/josv/opencomal/src test_build`
+- `make -C src test_build`
 
 When performance-sensitive:
 
-- `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --bench-bigstr <n>`
+- `bin/opencomal_tests samples/tests --bench-bigstr <n>`
 
 When runtime/error-sensitive:
 
-- `/Users/josv/opencomal/bin/opencomal_tests /Users/josv/opencomal/samples/tests --asan-repeat <n>`
+- `bin/opencomal_tests samples/tests --asan-repeat <n>`
 
 ## 11. Verifying interpreter independence
 
 Run `make -C src test_vm` or select programs with
 `bin/opencomal_tests samples/tests --vm-only recurse.lst proc1.lst`.
-Strict mode checks for normal termination, empty stacks before cleanup and
+Strict mode writes the image with CSAVE, clears the parsed program and
+compiler image with `prog_new`, then reads back those bytes for CRUN.
+It checks for normal termination, empty stacks before cleanup and
 zero entries into `exec_line`, `exec_call` and `calc_exp`. It also reports
 call counts, peak running routine depth, NAME reads, indirect calls, stops,
-escapes and program replacements.
+escapes, external links and program replacements.
 Strict mode issues CON through the command parser on each suspension.
 `--vm-only --escape suspend.lst` injects one masked and one enabled escape
 and requires exactly one escape suspension. A trapped error can unwind several frames
 without a normal return. Keep deep recursion tests under `samples/vm` so the
 recursive interpreter never runs them as part of the differential suite.
 
-The [implementation plan](bytecode_full_implementation_plan.md) tracks the
-remaining work on modules, external segments and compatibility calls.
+Use `bin/opencomal_tests samples/tests --diff-all` to compare RUN and
+CRUN, including commands entered via SYSIN during STOP. See the
+[implementation plan](bytecode_full_implementation_plan.md) for the
+latest results and the cases excluded from differential testing.

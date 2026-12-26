@@ -1,0 +1,28 @@
+10 // A used module initializes once. Its exports share state and a private helper.
+20 USE counter
+30 total#:=100
+40 advance(2)
+50 SYS assert, current#=12, total#=100
+60 invoke(advance,current#)
+70 SYS assert, current#=15, total#=100
+80 PRINT "Ok"
+90 PROC invoke(PROC action,FUNC readback#) CLOSED
+100   action(3)
+110   SYS assert, readback#=15
+120 ENDPROC
+130 MODULE counter
+140   EXPORT advance,current#
+150   total#:=initial#
+160   FUNC initial#
+170     RETURN 10
+180   ENDFUNC
+190   PROC advance(step#)
+200     total#:+step#
+210   ENDPROC
+220   FUNC current#
+230     RETURN total#
+240   ENDFUNC
+250 ENDMODULE counter
+260 MODULE unused
+270   SYS assert, FALSE
+280 ENDMODULE unused

@@ -682,12 +682,15 @@ calltype, void **result, enum VAL_TYPE *type) {
 }
 
 
-PUBLIC void sys_sys_exp(struct exp_list *exproot, void **result, enum
-        VAL_TYPE *type) {
-    if (ext_sys_exp(exproot, result, type) == -1)
+PUBLIC void sys_number(char *cmd, int has_args, void **result, enum VAL_TYPE *type) {
+    if (ext_number(cmd, has_args, result, type) == -1)
         run_error(SYS_ERR, "Unknown SYS() command");
 }
 
+
+PUBLIC void sys_sys_exp(struct exp_list *exproot, void **result, enum VAL_TYPE *type) {
+    sys_number(exp_cmd(exproot->exp), exproot->next != NULL, result, type);
+}
 
 PUBLIC void sys_syss_exp(struct exp_list *exproot, struct string **result, enum
         VAL_TYPE *type) {

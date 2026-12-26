@@ -952,11 +952,14 @@ PRIVATE int exp_name(struct id_rec *id, struct exp_list *exproot,
         run_error(NAME_ERR,
                   "NAMEs can't take parameters or dimensions");
 
-    save_env = curenv->curenv;
-    curenv->curenv = sym->data.name->env;
-    calc_exp(sym->data.name->entry_pc ? bytecode_legacy_name(sym->data.name->entry_pc)
-                                      : sym->data.name->exp, result, type);
-    curenv->curenv = save_env;
+    if (sym->data.name->unit)
+        bytecode_inspect(sym->data.name, NULL, funcSYM, result, type);
+    else {
+        save_env = curenv->curenv;
+        curenv->curenv = sym->data.name->env;
+        calc_exp(sym->data.name->exp, result, type);
+        curenv->curenv = save_env;
+    }
 
     ntype = id->type;
 

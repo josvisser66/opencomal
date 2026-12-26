@@ -818,6 +818,12 @@ PUBLIC void line_list(char **buf, struct comal_line *line) {
         return;
     }
 
+    if (line->cmd == BC_SOURCE_LINE) {
+        list_text(buf, (char *)line->lc.source_text);
+        list_char(buf, '\0');
+        return;
+    }
+
     if (line->ld) {
         sprintf(*buf, "%9ld  ", line->ld->lineno);
         (*buf) += 10;

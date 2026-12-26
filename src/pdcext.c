@@ -15,6 +15,7 @@
 #include "pdcmisc.h"
 #include "pdcexec.h"
 #include "pdcexp.h"
+#include "pdcext.h"
 #include "pdcval.h"
 #include "pdcsym.h"
 #include "pdcprog.h"
@@ -79,16 +80,14 @@ PRIVATE int *is_flag(char *cmd) {
 }
 
 
-PUBLIC int ext_sys_exp(struct exp_list *exproot, void **result, enum
-        VAL_TYPE *type) {
-    char *cmd;
+PUBLIC int ext_sys_exp(struct exp_list *exproot, void **result, enum VAL_TYPE *type) {
+    return ext_number(exp_cmd(exproot->exp), exproot->next != NULL, result, type);
+}
+
+PUBLIC int ext_number(char *cmd, int has_args, void **result, enum VAL_TYPE *type) {
     int *flag;
-
-    cmd = exp_cmd(exproot->exp);
-    exproot = exproot->next;
-
     if (strcmp(cmd, "version") == 0) {
-        if (exproot)
+        if (has_args)
             run_error(SYS_ERR,
                       "SYS(version) takes no parameters");
 
@@ -96,7 +95,7 @@ PUBLIC int ext_sys_exp(struct exp_list *exproot, void **result, enum
         sscanf(VERSION, "%lG", *(double **) result);
         *type = V_FLOAT;
     } else if (strcmp(cmd, "now") == 0) {
-        if (exproot)
+        if (has_args)
             run_error(SYS_ERR,
                       "SYS(now) takes no parameters");
 
@@ -118,36 +117,35 @@ PUBLIC int ext_sys_exp(struct exp_list *exproot, void **result, enum
 }
 
 
-PUBLIC int ext_syss_exp(struct exp_list *exproot, struct string
-**result, enum VAL_TYPE *type) {
-    char *cmd;
+PUBLIC int ext_syss_exp(struct exp_list *exproot, struct string **result, enum VAL_TYPE *type) {
+    return ext_string(exp_cmd(exproot->exp), exproot->next != NULL, result, type);
+}
+
+PUBLIC int ext_string(char *cmd, int has_args, struct string **result, enum VAL_TYPE *type) {
     int *flag;
     const char *s;
     extern char *sys_interpreter();
 
-    cmd = exp_cmd(exproot->exp);
-    exproot = exproot->next;
-
     if (strcmp(cmd, "host") == 0) {
-        if (exproot)
+        if (has_args)
             run_error(SYS_ERR,
                       "SYS$(host) takes no parameters");
 
         s = HOST_OS;
     } else if (strcmp(cmd, "interpreter") == 0) {
-        if (exproot)
+        if (has_args)
             run_error(SYS_ERR,
                       "SYS$(interpreter) takes no parameters");
 
         s = sys_interpreter();
     } else if (strcmp(cmd, "version") == 0) {
-        if (exproot)
+        if (has_args)
             run_error(SYS_ERR,
                       "SYS$(version) takes no parameters");
 
         s = OPENCOMAL_VERSION;
     } else if (strcmp(cmd, "autolist") == 0) {
-        if (exproot)
+        if (has_args)
             run_error(SYS_ERR,
                       "SYS$(autolist) takes no parameters");
 
@@ -198,31 +196,19 @@ PRIVATE void pop_all_inpfiles() {
     } while (sys_inpfile);
 }
 
-PRIVATE int sys_flag(struct exp_list *exproot) {
-    int *flag;
-    char *cmd;
-
-    flag = is_flag(exp_cmd(exproot->exp));
-
-    if (flag) {
-        exproot = exproot->next;
-
-        if (!exproot)
-            run_error(SYS_ERR, "Expected 'on' or 'off'");
-
-        cmd = exp_cmd(exproot->exp);
-
-        if (strcmp(cmd, "on") == 0)
-            *flag = 1;
-        else if (strcmp(cmd, "off") == 0)
-            *flag = 0;
-        else
-            run_error(SYS_ERR, "Specify 'on' or 'off' please");
-
-        return 1;
-    }
-
-    return 0;
+PUBLIC int ext_flag(char *cmd, char *setting) {
+    int *flag = is_flag(cmd);
+    if (!flag)
+        return 0;
+    if (!setting)
+        run_error(SYS_ERR, "Expected 'on' or 'off'");
+    if (strcmp(setting, "on") == 0)
+        *flag = 1;
+    else if (strcmp(setting, "off") == 0)
+        *flag = 0;
+    else
+        run_error(SYS_ERR, "Specify 'on' or 'off' please");
+    return 1;
 }
 
 PRIVATE struct string *string_arg(struct exp_list *exproot) {
@@ -271,57 +257,32 @@ PRIVATE long int_arg(struct exp_list *exproot) {
     return val;
 }
 
-PRIVATE int sys_sysin(struct exp_list *exproot) {
-    struct string *name = string_arg(exproot);
+PUBLIC int ext_string_command(char *cmd) {
+    return !strcmp(cmd, "sysin") || !strcmp(cmd, "sysout") || !strcmp(cmd, "autolist");
+}
 
-    if (name->len == 0)
-        pop_all_inpfiles();
-    else {
-        push_inpfile();
-
-        sys_inpfile = fopen(name->s, "rt");
-
-        if (!sys_inpfile) {
-            pop_inpfile();
-            run_error(SYS_ERR,
-                      "Error opening sysin: %s",
-                      strerror(errno));
+PUBLIC void ext_set_string(char *cmd, struct string *name) {
+    if (!strcmp(cmd, "sysin")) {
+        if (!name->len)
+            pop_all_inpfiles();
+        else {
+            push_inpfile();
+            sys_inpfile = fopen(name->s, "rt");
+            if (!sys_inpfile) {
+                pop_inpfile();
+                run_error(SYS_ERR, "Error opening sysin: %s", strerror(errno));
+            }
         }
-    }
-
-    val_free(name, V_STRING);
-
-    return 0;
-}
-
-PRIVATE int sys_sysout(struct exp_list *exproot) {
-    struct string *name = string_arg(exproot);
-
-    if (name->s[0] == '\0') {
-        fclose(sys_outfile);
-        sys_outfile = NULL;
-    } else
-        sys_outfile = fopen(name->s, "wt");
-
-    if (!sys_outfile && name->s[0])
-        run_error(SYS_ERR, "Error opening sysout: %s",
-                  strerror(errno));
-
-    val_free(name, V_STRING);
-
-    return 0;
-}
-
-PRIVATE int sys_autolist(struct exp_list *exproot) {
-    struct string *name = string_arg(exproot);
-
-    if (autolist_file)
+    } else if (!strcmp(cmd, "sysout")) {
+        if (sys_outfile)
+            fclose(sys_outfile);
+        sys_outfile = name->len ? fopen(name->s, "wt") : NULL;
+        if (!sys_outfile && name->len)
+            run_error(SYS_ERR, "Error opening sysout: %s", strerror(errno));
+    } else {
         free(autolist_file);
-
-    autolist_file = strdup(name->s);
-    val_free(name, V_STRING);
-
-    return 0;
+        autolist_file = strdup(name->s);
+    }
 }
 
 PRIVATE int sys_assert(struct exp_list *exproot) {
@@ -348,23 +309,19 @@ PRIVATE int sys_env_changed(struct exp_list *exproot) {
 }
 
 PUBLIC int ext_sys_stat(struct exp_list *exproot) {
-    const char *cmd;
+    char *cmd = exp_cmd(exproot->exp);
     long result;
     enum VAL_TYPE type;
 
-    if (sys_flag(exproot))
+    if (is_flag(cmd))
+        return ext_flag(cmd, exproot->next ? exp_cmd(exproot->next->exp) : NULL) ? 0 : -1;
+
+    if (ext_string_command(cmd)) {
+        struct string *str = string_arg(exproot);
+        ext_set_string(cmd, str);
+        val_free(str, V_STRING);
         return 0;
-
-    cmd = exp_cmd(exproot->exp);
-
-    if (strcmp(cmd, "sysin") == 0)
-        return sys_sysin(exproot);
-
-    if (strcmp(cmd, "sysout") == 0)
-        return sys_sysout(exproot);
-
-    if (strcmp(cmd, "autolist") == 0)
-        return sys_autolist(exproot);
+    }
 
     if (strcmp(cmd, "assert") == 0)
         return sys_assert(exproot);

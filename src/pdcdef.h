@@ -55,6 +55,7 @@ struct id_list {
 };
 
 struct name_rec {
+    struct bc_unit *unit;
     unsigned long entry_pc;    /* VM fragment, zero for an interpreted NAME */
     struct sym_env *env;
     struct expression *exp;
@@ -99,7 +100,7 @@ struct sym_item {
         struct {
             struct comal_line *line;
             struct sym_env *lexical;
-            unsigned long target;
+            struct bc_routine *target;
         } routine;
         struct var_item *var;
         struct name_rec *name;
@@ -115,6 +116,7 @@ struct sym_env {
     struct sym_item *itemroot;
     char *name;
     struct comal_line *curproc;
+    struct bc_routine *compiled;
     int level;
 };
 
@@ -339,7 +341,9 @@ struct comal_line_data {
     struct string *rem;
 };
 
+#define BC_SOURCE_LINE (-1)
 union line_contents {
+    const char *source_text;
     struct string *str;
     int inum;
     struct id_list *idroot;
@@ -387,6 +391,7 @@ struct seg_des {
     struct comal_line *procdef;
     struct comal_line *lineroot;
     struct comal_line *save_localproc;
+    int compiled_caller, has_data;
 };
 
 /*
@@ -433,10 +438,6 @@ struct comal_env {
     struct bc_vm *vm;
     unsigned char *bytecode_data;
     unsigned long bytecode_size;
-    struct expression **bytecode_exprs;
-    unsigned long bytecode_nr_exprs;
-    struct comal_line **bytecode_stmt_refs;
-    unsigned long bytecode_nr_stmt_refs;
 
     int running;
     int trace;

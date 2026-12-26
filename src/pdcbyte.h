@@ -15,7 +15,7 @@ struct bc_run_stats {
     unsigned long exec_line, exec_call, calc_exp;
     unsigned long calls, returns, peak_frames;
     unsigned long stops, escapes, chains;
-    unsigned long name_reads, indirect_calls;
+    unsigned long name_reads, indirect_calls, links;
     unsigned long final_values, final_frames, final_traps;
     int halted;
     int (*poll_escape)(void);  /* optional deterministic input for tests */
@@ -23,7 +23,8 @@ struct bc_run_stats {
 
 extern struct bc_run_stats *bytecode_stats;
 
-extern struct expression *bytecode_legacy_name(unsigned long entry_pc);
+extern void bytecode_inspect(struct name_rec *name, struct expression *call, int kind,
+                             void **out, enum VAL_TYPE *type);
 
 extern void bytecode_invalidate(struct comal_env *env);
 

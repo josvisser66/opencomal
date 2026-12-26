@@ -484,14 +484,9 @@ calltype, void **result, enum VAL_TYPE *type) {
 }
 
 
-PUBLIC void sys_sys_exp(struct exp_list *exproot, void **result, enum
-        VAL_TYPE *type) {
-    char *cmd;
-
-    cmd = exp_cmd(exproot->exp);
-
+PUBLIC void sys_number(char *cmd, int has_args, void **result, enum VAL_TYPE *type) {
     if (strcmp(cmd, "sbrk") == 0) {
-        if (exproot->next)
+        if (has_args)
             run_error(SYS_ERR,
                       "SYS(sbrk) takes no further parameters");
 
@@ -499,17 +494,21 @@ PUBLIC void sys_sys_exp(struct exp_list *exproot, void **result, enum
         **((long **) result) = (long) sbrk(0);
         *type = V_INT;
     } else if (strcmp(cmd, "now") == 0) {
-        if (exproot->next)
+        if (has_args)
             run_error(SYS_ERR,
                       "SYS(now) takes no further parameters");
 
         *result = cell_alloc(INT_CPOOL);
         **((long **) result) = (long) time(0);
         *type = V_INT;
-    } else if (ext_sys_exp(exproot, result, type) == -1)
+    } else if (ext_number(cmd, has_args, result, type) == -1)
         run_error(SYS_ERR, "Unknown SYS() command");
 }
 
+
+PUBLIC void sys_sys_exp(struct exp_list *exproot, void **result, enum VAL_TYPE *type) {
+    sys_number(exp_cmd(exproot->exp), exproot->next != NULL, result, type);
+}
 
 PUBLIC void sys_syss_exp(struct exp_list *exproot, struct string **result, enum
         VAL_TYPE *type) {

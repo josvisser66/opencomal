@@ -1,0 +1,19 @@
+       10 // Inspect a NAME and call a nested function at the prompt, then resume.
+       20 SELECT OUTPUT "inspect.tmp"
+       30 PRINT "print amount#"
+       40 PRINT "print nested#(1)"
+       50 PRINT "con"
+       60 SELECT OUTPUT ""
+       70 SYS sysin,"inspect.tmp"
+       80 pause(7)
+       90 SYS sysin,""
+      100 DELETE "inspect.tmp"
+      110 PRINT "Ok"
+      120 PROC pause(NAME amount#) CLOSED
+      130   x#:=amount#
+      140   STOP
+      150   SYS assert, nested#(1)=8
+      160   FUNC nested#(n#)
+      170     RETURN x#+n#
+      180   ENDFUNC
+      190 ENDPROC

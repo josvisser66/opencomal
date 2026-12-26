@@ -302,6 +302,11 @@ PUBLIC int sys_call(struct id_rec *id, struct exp_list *exproot, int calltype, v
     return ext_call(id, exproot, calltype, result, type);
 }
 
+PUBLIC void sys_number(char *cmd, int has_args, void **result, enum VAL_TYPE *type) {
+    if (ext_number(cmd, has_args, result, type) == -1)
+        run_error(SYS_ERR, "Unknown SYS() command");
+}
+
 PUBLIC void sys_sys_exp(struct exp_list *exproot, void **result, enum VAL_TYPE *type) {
     if (ext_sys_exp(exproot, result, type) == -1)
         run_error(SYS_ERR, "Unknown SYS() command");

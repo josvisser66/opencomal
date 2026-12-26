@@ -1,0 +1,28 @@
+10 // Loading precedes binding. A dynamic segment can suspend, call back or unwind.
+20 loads#:=0
+30 result#:=0
+40 TRAP
+50   worker(result#,-1,twice#)
+60 HANDLER
+70   failure#:=ERRLINE
+80 ENDTRAP
+90 SYS assert, failure#=30, loads#=1, result#=0
+100 worker(result#,loads#+3,twice#)
+110 SYS assert, result#=10, loads#=2, EOD
+120 DATA 17
+130 USE library
+140 MODULE library
+150   EXPORT validate
+160   PROC validate(n#)
+170     SYS assert, n#=17
+180   ENDPROC
+190 ENDMODULE library
+200 PRINT "Ok"
+210 PROC worker DYNAMIC EXTERNAL path$
+220 FUNC path$
+230   loads#:+1
+240   RETURN "worker.sq"
+250 ENDFUNC
+260 FUNC twice#(n#)
+270   RETURN n#*2
+280 ENDFUNC

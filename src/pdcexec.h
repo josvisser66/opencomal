@@ -35,6 +35,22 @@ extern void do_readfile(struct two_exp *twoexp, struct exp_list *lvalroot);
 
 extern void read_data(struct comal_line *line);
 
+/* Value-based services shared by RUN and the VM. */
+extern void file_check_open(long number);
+extern void file_open_value(char *name, long number, int mode, long length, int readonly);
+extern void file_close_value(int all, long number);
+extern struct file_rec *file_lookup(long number);
+extern void file_position(struct file_rec *file, int has_record, long record);
+extern void file_read_value(struct file_rec *f, struct id_rec *id, void **data,
+                            enum VAL_TYPE *type, long *totsize);
+extern void file_write_value(struct file_rec *f, void *data, enum VAL_TYPE type, long *totsize);
+extern void format_using(char *u, char *p);
+extern void file_select(int output, char *path);
+extern void file_copy_value(char *from, char *to);
+extern void system_file_value(int cmd, char *path);
+extern int input_line(char *line, char *prompt);
+extern void input_field(char **cursor, enum VAL_TYPE type, int last, void *out);
+
 extern void exec_open(struct comal_line *line);
 
 extern void exec_close(struct comal_line *line);

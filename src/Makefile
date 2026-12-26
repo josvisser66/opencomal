@@ -82,15 +82,12 @@ tests: test_vm
 
 test_vm: test_build
 	$(TARG3) ../samples/tests --diff recurse.lst run1.lst stop1.lst \
-		ref1.lst ref2.lst name1.lst logop1.lst externa6.lst
-	$(TARG3) ../samples/tests --vm-only recurse.lst proc1.lst proc2.lst func1.lst func2.lst \
-		proc5.lst closed2.lst local1.lst import1.lst import2.lst for1.lst loop1.lst \
-		trap3.lst retry1.lst run1.lst \
-		ref1.lst ref2.lst proc4.lst arr1.lst strmul1.lst name1.lst dim1.lst logop1.lst \
-		read1.lst restore1.lst eod1.lst
+		ref1.lst ref2.lst name1.lst logop1.lst externa6.lst readslice.lst stop2.lst
+	$(TARG3) ../samples/tests --vm-only ../samples/tests/*.lst
 	$(TARG3) ../samples/vm --vm-only deepcalls.lst frames.lst scopes.lst loops.lst \
 		transfers.lst end.lst chain.lst \
-		arguments.lst binderrors.lst delayed.lst deepnames.lst handles.lst signatures.lst bindstop.lst
+		arguments.lst binderrors.lst delayed.lst deepnames.lst handles.lst signatures.lst bindstop.lst \
+		modules.lst dataexpr.lst segments.lst ioorder.lst
 	$(TARG3) ../samples/vm --vm-only --escape suspend.lst
 
 test_build: $(TARG3)

@@ -1,49 +1,46 @@
-# Bytecode compatibility inventory
+# Bytecode execution inventory
 
-## Direct execution
+## What runs in the VM
 
-The VM compiles main and eligible top-level and nested PROC and FUNC bodies.
-RESOLVE selects a variable, array, NAME or routine before any arguments run.
-ARG and ARG_END delimit each argument. The runtime signature determines
-whether to copy a value or array, bind REF storage, save a NAME expression
-or capture a routine handle. Direct and indirect calls use the same VM
-frames and return instructions. Function fall-through raises NORETURN_ERR.
+CRUN decodes OCB1 1.4. A single dispatch loop runs main, module
+initializers, local and exported routines, external segments, callbacks
+and delayed expressions. RESOLVE chooses the binding before the first
+argument runs. The signature selects value, REF, NAME, PROC or FUNC
+binding. A routine handle captures the code unit and lexical parent.
 
-Plain PRINT and SYS assert evaluate their arguments as bytecode in source
-order. SYS env_changed accepts a compiled integer argument. Plain READ
-uses compiled stores when every DATA item is a numeric or string literal.
+The VM owns branches, loops, calls, returns, TRAP, RETRY, EXIT and
+interruption. STOP and escape preserve the execution for CON. END and
+RUN return to the driver for cleanup and, for RUN, program replacement.
+The same frames preserve partially evaluated arguments, I/O operations
+and DATA expressions across calls, error handling and suspension.
 
-The VM uses the scanner's lexical declaration lookup and explicit parent
-links for OPEN, CLOSED, LOCAL and STATIC. IMPORT binds each item through a
-shared symbol service. Each activation has its own FOR limits and steps.
-EXIT, RETRY, TRAP and TRAP ESC execute in the dispatch loop. STOP and escape
-suspend the VM for CON. END and RUN return to the driver for cleanup and,
-for RUN, replacement of the program.
+The compiler emits the operands of SYS, formatted and file PRINT, INPUT,
+READ, WRITE and file operations in evaluation order. Shared C services
+operate on values, variables, files and system state. The statement and
+expression reference tables and the EXEC_CALL, EXPR_NATIVE and PRINT_STMT
+instructions have been removed.
 
-`make -C src test_vm` checks the migrated examples for indirect interpreter
-entries as well as stack balance. The static unsupported-feature report
-only identifies compiler hooks. A dedicated opcode can still call the
-interpreter indirectly.
+## Source and file dependencies
 
-## Remaining interpreter dependencies
+- CRUN obtains declarations, source locations, formatted lines, parameter
+  modes, DATA entry points and code from the image. Editing the original
+  source at the prompt invalidates it. SYS obfuscate acts on source when
+  present. The decoded run owns its diagnostic text.
+- External PROC and FUNC files are loaded and compiled as needed. Static
+  linkage reuses a unit for one run. Dynamic linkage reloads on each call.
+  A RUN statement loads and compiles its replacement program.
+- RUN at the prompt still uses the recursive interpreter. Direct prompt
+  commands use the command parser. During STOP, calls into VM routines
+  and inspection of NAME bindings use the suspended lexical environment.
+- CSAVE writes the image. The strict test harness reloads locally generated
+  images. There is no public command for loading arbitrary OCB1 files.
 
-- `bc_direct_routine` excludes externals, bodies with unsupported statements
-  and declarations nested in an excluded routine. Module exports still
-  require compatibility calls.
-- `EXEC_CALL` invokes `exec_proc_call` for uncompiled procedures.
-  `EXPR_NATIVE` uses `calc_exp` for uncompiled functions and SYS expressions.
-  Calls passing an uncompiled routine as a callback also use this path.
-  Compiled bodies may contain these operations.
-- Module initializers still run via `mod_initall` and `exec_mod_init`.
-- Modified PRINT, most SYS statements, file operations, INPUT, WRITE and
-  READ with a file modifier or expression-valued DATA can evaluate syntax
-  trees. Transfers within interpreted routines still use interpreter control
-  flow.
-- Direct commands at STOP and interpreted helpers can access the original
-  NAME expression. VM reads use the saved PC and environment. The DATA
-  cursor, diagnostics and declaration metadata still depend on source
-  lines. Saved bytecode is not yet an independent executable image.
+## Verification
 
-The generic EXEC_LINE instruction and the old RETURN_CALL wrapper have
-been removed. See [the implementation plan](bytecode_full_implementation_plan.md)
-for the order in which remaining dependencies will be addressed.
+`make -C src test_vm` checks every .lst in samples/tests and the focused
+VM suite. Each strict run saves the image, discards parsed source and
+compiler output, reloads the bytes, then checks for empty stacks and
+zero entries into `exec_line`, `exec_call` and `calc_exp`. The separate
+[syntax report](bytecode_unsupported_report.md) checks compiler coverage.
+See the [implementation plan](bytecode_full_implementation_plan.md) for
+test results and the [runtime guide](bytecode.md) for the image layout.

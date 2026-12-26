@@ -165,7 +165,7 @@ PUBLIC void puts_line(int stream, struct comal_line *line) {
     if (line) {
         buf2 = buf;
         line_list(&buf2, line);
-        my_printf(stream, 1, buf);
+        my_printf(stream, 1, "%s", buf);
     } else
         my_printf(stream, 1, "<NULL Line>");
 }

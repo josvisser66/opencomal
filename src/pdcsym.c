@@ -32,6 +32,7 @@ PUBLIC struct sym_env *sym_newenv(int closed, struct sym_env *prev,
 
     work->prev = prev;
     work->lexical = NULL;
+    work->compiled = NULL;
     work->aliasenv = alias;
     work->closed = closed;
     work->itemroot = NULL;
@@ -380,6 +381,7 @@ PUBLIC struct name_rec *name_new(struct sym_env *env,
     work->env = env;
     work->exp = exp;
     work->entry_pc = 0;
+    work->unit = NULL;
 
     return work;
 }

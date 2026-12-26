@@ -1,0 +1,36 @@
+10 // Validate and position a file before evaluating the items.
+20 order#:=0
+30 OPEN FILE mark#(2)-1,path$(1),RANDOM mark#(3)*16
+40 PRINT FILE mark#(1),mark#(1): mark#(4),paused#
+50 SYS assert, order#=1231145
+60 CLOSE
+70 OPEN FILE 1,"io.tmp",RANDOM 48 READ ONLY
+80 INPUT FILE 1,1: a#,b#
+90 SYS assert, a#=4, b#=5
+100 TRAP
+110   PRINT FILE 1,1: mark#(6)
+120 HANDLER
+130   failure#:=ERRLINE
+140 ENDTRAP
+150 SYS assert, order#=1231145, failure#=110
+160 CLOSE
+170 DELETE "io.tmp"
+180 SYS short_circuit, on
+190 SYS assert, SYS(short_circuit), SYS$(short_circuit)="on"
+195 SYS assert, TRUE OR mark#(6), NOT(FALSE AND mark#(7)), order#=1231145
+200 SYS short_circuit, off
+205 SYS assert, TRUE OR mark#(6), order#=12311456
+210 SYS assert, LEN(SYS$(version))>0, SYS(version)>0
+220 PRINT "Ok"
+230 FUNC mark#(digit#)
+240   order#:=order#*10+digit#
+250   RETURN digit#
+260 ENDFUNC
+270 FUNC path$(digit#)
+280   ignored#:=mark#(digit#)
+290   RETURN "io.tmp"
+300 ENDFUNC
+310 FUNC paused#
+320   STOP "in PRINT FILE"
+330   RETURN mark#(5)
+340 ENDFUNC
