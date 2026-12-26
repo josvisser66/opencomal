@@ -1,0 +1,44 @@
+10 // Passing a nested routine preserves its particular enclosing activation.
+20 result#:=2
+30 outer(7,unused,result#)
+40 SYS assert, result#=16
+50 drive(add,twice#,result#)
+60 SYS assert, result#=48
+70 PRINT "Ok"
+80 PROC outer(n#,PROC callback,REF answer#) CLOSED
+90   IF n#=7 THEN
+100     outer(100,change,answer#)
+110   ELSE
+120     forward(callback,answer#)
+130   ENDIF
+140   PROC change(REF x#)
+150     drive(add,localfn#,x#)
+160   ENDPROC
+170   FUNC localfn#(NAME arg#)
+180     RETURN arg#+n#*2-2
+190   ENDFUNC
+200 ENDPROC
+210 PROC forward(PROC operation,REF value#) CLOSED
+220   operation(value#)
+230 ENDPROC
+240 PROC drive(PROC action,FUNC transform#,REF item#) CLOSED
+250   action(item#,transform#(item#))
+260 ENDPROC
+270 PROC add(REF dest#,amount#) CLOSED
+280   dest#:+amount#
+290 ENDPROC
+300 FUNC twice#(v#)
+310   RETURN v#*2
+320 ENDFUNC
+330 PROC unused
+340   SYS assert, FALSE
+350 ENDPROC
+360 PROC action
+370   SYS assert, FALSE
+380 ENDPROC
+390 FUNC transform#(z#)
+400   RETURN -1
+410 ENDFUNC
+420 FUNC localfn#(v#)
+430   RETURN -1
+440 ENDFUNC

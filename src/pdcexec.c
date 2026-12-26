@@ -182,7 +182,7 @@ PRIVATE struct comal_line *routine_search(struct id_rec *id, int type) {
         sym = sym_search(curenv->curenv, id, S_PROCVAR);
 
     if (sym)
-        return sym->data.pfline;
+        return sym->data.routine.line;
 
     father = curenv->curenv->curproc;
 
@@ -219,70 +219,19 @@ PRIVATE void call_enter(struct sym_env *env, struct id_rec *id,
 }
 
 
-PRIVATE struct arr_dim *dim_copy(struct arr_dim *a) {
-    struct arr_dim *d2root = NULL;
-    struct arr_dim *d2;
-    struct arr_dim *d = a;
-
-    while (d) {
-        d2 = GETCORE(RUN_POOL, struct arr_dim);
-        d2->bottom = d->bottom;
-        d2->top = d->top;
-        d2->next = d2root;
-        d2root = d2;
-
-        d = d->next;
-    }
-
-    return (struct arr_dim *) my_reverse(d2root);
-}
-
 PRIVATE void parm_array_val(struct sym_env *env, struct id_rec *id,
                             struct expression *exp) {
-    struct arr_dim *arrdim;
-    char HUGE_POINTER
-    *lval;
-    char HUGE_POINTER
-    *lval2;
+    struct var_item *var;
     enum VAL_TYPE type;
-    long strl;
-    long nr;
-    struct var_item *var, *lvar;
-    int size;
 
     check_lval(exp);
-    lval = (char *) exp_lval(exp, &type, &lvar, &strl);
-
+    exp_lval(exp, &type, &var, NULL);
     if (type != V_ARRAY)
         run_error(PARM_ERR, "Parameter %s should be an array()", id->id_name);
+    if (var->type != id->type)
+        run_error(PARM_ERR, "Type difference in value pass of array");
 
-    if (comal_debug)
-        my_printf(MSG_DEBUG, 1, "id=%s(%d), type=%d", id->id_name,
-                  id->type, type);
-
-    if (lvar->type != id->type)
-        run_error(PARM_ERR,
-                  "Type difference in value pass of array");
-
-    type = lvar->type;
-    size = type_size(type);
-    arrdim = dim_copy(lvar->array->dimroot);
-    var = var_newvar(type, arrdim, strl);
-    nr = lvar->array->nritems;
-    lval2 = (char *) &var->data;
-
-    if (type != V_STRING)
-        memcpy(lval2, lval, (size_t)(nr * size));
-    else
-        while (nr) {
-            *(struct string **) lval2 =
-                    str_dup(RUN_POOL, *(struct string **) lval);
-            lval += size;
-            lval2 += size;
-            nr--;
-        }
-
-    parm_enter(env, id, S_VAR, var, "Value()");
+    parm_enter(env, id, S_VAR, var_copy_array(var), "Value()");
 }
 
 

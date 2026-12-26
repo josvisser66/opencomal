@@ -1,0 +1,59 @@
+10 // Reject the wrong shape before evaluating side effects.
+20 hits#:=0
+30 DIM matrix#(2,2)
+40 TRAP
+50   x#:=matrix#(touch#)
+60 HANDLER
+70   err1#:=ERR
+80 ENDTRAP
+90 SYS assert, err1#=16, hits#=0
+100 TRAP
+110   put("before",matrix#(9,touch#),touch#)
+120 HANDLER
+130   err2#:=ERR
+140 ENDTRAP
+150 SYS assert, err2#=16, hits#=0
+160 TRAP
+170   put("before",touch#+1,touch#)
+180 HANDLER
+190   err3#:=ERR
+200 ENDTRAP
+210 SYS assert, err3#=44, hits#=0
+220 TRAP
+230   put("before",matrix#,touch#)
+240 HANDLER
+250   err4#:=ERR
+260 ENDTRAP
+270 SYS assert, err4#=20, hits#=0
+280 byname(1/0)
+290 TRAP
+300   accept(touch#+1)
+310 HANDLER
+320   err6#:=ERR
+330   SYS assert, ERRTEXT$="Expression is not an identifier"
+340 ENDTRAP
+350 SYS assert, err6#=43, hits#=0
+360 put("before",matrix#(1,2),touch#)
+370 SYS assert, hits#=1, matrix#(1,2)=1
+380 PRINT "Ok"
+390 FUNC touch#
+400   hits#:+1
+410   RETURN 1
+420 ENDFUNC
+430 FUNC matrix#(n#)
+440   RETURN n#
+450 ENDFUNC
+460 PROC put(s$,REF cell#,value#) CLOSED
+470   cell#:=value#
+480 ENDPROC
+490 PROC byname(NAME arg#)
+500   TRAP
+510     x#:=arg#(touch#)
+520   HANDLER
+530     err5#:=ERR
+540   ENDTRAP
+550   SYS assert, err5#=31
+560 ENDPROC
+570 PROC accept(FUNC fn#)
+580   SYS assert, FALSE
+590 ENDPROC

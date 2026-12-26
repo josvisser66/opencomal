@@ -83,12 +83,12 @@ The [runtime guide](bytecode.md) describes continuation invalidation and
 ownership. See [the inventory](bytecode_native_line_status.md) for calls
 and statements that can still enter the interpreter.
 
-### 3. Complete call semantics
+### 3. Complete call semantics (complete for compiled routines)
 
-- [ ] Resolve variables, arrays, NAME and functions in the correct scope
+- [x] Resolve variables, arrays, NAME and functions in the correct scope
   before evaluating arguments. Evaluate value arguments in order and copy
   value arrays. Capture a checked storage location for REF exactly once.
-- [ ] Compile NAME expressions as callable fragments evaluated in the
+- [x] Compile NAME expressions as callable fragments evaluated in the
   original caller's environment on each access. Use routine handles for
   PROC/FUNC parameters and resolve indirect signatures before binding.
   Exercise ref1, ref2, name1 and same-named routines in nested scopes.
@@ -97,8 +97,8 @@ and statements that can still enter the interpreter.
 
 - [ ] Compile module initializers and exports with persistent environments.
   Compile external segments on load and respect static reuse and dynamic
-  reload. Exercise externa1 through externa5.
-- [ ] Lower remaining expressions in SYS, I/O, DATA and file operations.
+  reload. Exercise externa1 through externa6, including callbacks.
+- [ ] Lower remaining expressions in SYS, I/O, nonliteral DATA and file operations.
   Preserve side-effect order, including PRINT items. Keep leaf services in C.
 - [ ] Remove transitional interpreter calls and syntax-tree reference tables.
   Execute a compiled image after detaching the parsed program. Check the
@@ -117,6 +117,31 @@ Update the milestone checkboxes, date, compatibility inventory and newest
 session entry with changes, evidence and the next concrete step.
 
 ## Session log
+
+### 2026-12-26 (Argument binding and indirect calls)
+
+- OCB1 1.3 records each formal's mode and array flag. RESOLVE selects a
+  binding before argument evaluation. ARG ranges support ordered value
+  copies, checked REF locations, delayed NAME reads and routine handles.
+  An indirect call uses the selected target's signature. Forwarding a
+  nested routine preserves its original enclosing activation.
+- Pending calls, indices and NAME expressions share the VM frame stack.
+  Verified error unwinding during binding and STOP/CON inside both an
+  index and a delayed expression. Plain READ now uses a table of literal
+  DATA so that name1 and logop1 can run entirely in the VM.
+- Built all targets and ran `make -C src tests`. All 41 strict programs
+  finished with empty stacks and zero entries into exec_line, exec_call
+  and calc_exp. deepnames executed 5,001 nested calls and 5,001 NAME reads.
+  logop1 executed 20 NAME reads and five indirect calls. The signatures
+  test uses the same call site for REF, value and NAME.
+- `--diff-all` matched 101 programs and skipped seven (end1, eof()1,
+  random1, selin1, selout1, sysinout and write1). The new externa6 checks
+  compatibility when passing an external procedure as an argument.
+  Two `--asan-repeat` passes finished without a sanitizer report. Both
+  engines still report the known assertions in assign1, negstridx and substr1.
+- Next, compile module initializers and register exports with persistent
+  module environments. Extend routine handles to loaded external segments
+  so externa6 can join the strict tests.
 
 ### 2026-12-26 (Control transfers and scope)
 

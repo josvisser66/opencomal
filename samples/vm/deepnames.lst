@@ -1,0 +1,7 @@
+10 // Force a chain of deferred expressions without recursive C evaluation.
+20 SYS assert, force#(5000,1)=5001
+30 PRINT "Ok"
+40 FUNC force#(n#,NAME expr#) CLOSED
+50   IF n#=0 THEN RETURN expr#
+60   RETURN force#(n#-1,expr#+1)
+70 ENDFUNC

@@ -11,6 +11,7 @@
 /* OpenComal symbol table and related stuff */
 
 #include "pdcglob.h"
+#include "pdcsym.h"
 #include "pdcid.h"
 #include "pdcstr.h"
 #include "pdcmisc.h"
@@ -97,7 +98,12 @@ PUBLIC struct sym_item *sym_enter(struct sym_env *env, struct id_rec *id,
     work = GETCORE(RUN_POOL, struct sym_item);
     work->id = id;
     work->symtype = type;
-    work->data.ptr = ptr;
+    if (type == S_PROCVAR || type == S_FUNCVAR) {
+        work->data.routine.line = ptr;
+        work->data.routine.lexical = NULL;
+        work->data.routine.target = 0;
+    } else
+        work->data.ptr = ptr;
 
     work->next = env->itemroot;
     env->itemroot = work;
@@ -176,6 +182,7 @@ PRIVATE void free_var(struct var_item *var) {
         if (var->array) {
             nritems = var->array->nritems;
             free_list((struct my_list *) var->array->dimroot);
+            mem_free(var->array);
         } else
             nritems = 1;
 
@@ -302,6 +309,41 @@ PUBLIC struct var_item *var_newvar(enum VAL_TYPE type,
 }
 
 
+PRIVATE struct arr_dim *dim_copy(struct arr_dim *a) {
+    struct arr_dim *d2root = NULL;
+    struct arr_dim *d2;
+    struct arr_dim *d = a;
+
+    while (d) {
+        d2 = GETCORE(RUN_POOL, struct arr_dim);
+        d2->bottom = d->bottom;
+        d2->top = d->top;
+        d2->next = d2root;
+        d2root = d2;
+
+        d = d->next;
+    }
+
+    return (struct arr_dim *) my_reverse(d2root);
+}
+
+/* Snapshot the bounds and contents at the argument's evaluation point.
+ * var_data follows a REF or IMPORT alias back to the owning storage. */
+PUBLIC struct var_item *var_copy_array(struct var_item *source) {
+    struct var_item *copy = var_newvar(source->type, dim_copy(source->array->dimroot),
+                                       source->strlen);
+    long count = source->array->nritems;
+    if (source->type == V_STRING) {
+        struct string **items = var_data(source);
+        long i;
+        for (i = 0; i < count; i++)
+            copy->data.str[i] = items[i] ? str_dup(RUN_POOL, items[i]) : NULL;
+    } else
+        memcpy(&copy->data, var_data(source), (size_t) count * type_size(source->type));
+    return copy;
+}
+
+
 /*
  * Create a new var entry for a REF variable
  */
@@ -337,6 +379,7 @@ PUBLIC struct name_rec *name_new(struct sym_env *env,
 
     work->env = env;
     work->exp = exp;
+    work->entry_pc = 0;
 
     return work;
 }

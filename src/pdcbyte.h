@@ -15,12 +15,15 @@ struct bc_run_stats {
     unsigned long exec_line, exec_call, calc_exp;
     unsigned long calls, returns, peak_frames;
     unsigned long stops, escapes, chains;
+    unsigned long name_reads, indirect_calls;
     unsigned long final_values, final_frames, final_traps;
     int halted;
     int (*poll_escape)(void);  /* optional deterministic input for tests */
 };
 
 extern struct bc_run_stats *bytecode_stats;
+
+extern struct expression *bytecode_legacy_name(unsigned long entry_pc);
 
 extern void bytecode_invalidate(struct comal_env *env);
 

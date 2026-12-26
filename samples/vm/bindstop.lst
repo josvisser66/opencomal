@@ -1,0 +1,21 @@
+10 // Suspend with an incomplete call and again while forcing a NAME.
+20 DIM values#(2)
+30 values#:=0
+40 calls#:=0
+50 apply(values#(pick#),paused#,calls#+1)
+60 SYS assert, calls#=2, values#(1)=4, values#(2)=0
+70 PRINT "Ok"
+80 PROC apply(REF dest#,NAME deferred#,expected#) CLOSED
+90   SYS assert, expected#=2
+100   dest#:=expected#+deferred#
+110 ENDPROC
+120 FUNC pick#
+130   calls#:+1
+140   STOP "in subscript"
+150   RETURN calls#
+160 ENDFUNC
+170 FUNC paused#
+180   calls#:+1
+190   STOP "in NAME"
+200   RETURN calls#
+210 ENDFUNC

@@ -1,0 +1,37 @@
+10 // REF evaluates indices once. Value parameters are snapshots in source order.
+20 DIM cells#(-1:1,2:3), words$(-1:1) OF 4
+30 cells#:=0
+40 words$(-1):="old"
+50 seen#:=0
+60 take(cells#(row#,col#),words$(-1),words$(),mutate#)
+70 SYS assert, seen#=123, cells#(-1,3)=12, cells#(0,3)=0
+80 SYS assert, words$(-1)="new", words$(1)=""
+90 alias(words$(-1))
+100 SYS assert, words$(-1)="long"
+110 PRINT "Ok"
+120 FUNC row#
+130   seen#:=seen#*10+1
+140   RETURN -1
+150 ENDFUNC
+160 FUNC col#
+170   seen#:=seen#*10+2
+180   RETURN 3
+190 ENDFUNC
+200 FUNC mutate#
+210   seen#:=seen#*10+3
+220   words$(-1):="new"
+230   RETURN 6
+240 ENDFUNC
+250 PROC take(REF cell#,text$,snapshot$(),n#) CLOSED
+260   SYS assert, text$="old", snapshot$(-1)="old", snapshot$(1)=""
+270   snapshot$(1):="local"
+280   SYS assert, snapshot$(1)="loca"
+290   cell#:+n#
+300   cell#:+n#
+310 ENDPROC
+320 PROC alias(REF text$)
+330   update(text$)
+340 ENDPROC
+350 PROC update(REF item$) CLOSED
+360   item$:="longer"
+370 ENDPROC

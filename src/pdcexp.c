@@ -954,7 +954,8 @@ PRIVATE int exp_name(struct id_rec *id, struct exp_list *exproot,
 
     save_env = curenv->curenv;
     curenv->curenv = sym->data.name->env;
-    calc_exp(sym->data.name->exp, result, type);
+    calc_exp(sym->data.name->entry_pc ? bytecode_legacy_name(sym->data.name->entry_pc)
+                                      : sym->data.name->exp, result, type);
     curenv->curenv = save_env;
 
     ntype = id->type;

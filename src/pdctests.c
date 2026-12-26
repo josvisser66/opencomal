@@ -911,11 +911,12 @@ PRIVATE int run_vm_only(char *test_dir, int argc, char *argv[]) {
         failed |= !stats.halted || stats.exec_line || stats.exec_call || stats.calc_exp
                   || stats.final_values || stats.final_frames || stats.final_traps;
         printf("%s %s calls=%lu returns=%lu peak=%lu values=%lu frames=%lu traps=%lu "
-               "exec_line=%lu exec_call=%lu calc_exp=%lu stops=%lu escapes=%lu chains=%lu\n",
+               "exec_line=%lu exec_call=%lu calc_exp=%lu stops=%lu escapes=%lu chains=%lu "
+               "name_reads=%lu indirect=%lu\n",
                argv[i], failed ? "FAIL" : "OK", stats.calls, stats.returns,
                stats.peak_frames, stats.final_values, stats.final_frames,
                stats.final_traps, stats.exec_line, stats.exec_call, stats.calc_exp,
-               stats.stops, stats.escapes, stats.chains);
+               stats.stops, stats.escapes, stats.chains, stats.name_reads, stats.indirect_calls);
         fail |= failed;
         prog_new();
         mem_freepool(PARSE_POOL);

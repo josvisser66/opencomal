@@ -35,6 +35,8 @@ extern void sym_reparent_env(struct sym_env *env, struct sym_env *newparent);
 extern struct var_item *var_newvar(enum VAL_TYPE type, struct arr_dim *arrdim,
                                    long strlen);
 
+extern struct var_item *var_copy_array(struct var_item *source);
+
 extern struct var_item *var_refvar(struct var_item *lvar, enum VAL_TYPE type, long strlen, void *vref);
 
 extern struct name_rec *name_new(struct sym_env *env,

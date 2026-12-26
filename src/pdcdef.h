@@ -55,6 +55,7 @@ struct id_list {
 };
 
 struct name_rec {
+    unsigned long entry_pc;    /* VM fragment, zero for an interpreted NAME */
     struct sym_env *env;
     struct expression *exp;
 };
@@ -95,7 +96,11 @@ struct sym_item {
     enum SYM_TYPE symtype;
     union {
         void *ptr;
-        struct comal_line *pfline;
+        struct {
+            struct comal_line *line;
+            struct sym_env *lexical;
+            unsigned long target;
+        } routine;
         struct var_item *var;
         struct name_rec *name;
     } data;

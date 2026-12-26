@@ -29,7 +29,7 @@ Core implementation is centralized in `/Users/josv/opencomal/src/pdcbyte.c`.
 Bytecode state is attached to the active environment (`struct comal_env`) and consists of:
 
 - `bytecode_data` and `bytecode_size` (compiled OCB1 image)
-- `bytecode_exprs` and `bytecode_nr_exprs` (expression refs used by `BC_OP_EXPR_NATIVE`)
+- `bytecode_exprs` and `bytecode_nr_exprs` hold expressions for `BC_OP_EXPR_NATIVE` and for interpreter access to VM NAME bindings.
 - `bytecode_stmt_refs` and `bytecode_nr_stmt_refs` (statement refs used by lowered statement ops)
 - `vm` holds the current execution, including any suspended continuation.
 
@@ -42,7 +42,7 @@ Rule: any feature that mutates program structure must preserve this invalidation
 `bytecode_compiler()` performs these high-level steps:
 
 1. Build compile context (`bc_ctx`) from current program lines.
-2. Discover eligible scalar PROC and FUNC declarations, including nested
+2. Discover eligible PROC and FUNC declarations, including nested
    ones. Assign indices before compiling expressions. Resolve names through
    `scan_find_routine` so a nearer declaration hides an outer one even if
    the nearer declaration requires compatibility binding.
@@ -78,9 +78,10 @@ Instruction encoding is fixed-width (`BC_INSTR_SIZE = 16` bytes):
 - `flags: u16`
 - `op0/op1/op2: u32`
 
-Version 1.2 stores the lexical parent and numeric temporary count in ROUTINES.
-PARAMS and ROUTINES each start with a 32-bit count.
-PARAMS holds one 32-bit IDS index per scalar value formal. Each 44-byte
+Version 1.3 stores full parameter signatures and literal DATA.
+PARAMS and ROUTINES each start with a 32-bit count. Each 8-byte PARAMS
+entry contains a 32-bit IDS index, a 16-bit mode (0 value, 1 REF, 2 NAME,
+3 PROC, 4 FUNC) and a 16-bit array flag. Each 44-byte
 ROUTINES entry has an identifier, kind (main, procedure or function), result
 type, CLOSED flag, parent, parameter slice, half-open code range, reserved
 module and external fields, temporary count and source declaration line.
@@ -88,6 +89,11 @@ Routine zero is main. Its parent is the sentinel 0xffffffff. Every other
 parent index must precede the child. `bc_load_routines` validates parents,
 ranges and parameter slices for CRUN and CLIST. The listing shows each
 signature, code range, parent and temporary count.
+
+DATA starts with the block count and total item count. Each block gives
+the source line, item count and one CONST index per item. All fields are
+32-bit. If any DATA item requires expression evaluation, the compiler emits
+two zero counts and uses compatibility READ throughout the program.
 
 ## 6. Runtime Execution Pipeline
 
@@ -106,21 +112,37 @@ the existing VM. The prompt retains no dispatch call or error jump target.
 - Manages trap scopes (`BC_OP_TRAP_*`).
 - Applies interrupt polling and optional trace output.
 
-The per-run `bc_vm` holds the PC and growable operand, activation and trap
-stacks. CALL takes a routine index and argument count. A visible variable
-takes precedence over a same-named function. On a routine call, scalar
-arguments are copied from the operand stack into a new symbol environment.
-The frame saves the caller line, return PC and stack bases. The dispatcher
-continues at the entry PC. RET restores the caller, and RET_VALUE additionally
-converts the result and places it on the caller's stack. Falling through
-ENDFUNC raises NORETURN_ERR. Symbol lookup uses the current environment
-on each access. Pending borrowed strings must be preserved across calls
-and suspension.
+The per-run `bc_vm` holds the PC and growable operand, frame and trap
+stacks. The frame stack holds running routines, pending bindings, subscript
+calculations and delayed NAME expressions. Each frame saves the caller's
+line, environment, continuation and stack bases. This lets STOP suspend
+partway through an argument and lets a trap discard a partially bound call.
 
-Each routine tracks its innermost live activation. A new frame takes its
-lexical parent from the parent routine's current activation and saves the
-previous activation of its own routine for return or unwind. The dynamic
-caller remains available through `prev`. OPEN lookup follows lexical links
+1. RESOLVE carries an identifier, a static routine candidate (zero for
+   dynamic lookup) and the number of arguments. Expression lookup checks
+   variables, then NAME, then functions. The VM selects the signature or
+   checks the array rank before executing the first argument. With zero
+   arguments RESOLVE completes the load or enters the routine directly.
+2. Each ARG points past its matching ARG_END. It also records a possible
+   PROC target and an optional expression reference for interpreter clients.
+   The selected formal controls how the VM uses this instruction range.
+   Value arguments are copied in order, including array bounds and string
+   elements. REF binds storage after evaluating each required index once.
+   A PROC or FUNC handle captures the target and its lexical parent.
+3. NAME saves the range's entry PC and the caller's environment. Each read
+   enters that range on a fresh frame. ARG_END converts the result and
+   resumes the reader. Direct commands at STOP and compatibility helpers
+   can retrieve the source expression through `bytecode_legacy_name`.
+4. CALL completes a pending subscript or turns a fully bound frame into
+   a running routine and jumps to its entry PC. RET restores the caller.
+   RET_VALUE also converts the result and puts it on the caller's stack.
+   Falling through ENDFUNC raises NORETURN_ERR.
+
+Direct calls find their lexical parent by walking the evaluation
+environment's lexical chain to the enclosing declaration. Forwarding a
+routine handle preserves the captured activation even if its enclosing
+routine recurses. The dynamic caller remains available through `prev`.
+OPEN lookup follows lexical links
 until a CLOSED environment. LOCAL selects the current activation and STATIC
 uses storage shared by the declaration for this run. Unqualified IMPORT
 starts with the lexical parent. Named IMPORT searches the dynamic chain.
@@ -141,7 +163,9 @@ After an error in a CLOSED callee, the caller's handler sees the caller's
 bindings. ERRLINE retains the source of the error.
 
 Plain PRINT emits each item in order. SYS assert compiles one ASSERT per
-argument, so a failure stops evaluation before the next argument.
+argument, so a failure stops evaluation before the next argument. For
+literal DATA, plain READ emits DATA_VALUE, a compiled store and DATA_NEXT
+per destination. The cursor is shared with RESTORE, EOD and legacy readers.
 
 Current performance-oriented runtime helpers include:
 
@@ -246,7 +270,8 @@ Run `make -C src test_vm` or select programs with
 `bin/opencomal_tests samples/tests --vm-only recurse.lst proc1.lst`.
 Strict mode checks for normal termination, empty stacks before cleanup and
 zero entries into `exec_line`, `exec_call` and `calc_exp`. It also reports
-call counts, peak frame depth, stops, escapes and program replacements.
+call counts, peak running routine depth, NAME reads, indirect calls, stops,
+escapes and program replacements.
 Strict mode issues CON through the command parser on each suspension.
 `--vm-only --escape suspend.lst` injects one masked and one enabled escape
 and requires exactly one escape suspension. A trapped error can unwind several frames
@@ -254,4 +279,4 @@ without a normal return. Keep deep recursion tests under `samples/vm` so the
 recursive interpreter never runs them as part of the differential suite.
 
 The [implementation plan](bytecode_full_implementation_plan.md) tracks the
-remaining work on argument binding, parameter modes and compatibility calls.
+remaining work on modules, external segments and compatibility calls.

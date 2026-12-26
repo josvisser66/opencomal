@@ -1,0 +1,34 @@
+10 // A deferred expression can be ignored, forwarded, read repeatedly or trapped.
+20 calls#:=0
+30 x#:=5
+40 evaluate(x#+tick#,1/0,3.75)
+50 SYS assert, calls#=3, x#=5
+60 guarded(1/0)
+70 SYS assert, x#=5
+80 PRINT "Ok"
+90 FUNC tick#
+100   calls#:+1
+110   RETURN calls#
+120 ENDFUNC
+130 PROC evaluate(NAME val#,NAME unused#,NAME truncated#) CLOSED
+140   x#:=100
+150   SYS assert, truncated#=3, val#=6
+160   consume(val#+x#)
+170   SYS assert, val#=8
+180 ENDPROC
+190 PROC consume(NAME expr#) CLOSED
+200   x#:=1000
+210   SYS assert, expr#=107
+220 ENDPROC
+230 PROC guarded(NAME bad#) CLOSED
+240   x#:=17
+250   TRAP
+260     y#:=3+bad#
+270   HANDLER
+280     line#:=ERRLINE
+290   ENDTRAP
+300   SYS assert, x#=17, line#=260
+310 ENDPROC
+320 FUNC val#
+330   RETURN -1
+340 ENDFUNC

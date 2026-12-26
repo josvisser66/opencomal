@@ -1,0 +1,9 @@
+       10 // Pass an external routine as a procedure parameter.
+       20 aap:=0
+       30 invoke(aap)
+       40 SYS assert, aap=1
+       50 PRINT "Ok"
+       60 PROC invoke(PROC action)
+       70   action
+       80 ENDPROC invoke
+       90 PROC aap EXTERNAL "aap1.sq"

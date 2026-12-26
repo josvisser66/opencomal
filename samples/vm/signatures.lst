@@ -1,0 +1,35 @@
+10 // The same indirect call site can require REF, NAME or value binding.
+20 n#:=1
+30 invoke(change#,n#)
+40 SYS assert, n#=2
+50 invoke(ignore#,n#)
+60 SYS assert, n#=2
+70 invoke(readtwice#,n#)
+80 SYS assert, n#=2
+90 TRAP
+100   invoke(bad,n#)
+110 HANDLER
+120   mismatch#:=ERR
+130 ENDTRAP
+140 SYS assert, mismatch#=20
+150 PRINT "Ok"
+160 PROC invoke(FUNC operation#,REF x#) CLOSED
+170   relay(operation#,x#)
+180 ENDPROC
+190 PROC relay(FUNC fn#,REF arg#) CLOSED
+200   SYS assert, fn#(arg#)=4
+210 ENDPROC
+220 FUNC change#(REF v#)
+230   v#:+1
+240   RETURN 2*v#
+250 ENDFUNC
+260 FUNC ignore#(v#)
+270   v#:+2
+280   RETURN v#
+290 ENDFUNC
+300 FUNC readtwice#(NAME v#)
+310   RETURN v#+v#
+320 ENDFUNC
+330 FUNC bad(x)
+340   RETURN x
+350 ENDFUNC
