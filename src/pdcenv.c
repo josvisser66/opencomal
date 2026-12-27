@@ -53,7 +53,7 @@ PUBLIC struct comal_env *env_new(char *name) {
     work->bytecode_size = 0;
     work->lasterr = 0;
     work->lasterrmsg = my_strdup(MISC_POOL, copyright);
-    work->errline = 0;
+    work->lasterrline = 0;
     work->escallowed = 1;
     work->nrtraps = 0;
     work->save_obfus = 0;
@@ -87,6 +87,7 @@ PUBLIC struct comal_env *env_find(char *name) {
 
 PUBLIC void clean_runenv(struct comal_env *env) {
     env->lasterr = 0;
+    env->lasterrline = 0;
     mem_free(env->lasterrmsg);
     env->lasterrmsg = my_strdup(MISC_POOL, copyright);
     finish_runenv(env);

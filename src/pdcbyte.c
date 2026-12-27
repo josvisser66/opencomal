@@ -3187,7 +3187,7 @@ PUBLIC void bytecode_compiler(void) {
     prog_total_scan();
     if (!curenv->scan_ok)
         return;
-    image = bc_compile_unit(curenv->progroot, 1, NULL, 0);
+    image = bc_compile_unit(curenv->progroot, !comal_testing, NULL, 0);
     bytecode_invalidate(curenv);
     curenv->bytecode_data = image.data;
     curenv->bytecode_size = image.size;

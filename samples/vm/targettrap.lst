@@ -1,15 +1,16 @@
 10 // Keep invalid stores and partially evaluated bounds on the VM unwind path.
 20 DIM a#(1,1), text$(1)
 30 hits#:=0
-40 FOR i#:=1 TO 10000 DO
+40 FOR i#:=0 TO 10000 DO
 50   TRAP
 60     a#(9,1):=i#
 70   HANDLER
 80     SYS assert, ERR=16, ERRLINE=60
 90     hits#:+1
 100   ENDTRAP
+105   IF i#=0 OR i#=10000 THEN STOP
 110 ENDFOR i#
-120 SYS assert, hits#=10000
+120 SYS assert, hits#=10001
 130 text$(1):="abcd"
 140 TRAP
 150   text$(1)(2:fail#):="xx"+STR$(i#)
@@ -23,7 +24,7 @@
 230   SYS assert, ERR=18, ERRLINE=210
 240   hits#:+1
 250 ENDTRAP
-260 SYS assert, hits#=10002, text$(1)="abcd"
+260 SYS assert, hits#=10003, text$(1)="abcd"
 270 a#(1,1):=4
 280 SYS assert, a#(1,1)=4
 290 FUNC fail#

@@ -332,7 +332,39 @@ and requires exactly one escape suspension. A trapped error can unwind several f
 without a normal return. Keep deep recursion tests under `samples/vm` so the
 recursive interpreter never runs them as part of the differential suite.
 
-Use `bin/opencomal_tests samples/tests --diff-all` to compare RUN and
-CRUN, including commands entered via SYSIN during STOP. See the
-[implementation plan](bytecode_full_implementation_plan.md) for the
-latest results and the cases excluded from differential testing.
+The native test build also counts direct compiler and VM allocations.
+Each run must release them all by the time `prog_new` finishes. Run
+`bin/opencomal_tests samples/vm --vm-only --check-retained targettrap.lst`
+to check for growth before cleanup. The same STOP executes after one
+trapped store and after 10,000 more. The live block count and bytes in
+RUN_POOL and MISC_POOL must not increase.
+
+## 12. Comparing RUN and CRUN
+
+Run all programs in both orders with these commands.
+
+```sh
+bin/opencomal_tests samples/tests --diff-all
+bin/opencomal_tests samples/tests --diff-all --crun-first
+```
+
+Use `--diff` followed by optional `--crun-first` and program names for
+a subset. The native harness saves .lst programs and .prl libraries
+once. For each execution it copies the .sq files into a fresh directory
+and starts a POSIX child process. The pathname stays the same so DIR$
+matches. Each child inherits the initial command input, redirection and
+error state. The same isolation applies to `--asan-repeat`.
+
+The report compares the combined stdout and stderr transcript byte for
+byte, the diagnostic count, ERR, ERRLINE and exit status. The compiler
+suppresses its progress banner in tests. A crash, missing result,
+unhandled error or failed assertion fails the case even if both engines
+agree. On failure the report gives the path to both transcripts.
+
+Add `name.expected` beside `name.lst` to check the exact transcript for
+each engine, including the final newline. Use SYS assertions for values,
+side effects and handled error locations inside the program. Differential
+runs execute commands from SYSIN at STOP and after program completion.
+The STOP tests inspect suspended state and resume with CON. The END test
+requires the prompt to reject CON with error 40. Missing input at a
+suspension fails the test.

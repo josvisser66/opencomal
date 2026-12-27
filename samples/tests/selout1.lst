@@ -1,5 +1,5 @@
        10 // SELECT OUTPUT test program
-       20 //
+       20 SYS assert, ERR=0, ERRLINE=0
        30 PROC deliet EXTERNAL "deliet.sq"
        40 deliet("ofile")
        50 SELECT OUTPUT "ofile"

@@ -38,6 +38,8 @@ struct mem_pool {
     int id;
 };
 
+extern long mem_pool_size(unsigned pool);
+
 extern void mem_init(void);
 
 extern void mem_tini(void);

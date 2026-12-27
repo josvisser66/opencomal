@@ -46,7 +46,15 @@ instructions have been removed.
 `make -C src test_vm` checks every .lst in samples/tests and the focused
 VM suite. Each strict run saves the image, discards parsed source and
 compiler output, reloads the bytes, then checks for empty stacks and
-zero entries into `exec_line`, `exec_call` and `calc_exp`. The separate
-[syntax report](bytecode_unsupported_report.md) checks compiler coverage.
+zero entries into `exec_line`, `exec_call` and `calc_exp`. The test build
+checks that cleanup releases all direct compiler and VM allocations.
+The trapped-store test also measures live memory during execution.
+
+All 114 programs in samples/tests run under `--diff-all`. Each engine
+gets a fresh process and copies of the same programs and libraries.
+`make -C src test_vm` checks the prompt and file tests in both execution
+orders. Expected transcripts cover END, STOP, CON, file operations and
+recursive factorial. The [syntax report](bytecode_unsupported_report.md)
+checks compiler coverage.
 See the [implementation plan](bytecode_full_implementation_plan.md) for
 test results and the [runtime guide](bytecode.md) for the image layout.

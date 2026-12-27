@@ -1,15 +1,15 @@
        10 // SELECT INPUT test program
-       20 //
+       20 SYS assert, ERR=0, ERRLINE=0
        30 TRAP
        40   SELECT INPUT "ofile"
-       50   FOR f:=1 TO 10 DO
-       60     INPUT a$
-       70     SYS assert, a$="Output line "+STR$(f)
-       80   ENDFOR f
-       90   SELECT INPUT ""
-      100 HANDLER
-      110   RUN "selout1.sq"
-      120 ENDTRAP
-      130 //
+       50 HANDLER
+       60   SYS assert, ERR=35, ERRLINE=40
+       70   RUN "selout1.sq"
+       80 ENDTRAP
+       90 FOR f:=1 TO 10 DO
+      100   INPUT a$
+      110   SYS assert, a$="Output line "+STR$(f)
+      120 ENDFOR f
+      130 SELECT INPUT ""
       140 DELETE "ofile"
       150 PRINT "Ok"

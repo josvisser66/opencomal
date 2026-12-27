@@ -35,7 +35,7 @@ TARG3=../bin/opencomal_tests
 OBJ3=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o  \
 	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
 	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
-	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdcbyte.o
+	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdcbyte_test.o
 TARGETS=$(TARG1) $(TARG2) $(TARG1D) $(TARG2D) $(TARG3)
 
 # Determine the operating system
@@ -80,15 +80,20 @@ all: buildinfo $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
 tests: test_vm
 	$(TARG3) ../samples/tests
 
+PROMPT_IO_TESTS=end1.lst stop1.lst stop2.lst 'eof()1.lst' random1.lst selin1.lst \
+		selout1.lst sysinout.lst write1.lst
+
 test_vm: test_build
-	$(TARG3) ../samples/tests --diff recurse.lst run1.lst stop1.lst \
-		ref1.lst ref2.lst name1.lst logop1.lst externa6.lst readslice.lst stop2.lst \
+	$(TARG3) ../samples/tests --diff $(PROMPT_IO_TESTS) recurse.lst run1.lst \
+		ref1.lst ref2.lst name1.lst logop1.lst externa6.lst readslice.lst \
 		targets.lst subbounds.lst foritem.lst ioindex.lst
+	$(TARG3) ../samples/tests --diff --crun-first $(PROMPT_IO_TESTS)
 	$(TARG3) ../samples/tests --vm-only ../samples/tests/*.lst
 	$(TARG3) ../samples/vm --vm-only deepcalls.lst frames.lst scopes.lst loops.lst \
 		transfers.lst end.lst chain.lst \
 		arguments.lst binderrors.lst delayed.lst deepnames.lst handles.lst signatures.lst bindstop.lst \
-		modules.lst dataexpr.lst segments.lst ioorder.lst targettrap.lst targetstop.lst
+		modules.lst dataexpr.lst segments.lst ioorder.lst targetstop.lst
+	$(TARG3) ../samples/vm --vm-only --check-retained targettrap.lst
 	$(TARG3) ../samples/vm --vm-only --escape suspend.lst
 
 test_build: $(TARG3)
@@ -108,6 +113,10 @@ $(TARG2): $(OBJ2) $(OS)
 
 $(TARG2D): $(OBJ2) $(DSYS)
 	$(CC) $(PROFILE) -o $(TARG2D) $(OBJ2) $(DSYS) $(LDOPTS)
+
+# Instrument the compiler and VM only in the native test executable.
+pdcbyte_test.o: pdcbyte.c pdctestmem.h pdcbyte.d
+	$(CC) $(COPTS) -DTEST_VM_ALLOCATIONS -include pdctestmem.h -o $@ $<
 
 $(TARG3): $(OBJ3) $(DSYS)
 	$(CC) $(PROFILE) -o $(TARG3) $(OBJ3) $(DSYS) $(LDOPTS)

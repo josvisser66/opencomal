@@ -16,5 +16,5 @@
       160   i#:+1
       170 ENDWHILE
       180 CLOSE FILE 1
-      190 //
+      190 SYS assert, i#=101
       200 PRINT "Ok"

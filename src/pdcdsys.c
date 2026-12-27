@@ -45,6 +45,8 @@ PUBLIC int sys_escape() {
 
 
 PUBLIC void sys_put(int stream, char *buf, long len) {
+    if (comal_testing && stream == MSG_ERROR)
+        comal_test_errors++;
     ext_put(stream, buf, len);
     fputs(buf, stdout);
 }
@@ -78,7 +80,7 @@ PUBLIC int sys_yn(int stream, char *s, int default_value) {
     fallback = default_value ? 1 : 0;
 
 #ifndef MSDOS
-    if (!isatty(fileno(stdin)))
+    if (comal_testing || !isatty(fileno(stdin)))
         return fallback;
 #endif
 
@@ -101,6 +103,11 @@ PUBLIC int sys_yn(int stream, char *s, int default_value) {
 }
 
 PRIVATE int do_get(int stream, char *line, int maxlen, char *prompt) {
+    if (comal_testing) {
+        fputs("Unexpected request for interactive input\n", stderr);
+        longjmp(RESTART, JUST_RESTART);
+    }
+
     if (prompt)
         my_printf(stream, 0, prompt);
 

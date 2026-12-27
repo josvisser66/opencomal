@@ -41,6 +41,12 @@ PRIVATE CELL_HDR *cell_hdr[NRCPOOLS];
 PRIVATE struct mem_pool mem_pool[NR_FIXED_POOLS];
 PRIVATE int poolcount = 0;
 
+PUBLIC long mem_pool_size(unsigned pool) {
+    if (pool >= NR_FIXED_POOLS)
+        fatal("Invalid pool number in mem_pool_size()");
+    return mem_pool[pool].size;
+}
+
 PRIVATE void cell_init(unsigned pool) {
     CELL_HDR *c = GETCORE(MISC_POOL, CELL_HDR);
 

@@ -2,7 +2,8 @@
        20 //
        30 SELECT OUTPUT "temp"
        40 PRINT "con"
-       50 PRINT "; ""If error 40 has occurred, all is ok"
+       50 PRINT "sys assert, err=40"
+       55 PRINT "print ""Ok"""
        60 PRINT "DEL ""temp"
        70 SELECT OUTPUT ""
        80 SYS sysin, "temp"

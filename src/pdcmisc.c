@@ -525,7 +525,7 @@ PUBLIC void give_run_err(struct comal_line *line) {
         if (line)
             puts_line(MSG_ERROR, line);
 
-        my_printf(MSG_ERROR, 1, curenv->errmsg);
+        my_printf(MSG_ERROR, 1, "%s", curenv->errmsg);
         mem_free(curenv->errmsg);
         curenv->errmsg = NULL;
         curenv->error = 0;

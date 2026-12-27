@@ -1,6 +1,6 @@
 # OpenComal bytecode implementation plan
 
-Last updated 2026-12-26
+Last updated 2026-12-27
 
 ## Goal and starting point
 
@@ -121,13 +121,13 @@ boundary between VM execution and shared runtime services.
 - [x] Cover the five review cases from 031081f. Check side effects,
   diagnostics, repeated trapped stores and suspension inside subscripts.
 
-### 6. Independent execution tests
+### 6. Independent execution tests (complete)
 
-- [ ] Run each engine with identical fixtures in a fresh directory.
+- [x] Run each engine with identical fixtures in a fresh directory.
   Reset errors, command input and redirection between runs. Compare
   output, diagnostics and exit status, then recheck the seven skipped
   cases in both orders and remove skips as each becomes deterministic.
-- [ ] Check expected results independently of engine agreement. Include
+- [x] Check expected results independently of engine agreement. Include
   END, STOP and CON at the prompt and tests for memory retained on errors.
 
 ### 7. Execution performance
@@ -171,6 +171,41 @@ Update the milestone checkboxes, date, compatibility inventory and newest
 session entry with changes, evidence and the next concrete step.
 
 ## Session log
+
+### 2026-12-27 (Independent execution tests)
+
+- Milestone 6 is complete. The native harness stages programs and
+  libraries once. Each RUN and CRUN gets a fresh copy in the same
+  directory location and a separate child process. This isolates
+  command input, redirection, files and interpreter state while keeping
+  DIR$ comparable. Clean runs also reset ERRLINE alongside ERR.
+- Differential tests compare the exact transcript, diagnostics,
+  ERR, ERRLINE and child exit status. Unhandled errors and incomplete
+  runs fail even when both engines agree. Ten `.expected` files check
+  each engine independently. The prompt tests inspect a suspended
+  routine, resume after STOP and require error 40 for CON after END.
+  The harness now restores indentation after LOAD, as the prompt does.
+  Verified all three transcripts against RUN and CRUN in
+  `opencomal_defsys` with an empty startup configuration.
+- Removed all seven exclusions. The prompt and I/O cases run in both
+  orders under `make -C src test_vm`. The SELECT INPUT handler now
+  catches only the open failure and checks its location. The EOF test
+  verifies the record count.
+- The test build counts direct compiler and VM allocations through
+  cleanup. `targettrap.lst` compares RUN_POOL and MISC_POOL bytes and
+  live VM allocations at the same STOP after warmup and 10,000 more
+  trapped writes. None grew. A temporary build that leaked on each
+  error failed both the checkpoint and cleanup checks.
+- Built the native and default-system binaries on macOS.
+  `make -C src tests` passed with 135 strict runs, balanced stacks
+  and zero entries into exec_line, exec_call and calc_exp. Both orders
+  of `--diff-all` matched 114 programs with no skips. Two passes of
+  `--asan-repeat` finished cleanly. Negative controls rejected matching
+  assertion failures, matching incorrect output and missing input
+  after STOP.
+- Next, measure compilation and execution separately for integer loops,
+  indexed updates, scalar calls and bigstr in an optimized build. Profile
+  dispatch and symbol lookup before changing the VM (milestone 7).
 
 ### 2026-12-26 (Checked storage references)
 
