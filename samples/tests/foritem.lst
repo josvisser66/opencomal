@@ -1,0 +1,28 @@
+10 // The counter location is chosen once, before the start expression.
+20 DIM counters#(2), values(-1:1)
+30 counters#:=0
+40 order#:=0
+50 total#:=0
+60 FOR counters#(choose#):=first# TO 3 DO total#:+counters#(1)
+70 SYS assert, order#=12, total#=6, counters#(1)=4, counters#(2)=0
+80 descend(values())
+90 SYS assert, values(-1)=-0.5, values(0)=0
+100 PRINT "Ok"
+110 FUNC choose#
+120   order#:=order#*10+1
+130   RETURN 1
+140 ENDFUNC
+150 FUNC first#
+160   order#:=order#*10+2
+170   RETURN 1
+180 ENDFUNC
+190 PROC descend(REF a()) CLOSED
+200   a:=0
+210   index#:=-1
+220   sum:=0
+230   FOR a(index#):=1 DOWNTO 0 STEP 0.5 DO
+240     sum:+a(-1)
+250     index#:=0
+260   ENDFOR
+270   SYS assert, sum=1.5
+280 ENDPROC

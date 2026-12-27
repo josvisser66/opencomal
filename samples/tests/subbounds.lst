@@ -1,0 +1,29 @@
+10 // Identical identifiers in an explicit range can have different values.
+20 text$:="abcd"
+30 calls#:=0
+40 SYS assert, text$(tick#:tick#)="ab", calls#=2
+50 calls#:=0
+60 SYS assert, text$(:tick#:)="a", calls#=1
+70 calls#:=0
+80 text$(tick#:tick#):="xy"
+90 SYS assert, text$="xycd", calls#=2
+100 calls#:=0
+110 text$(:tick#:):="ab"
+120 SYS assert, text$="aycd", calls#=1
+130 calls#:=0
+140 delayed(tick#)
+150 SYS assert, calls#=3
+152 TRAP
+154   text$(1.5:tick#):="xx"
+156 HANDLER
+157   failure#:=ERR
+158 ENDTRAP
+159 SYS assert, failure#=7, calls#=3
+160 PRINT "Ok"
+170 FUNC tick#
+180   calls#:+1
+190   RETURN calls#
+200 ENDFUNC
+210 PROC delayed(NAME n#)
+220   SYS assert, text$(n#:n#)="ay", text$(:n#:)="c"
+230 ENDPROC

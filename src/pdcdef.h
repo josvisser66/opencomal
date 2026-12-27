@@ -38,7 +38,8 @@ enum SYM_TYPE {
     S_ERROR, S_VAR, S_NAME, S_PROCVAR, S_FUNCVAR
 };
 enum VAL_TYPE {
-    V_ERROR, V_INT, V_FLOAT, V_STRING, V_ARRAY, V_PMC
+    V_ERROR, V_INT, V_FLOAT, V_STRING, V_ARRAY, V_PMC,
+    V_REF  /* VM-internal checked storage location */
 };
 
 

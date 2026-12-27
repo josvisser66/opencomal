@@ -1,0 +1,30 @@
+10 // Partly evaluated indices and selected targets survive STOP and stack growth.
+20 DIM items$(2,2), counters#(2)
+30 items$(1,2):="abcd"
+40 source$:="xy"
+50 calls#:=0
+60 items$(1,pause#(2))(pause#(2):3):=source$
+70 SYS assert, items$(1,2)="axyd", calls#=2
+80 counters#:=0
+90 FOR counters#(pause#(1)):=1 TO 2 DO
+100   IF counters#(1)=1 THEN STOP "in loop"
+110   SYS assert, recurse#(30)=31
+120 ENDFOR
+130 SYS assert, counters#(1)=3, calls#=3
+140 PRINT "Ok"
+150 FUNC pause#(n#)
+160   calls#:+1
+170   source$:="changed"
+180   STOP "in target"
+190   RETURN n#
+200 ENDFUNC
+210 FUNC recurse#(depth#) CLOSED
+220   DIM localcounter#(2)
+230   result#:=0
+240   FOR localcounter#(1):=1 TO 1 DO
+250     result#:+1
+260     IF depth#>0 THEN result#:+recurse#(depth#-1)
+270   ENDFOR
+280   SYS assert, localcounter#(1)=2
+290   RETURN result#
+300 ENDFUNC

@@ -2,7 +2,7 @@
 
 ## What runs in the VM
 
-CRUN decodes OCB1 1.4. A single dispatch loop runs main, module
+CRUN decodes OCB1 1.5. A single dispatch loop runs main, module
 initializers, local and exported routines, external segments, callbacks
 and delayed expressions. RESOLVE chooses the binding before the first
 argument runs. The signature selects value, REF, NAME, PROC or FUNC
@@ -13,6 +13,12 @@ interruption. STOP and escape preserve the execution for CON. END and
 RUN return to the driver for cleanup and, for RUN, program replacement.
 The same frames preserve partially evaluated arguments, I/O operations
 and DATA expressions across calls, error handling and suspension.
+
+Assignment, REF, FOR, INPUT and READ share checked storage references.
+Array indices are checked in order before later subscripts run. A FOR
+counter can be a numeric array element. Its index expressions run once
+per loop entry. Both engines evaluate a single-position substring bound
+once and explicit lower and upper bounds separately.
 
 The compiler emits the operands of SYS, formatted and file PRINT, INPUT,
 READ, WRITE and file operations in evaluation order. Shared C services

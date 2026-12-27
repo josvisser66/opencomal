@@ -104,6 +104,60 @@ boundary between VM execution and shared runtime services.
   Execute a compiled image after detaching the parsed program. Check the
   saved image, diagnostics, CLIST, tracing and repeated runs.
 
+### 5. Checked storage references and evaluation order (complete)
+
+- [x] Use one checked storage reference for variables, array elements, REF,
+  assignment, INPUT and READ. Validate each dimension before evaluating
+  the next subscript. Keep partial results on VM stacks so an error or
+  suspension cannot lose temporary storage.
+- [x] Evaluate the right side of a plain assignment before its target,
+  and select the array element before substring bounds. Preserve the
+  existing load and store evaluations for compound assignments. Evaluate
+  both explicit bounds in `s$(f#:f#)` and evaluate the single bound of
+  `s$(:f#:)` once on both reads and writes, including in RUN.
+- [x] Allow a numeric array element as a FOR counter in both forms.
+  Capture its location once per activation before evaluating the start
+  expression. Preserve loop state across recursion, STOP and CON.
+- [x] Cover the five review cases from 031081f. Check side effects,
+  diagnostics, repeated trapped stores and suspension inside subscripts.
+
+### 6. Independent execution tests
+
+- [ ] Run each engine with identical fixtures in a fresh directory.
+  Reset errors, command input and redirection between runs. Compare
+  output, diagnostics and exit status, then recheck the seven skipped
+  cases in both orders and remove skips as each becomes deterministic.
+- [ ] Check expected results independently of engine agreement. Include
+  END, STOP and CON at the prompt and tests for memory retained on errors.
+
+### 7. Execution performance
+
+- [ ] Benchmark optimized builds separately from sanitizer builds.
+  Track compilation and execution time for integer loops, indexed
+  updates, scalar calls and bigstr. Profile dispatch and symbol lookup.
+- [ ] Use the measurements to reduce repeated loop work, variable lookup
+  and indexing overhead. Keep interrupt polling and source diagnostics
+  correct. Rerun the full semantic suite and record before/after results.
+
+### 8. Separate compiler and VM components
+
+- [ ] Split instruction definitions, compilation, image encoding and
+  decoding, execution and disassembly into focused files. Document
+  ownership and share opcode metadata between the components.
+- [ ] Preserve execution and CLIST behavior through the split. Check all
+  supported builds and the saved-image tests.
+
+### 9. Make VM execution the default
+
+- [ ] Add an opt-in VM path to opencomalrun for existing .sq programs,
+  including runtime diagnostics. Exercise it alongside the interactive VM.
+- [ ] Define stable on-disk operand IDs and verify image structure, targets,
+  indices, stack effects and handler nesting before accepting arbitrary
+  OCB1 images. Add a public loader and tests for malformed images.
+- [ ] Move RUN and the runtime launcher to the VM by default once the
+  compatibility checks pass. Keep the recursive engine available for
+  comparison during the transition.
+
 ## Validation and handoff
 
 For each milestone run `make -C src`, `make -C src test_build`, the native
@@ -117,6 +171,33 @@ Update the milestone checkboxes, date, compatibility inventory and newest
 session entry with changes, evidence and the next concrete step.
 
 ## Session log
+
+### 2026-12-26 (Checked storage references)
+
+- Extended the plan through milestone 9 after the review of 031081f.
+  Milestone 5 is complete. OCB1 1.5 introduces TARGET and INDEX_END,
+  reference-based stores and FOR instructions. Recompile older images.
+- The VM now resolves a variable or array element to a borrowed variable
+  and offset. Each index passes its bounds check before the next runs.
+  REF, assignment, INPUT, READ and FOR share this mechanism. Loop counters
+  use a private reference slot alongside the limit and step.
+- Both engines now evaluate the shorthand `s$(:f#:)` once. An explicit
+  range `s$(f#:f#)` evaluates both expressions. A fractional lower bound
+  fails before evaluating the upper bound. The five original review cases
+  all matched. Added targets, subbounds, foritem and ioindex to the
+  differential suite, plus targettrap and targetstop to the strict suite.
+- Built the native and default-system binaries on macOS. `make -C src tests`
+  passed, including 135 strict runs with balanced stacks and zero entries
+  into exec_line, exec_call and calc_exp. `--diff-all` matched 107 programs
+  and skipped the existing seven (end1, eof()1, random1, selin1, selout1,
+  sysinout and write1). Both `--asan-repeat 2` passes finished cleanly.
+  Verified CLIST and consecutive CRUN executions of foritem.
+- In a temporary build, counted direct heap allocations in pdcbyte.c
+  through process exit. The original 10,000 trapped writes left zero
+  allocations outstanding, as did the valid control and both new VM
+  programs. The old subscript buffer allocation has been removed.
+- Next, give RUN and CRUN separate copies of the test fixtures and
+  compare the seven skipped programs in both orders (milestone 6).
 
 ### 2026-12-26 (Independent images and runtime services)
 

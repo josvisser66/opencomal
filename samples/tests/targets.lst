@@ -1,0 +1,33 @@
+10 // Ordinary assignment evaluates the value, array index and bounds in that order.
+20 DIM words$(2), cells#(2,2)
+30 words$(1):="abcd"
+40 order#:=0
+50 words$(mark#(1))(mark#(2):3):=replacement$
+60 SYS assert, order#=312, words$(1)="aXYd"
+70 // A bad first index prevents the second expression from running.
+80 order#:=0
+90 TRAP
+100   cells#(9,mark#(1)):=mark#(4)
+110 HANDLER
+120   failure#:=ERR
+130   where#:=ERRLINE
+140 ENDTRAP
+150 SYS assert, order#=4, failure#=16, where#=100
+160 // A compound assignment reads its target and resolves it again to store.
+170 order#:=0
+180 cells#(1,2):=7
+190 cells#(mark#(1),2):+mark#(2)
+200 SYS assert, order#=121, cells#(1,2)=9
+210 order#:=0
+220 READ words$(mark#(1))(mark#(2):3)
+230 SYS assert, order#=312, words$(1)="aXYd", EOD
+240 PRINT "Ok"
+250 DATA replacement$
+260 FUNC replacement$
+270   ignored#:=mark#(3)
+280   RETURN "XY"
+290 ENDFUNC
+300 FUNC mark#(digit#)
+310   order#:=10*order#+digit#
+320   RETURN digit#
+330 ENDFUNC

@@ -1,0 +1,23 @@
+10 // READ FILE checks its target before reading. INPUT FILE gets its value first.
+20 DIM items#(1,1)
+30 OPEN FILE 1,"indices.tmp",WRITE
+40 PRINT FILE 1: 12,34,56
+50 CLOSE
+60 OPEN FILE 1,"indices.tmp",READ
+70 TRAP
+80   READ FILE 1: items#(2,take#)
+90 HANDLER
+100   failure#:=ERRLINE
+110 ENDTRAP
+120 SYS assert, failure#=80
+130 READ FILE 1: items#(1,1)
+140 SYS assert, items#(1,1)=12
+150 INPUT FILE 1: items#(1,take#)
+160 SYS assert, items#(1,1)=34, token#=56
+170 CLOSE
+180 DELETE "indices.tmp"
+190 PRINT "Ok"
+200 FUNC take#
+210   READ FILE 1: token#
+220   RETURN 1
+230 ENDFUNC

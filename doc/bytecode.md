@@ -76,7 +76,8 @@ Instruction encoding is fixed-width (`BC_INSTR_SIZE = 16` bytes):
 - `flags: u16`
 - `op0/op1/op2: u32`
 
-Version 1.4 requires recompiling programs saved with earlier formats.
+Version 1.5 changes the instruction encoding for storage and FOR loops.
+Recompile older images. The section IDs and record sizes are unchanged.
 PARAMS and ROUTINES each start with a 32-bit count. Each 8-byte PARAMS
 entry contains a 32-bit IDS index, a 16-bit mode (0 value, 1 REF, 2 NAME,
 3 PROC, 4 FUNC) and a 16-bit array flag. Each 44-byte ROUTINES entry
@@ -146,10 +147,35 @@ uses storage shared by the declaration for this run. Unqualified IMPORT
 starts with the lexical parent. Named IMPORT searches the dynamic chain.
 Re-importing an alias preserves the original storage location.
 
-Both forms of FOR use the same lowering. FOR_VAR resolves the counter.
-FOR_LIMIT and FOR_STEP convert the evaluated values to its type and save
-them in two private numeric slots. A zero step after conversion raises
-FOR_ERR at the FOR statement. LOAD_TEMP supplies the test and increment.
+### Storage references and FOR
+
+TARGET takes an identifier and a rank. A bare variable yields a V_REF
+immediately. An indexed target checks the rank before its first subscript,
+then uses the same BC_INDEX frame as expression reads and REF arguments.
+Each ARG_END checks one dimension and updates the running element offset.
+INDEX_END finishes a target and pushes its reference. For an expression
+or REF argument, CALL finishes the index and loads or binds the location.
+
+STORE consumes a value and a checked reference. Plain assignment evaluates
+the value first. Compound assignment reads the left side, evaluates the
+right side, then resolves the destination again to match RUN. INPUT and
+DATA reads produce a value before resolving the destination. READ FILE
+resolves the destination before consuming a file item.
+
+STORE_SUBSTR evaluates bounds after selection of the element and uses
+the same value and reference pair, including for READ FILE. The bound
+in `s$(:f#:)` runs once. The two bounds in `s$(f#:f#)` run independently.
+CHECK_INT converts the lower bound before the upper expression can run.
+The single-character fast path uses the resulting positions.
+
+Both forms of FOR capture their numeric counter with FOR_VAR before
+evaluating the start expression. Each activation has three temporary
+slots per loop. FOR_LOAD and FOR_STORE use the saved variable or element
+reference. FOR_LIMIT and FOR_STEP convert to its type and save the other
+two slots. LOAD_TEMP supplies the limit and step. A zero step after
+conversion raises FOR_ERR at the FOR statement.
+
+### Unwinding
 
 One error boundary inside `bc_exec_seq` transfers control to the most recent
 armed trap. Each trap records its owning frame and operand depth, environment
@@ -201,6 +227,11 @@ Rules:
 - If reusing pooled/shared string storage, set `owns_string = 0`.
 - If allocating a fresh temporary string result, set `owns_string = 1`.
 - Any new opcode that creates temporary values must be explicit about ownership before pushing to stack.
+- A `bc_ref` borrows a variable and stores an element offset. Offset -1
+  selects the whole array. Always follow aliases through `var_data` when
+  accessing the location. Keep pending values and references on VM stacks
+  across calls and fallible operations. An index frame needs no separate
+  allocation for subscripts.
 - Unwind to the destination's stack depths on a transfer. Keep all three
   stacks intact during suspension.
 

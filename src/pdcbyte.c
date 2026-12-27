@@ -69,10 +69,12 @@ PUBLIC struct bc_run_stats *bytecode_stats;
 #define BC_OP_PUSH_RCONST  0x11
 #define BC_OP_POP          0x12
 #define BC_OP_DUP          0x13
-#define BC_OP_LOAD_SYM     0x20
-#define BC_OP_STORE_SYM    0x21
-#define BC_OP_LOAD_ELEM    0x22
-#define BC_OP_STORE_ELEM   0x23
+#define BC_OP_TARGET       0x20
+#define BC_OP_INDEX_END    0x21
+#define BC_OP_STORE        0x22
+#define BC_OP_FOR_LOAD     0x23
+#define BC_OP_FOR_STORE    0x24
+#define BC_OP_CHECK_INT    0x25
 #define BC_OP_ADD          0x30
 #define BC_OP_SUB          0x31
 #define BC_OP_MUL          0x32
@@ -154,7 +156,7 @@ PUBLIC struct bc_run_stats *bytecode_stats;
 #define BC_ARG_STRING      1
 #define BC_ARG_LVALUE      2
 #define BC_ARG_SLICE       4
-#define BC_FILE_SLICE      8
+#define BC_FILE_SLICE      1
 
 #define BC_MAIN            0
 #define BC_PROC            1
@@ -285,6 +287,14 @@ struct bc_ctx {
     unsigned long cap_retry_scopes;
 };
 
+/* A location borrows the variable, never its current string payload.
+ * Offset zero addresses a scalar or the first element. -1 denotes the
+ * entire array. The variable and its layout outlive each use. */
+struct bc_ref {
+    struct var_item *var;
+    long offset;
+};
+
 struct bc_value {
     enum VAL_TYPE type;
     int owns_string;
@@ -293,6 +303,7 @@ struct bc_value {
         double f;
         struct string *s;
         struct var_item *a;
+        struct bc_ref ref;
     } v;
 };
 
@@ -926,74 +937,12 @@ PRIVATE unsigned long bc_const_index_zero_for_type(struct bc_ctx *ctx,
     return bc_const_index_float(ctx, 0.0);
 }
 
-PRIVATE struct id_rec *bc_lval_simple_id(struct expression *exp) {
-    struct id_rec *id = NULL;
-
-    if (!exp)
-        run_error(COMPILE_ERR, "Missing lvalue");
-
-    if (exp->optype == T_EXP_IS_NUM || exp->optype == T_EXP_IS_STRING)
-        exp = exp->e.exp;
-
-    if (exp->optype == T_ID) {
-        if (exp->e.expid.exproot)
-            run_error(COMPILE_ERR, "Array/function lvalue not yet supported");
-
-        id = exp->e.expid.id;
-    } else if (exp->optype == T_SID) {
-        if (exp->e.expsid.exproot || exp->e.expsid.twoexp)
-            run_error(COMPILE_ERR, "String slice lvalue not allowed here");
-
-        id = exp->e.expsid.id;
-    } else
-        run_error(COMPILE_ERR, "Unsupported lvalue in bytecode compiler");
-
-    return id;
-}
-
 PRIVATE struct expression *bc_strip_exp_wrapper(struct expression *exp) {
     while (exp
            && (exp->optype == T_EXP_IS_NUM || exp->optype == T_EXP_IS_STRING))
         exp = exp->e.exp;
 
     return exp;
-}
-
-PRIVATE int bc_substr_onechar_same_expr(struct expression *exp1,
-                                        struct expression *exp2) {
-    exp1 = bc_strip_exp_wrapper(exp1);
-    exp2 = bc_strip_exp_wrapper(exp2);
-
-    if (!exp1 || !exp2)
-        return 0;
-
-    if (exp1 == exp2)
-        return 1;
-
-    if (exp1->optype != exp2->optype)
-        return 0;
-
-    switch (exp1->optype) {
-        case T_INTNUM:
-            return exp1->e.num == exp2->e.num;
-
-        case T_FLOAT:
-            return exp1->e.fnum.val == exp2->e.fnum.val;
-
-        case T_STRING:
-            if (!exp1->e.str || !exp2->e.str)
-                return exp1->e.str == exp2->e.str;
-
-            return str_cmp(exp1->e.str, exp2->e.str) == 0;
-
-        case T_ID:
-            return exp1->e.expid.id == exp2->e.expid.id
-                   && !exp1->e.expid.exproot
-                   && !exp2->e.expid.exproot;
-
-        default:
-            return 0;
-    }
 }
 
 PRIVATE unsigned int bc_compile_substr_bounds(struct bc_ctx *ctx,
@@ -1011,141 +960,50 @@ PRIVATE unsigned int bc_compile_substr_bounds(struct bc_ctx *ctx,
     if (twoexp->exp2) {
         flags |= 2;
 
-        if (twoexp->exp1
-            && bc_substr_onechar_same_expr(twoexp->exp1, twoexp->exp2))
+        /* Only (:expr:) shares an expression. Even matching identifiers
+           in (expr:expr) can be calls or delayed NAME reads. */
+        if (twoexp->exp1 == twoexp->exp2)
             flags |= 4;
-        else
+        else {
+            /* A fractional lower bound must fail before any side effects
+               in the upper bound. Relative positions need the final length. */
+            if (twoexp->exp1)
+                bc_code_emit(ctx, BC_OP_CHECK_INT, 0, 0, 0, 0, 0);
             bc_compile_expression(ctx, twoexp->exp2);
+        }
     }
 
     return flags;
 }
 
-PRIVATE unsigned long bc_compile_explist(struct bc_ctx *ctx,
-                                         struct exp_list *exproot) {
-    unsigned long nr = 0;
-    struct exp_list *walk;
+/* TARGET yields a reference. For indexed destinations each ARG_END
+ * validates one dimension before the next expression can execute. */
+PRIVATE void bc_compile_target(struct bc_ctx *ctx, struct expression *lval) {
+    struct expression *e = bc_strip_exp_wrapper(lval);
+    struct exp_list *index = e->e.expid.exproot;
+    unsigned long rank = nr_items((struct my_list *)index);
 
-    for (walk = exproot; walk; walk = walk->next) {
-        bc_compile_expression(ctx, walk->exp);
-        nr++;
+    bc_code_emit(ctx, BC_OP_TARGET, 2, 0, bc_id_index(ctx, e->e.expid.id), rank, 0);
+    for (; index; index = index->next) {
+        bc_compile_expression(ctx, index->exp);
+        bc_code_emit(ctx, BC_OP_ARG_END, 0, 0, 0, 0, 0);
     }
+    if (rank)
+        bc_code_emit(ctx, BC_OP_INDEX_END, 0, 0, 0, 0, 0);
+}
 
-    return nr;
+PRIVATE void bc_compile_slice_store(struct bc_ctx *ctx, struct two_exp *bounds) {
+    unsigned int flags = bc_compile_substr_bounds(ctx, bounds);
+    bc_code_emit(ctx, BC_OP_STORE_SUBSTR, 0, flags, 0, 0, 0);
 }
 
 PRIVATE void bc_compile_store_lval(struct bc_ctx *ctx, struct expression *lval) {
-    unsigned long id_idx;
-    unsigned long nr_indices;
-    unsigned int sflags;
-
-    if (!lval)
-        run_error(COMPILE_ERR, "Missing assignment target");
-
-    if (lval->optype == T_EXP_IS_NUM || lval->optype == T_EXP_IS_STRING)
-        lval = lval->e.exp;
-
-    if (lval->optype == T_ID || lval->optype == T_ARRAY) {
-        id_idx = bc_id_index(ctx, lval->e.expid.id);
-
-        if (lval->e.expid.exproot) {
-            nr_indices = bc_compile_explist(ctx, lval->e.expid.exproot);
-            bc_code_emit(ctx, BC_OP_STORE_ELEM, 2, 0, id_idx, nr_indices, 0);
-        } else
-            bc_code_emit(ctx, BC_OP_STORE_SYM, 1, 0, id_idx, 0, 0);
-
-        return;
-    }
-
-    if (lval->optype == T_SID) {
-        id_idx = bc_id_index(ctx, lval->e.expsid.id);
-
-        if (lval->e.expsid.twoexp) {
-            nr_indices = 0;
-            sflags = bc_compile_substr_bounds(ctx, lval->e.expsid.twoexp);
-
-            if (lval->e.expsid.exproot)
-                nr_indices = bc_compile_explist(ctx, lval->e.expsid.exproot);
-
-            bc_code_emit(ctx, BC_OP_STORE_SUBSTR, 2, sflags, id_idx,
-                         nr_indices, 0);
-        } else if (lval->e.expsid.exproot) {
-            nr_indices = bc_compile_explist(ctx, lval->e.expsid.exproot);
-            bc_code_emit(ctx, BC_OP_STORE_ELEM, 2, 0, id_idx, nr_indices, 0);
-        } else
-            bc_code_emit(ctx, BC_OP_STORE_SYM, 1, 0, id_idx, 0, 0);
-
-        return;
-    }
-
-    if (lval->optype == T_SARRAY) {
-        id_idx = bc_id_index(ctx, lval->e.expid.id);
-
-        if (lval->e.expid.exproot) {
-            nr_indices = bc_compile_explist(ctx, lval->e.expid.exproot);
-            bc_code_emit(ctx, BC_OP_STORE_ELEM, 2, 0, id_idx, nr_indices, 0);
-        } else
-            bc_code_emit(ctx, BC_OP_STORE_SYM, 1, 0, id_idx, 0, 0);
-
-        return;
-    }
-
-    run_error(COMPILE_ERR, "Unsupported assignment target in bytecode compiler");
-}
-
-PRIVATE void bc_compile_load_lval(struct bc_ctx *ctx, struct expression *lval) {
-    unsigned long id_idx;
-    unsigned long nr_indices;
-    unsigned int sflags;
-
-    if (!lval)
-        run_error(COMPILE_ERR, "Missing assignment target");
-
-    if (lval->optype == T_EXP_IS_NUM || lval->optype == T_EXP_IS_STRING)
-        lval = lval->e.exp;
-
-    if (lval->optype == T_ID || lval->optype == T_ARRAY) {
-        id_idx = bc_id_index(ctx, lval->e.expid.id);
-
-        if (lval->e.expid.exproot) {
-            nr_indices = bc_compile_explist(ctx, lval->e.expid.exproot);
-            bc_code_emit(ctx, BC_OP_LOAD_ELEM, 2, 0, id_idx, nr_indices, 0);
-        } else
-            bc_code_emit(ctx, BC_OP_LOAD_SYM, 1, 0, id_idx, 0, 0);
-
-        return;
-    }
-
-    if (lval->optype == T_SID) {
-        id_idx = bc_id_index(ctx, lval->e.expsid.id);
-
-        if (lval->e.expsid.exproot) {
-            nr_indices = bc_compile_explist(ctx, lval->e.expsid.exproot);
-            bc_code_emit(ctx, BC_OP_LOAD_ELEM, 2, 0, id_idx, nr_indices, 0);
-        } else
-            bc_code_emit(ctx, BC_OP_LOAD_SYM, 1, 0, id_idx, 0, 0);
-
-        if (lval->e.expsid.twoexp) {
-            sflags = bc_compile_substr_bounds(ctx, lval->e.expsid.twoexp);
-            bc_code_emit(ctx, BC_OP_SUBSTR, 1, sflags, 0, 0, 0);
-        }
-
-        return;
-    }
-
-    if (lval->optype == T_SARRAY) {
-        id_idx = bc_id_index(ctx, lval->e.expid.id);
-
-        if (lval->e.expid.exproot) {
-            nr_indices = bc_compile_explist(ctx, lval->e.expid.exproot);
-            bc_code_emit(ctx, BC_OP_LOAD_ELEM, 2, 0, id_idx, nr_indices, 0);
-        } else
-            bc_code_emit(ctx, BC_OP_LOAD_SYM, 1, 0, id_idx, 0, 0);
-
-        return;
-    }
-
-    run_error(COMPILE_ERR, "Unsupported assignment target in bytecode compiler");
+    struct expression *e = bc_strip_exp_wrapper(lval);
+    bc_compile_target(ctx, e);
+    if (e->optype == T_SID && e->e.expsid.twoexp)
+        bc_compile_slice_store(ctx, e->e.expsid.twoexp);
+    else
+        bc_code_emit(ctx, BC_OP_STORE, 1, 0, bc_id_index(ctx, e->e.expid.id), 0, 0);
 }
 
 PRIVATE unsigned int bc_binary_opcode(int op) {
@@ -1483,7 +1341,6 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
         case forSYM:
             if (!bc_lval_supported(line->lc.forrec.lval, 0)
                 || bc_strip_exp_wrapper(line->lc.forrec.lval)->optype != T_ID
-                || bc_strip_exp_wrapper(line->lc.forrec.lval)->e.expid.exproot
                 || !bc_expr_supported(line->lc.forrec.from)
                 || !bc_expr_supported(line->lc.forrec.to))
                 return 0;
@@ -1799,7 +1656,9 @@ PRIVATE void bc_compile_assign_line(struct bc_ctx *ctx, struct comal_line *line)
             bc_compile_expression(ctx, work->exp);
             bc_compile_store_lval(ctx, work->lval);
         } else if (work->op == becplusSYM || work->op == becminusSYM) {
-            bc_compile_load_lval(ctx, work->lval);
+            /* As in RUN, compound assignment evaluates its target for
+               the read and again for the store, with the RHS in between. */
+            bc_compile_expression(ctx, work->lval);
             bc_compile_expression(ctx, work->exp);
             bc_code_emit(ctx, work->op == becplusSYM ? BC_OP_ADD : BC_OP_SUB,
                          0, 0, 0, 0, 0);
@@ -1878,16 +1737,14 @@ PRIVATE void bc_compile_read(struct bc_ctx *ctx, struct comal_line *line) {
             bc_compile_store_lval(ctx, dst->exp);
             bc_code_emit(ctx, BC_OP_DATA_NEXT, 0, 0, 0, 0, 0);
         } else {
-            unsigned long id = bc_id_index(ctx, e->e.expid.id);
-            unsigned long n = bc_compile_explist(ctx, e->e.expid.exproot);
-            int slice = e->optype == T_SID && e->e.expsid.twoexp;
-            /* READ resolves storage before consuming a value. Bounds can
-               themselves call routines that read from the same file. */
-            bc_code_emit(ctx, BC_OP_READ, 2, slice ? BC_FILE_SLICE : 0, id, n, 0);
-            if (slice) {
-                unsigned int flags = bc_compile_substr_bounds(ctx, e->e.expsid.twoexp);
-                bc_code_emit(ctx, BC_OP_STORE_SUBSTR, 2, flags | BC_FILE_SLICE, id, 0, 0);
-            }
+            struct two_exp *bounds = e->optype == T_SID ? e->e.expsid.twoexp : NULL;
+            /* READ FILE selects the destination before consuming a value.
+               Substring bounds are evaluated after the read. */
+            bc_compile_target(ctx, e);
+            bc_code_emit(ctx, BC_OP_READ, 1, bounds ? BC_FILE_SLICE : 0,
+                         bc_id_index(ctx, e->e.expid.id), 0, 0);
+            if (bounds)
+                bc_compile_slice_store(ctx, bounds);
         }
     }
     if (file)
@@ -1994,21 +1851,22 @@ PRIVATE void bc_compile_for(struct bc_ctx *ctx, struct comal_line *line,
     if (!f->stat && (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != endforSYM))
         run_error(COMPILE_ERR, "Malformed FOR block in program");
 
-    loop_id = bc_lval_simple_id(f->lval);
+    loop_id = bc_strip_exp_wrapper(f->lval)->e.expid.id;
     ltype = loop_id->type;
 
     if (ltype == V_STRING)
         run_error(COMPILE_ERR, "FOR loop variable must be numeric");
 
-    loop_idx = bc_id_index(ctx, loop_id);
+    loop_idx = ctx->current->nr_temps++;
     to_idx = ctx->current->nr_temps++;
     step_idx = ctx->current->nr_temps++;
     one_idx = bc_const_index_one_for_type(ctx, ltype);
     zero_idx = bc_const_index_zero_for_type(ctx, ltype);
 
+    bc_compile_target(ctx, f->lval);
     bc_code_emit(ctx, BC_OP_FOR_VAR, 1, 0, loop_idx, 0, 0);
     bc_compile_expression(ctx, f->from);
-    bc_code_emit(ctx, BC_OP_STORE_SYM, 1, 0, loop_idx, 0, 0);
+    bc_code_emit(ctx, BC_OP_FOR_STORE, 1, 0, loop_idx, 0, 0);
     bc_compile_expression(ctx, f->to);
     bc_code_emit(ctx, BC_OP_FOR_LIMIT, 2, 0, to_idx, loop_idx, 0);
 
@@ -2028,14 +1886,14 @@ PRIVATE void bc_compile_for(struct bc_ctx *ctx, struct comal_line *line,
     bc_code_emit(ctx, BC_OP_GT, 0, 0, 0, 0, 0);
     jpos = bc_code_emit(ctx, BC_OP_JMP_T, 1, 0, 0, 0, 0);
 
-    bc_code_emit(ctx, BC_OP_LOAD_SYM, 1, 0, loop_idx, 0, 0);
+    bc_code_emit(ctx, BC_OP_FOR_LOAD, 1, 0, loop_idx, 0, 0);
     bc_code_emit(ctx, BC_OP_LOAD_TEMP, 1, 0, to_idx, 0, 0);
     bc_code_emit(ctx, BC_OP_LT, 0, 0, 0, 0, 0);
     jend_neg = bc_code_emit(ctx, BC_OP_JMP_T, 1, 0, 0, 0, 0);
     jskip_neg = bc_code_emit(ctx, BC_OP_JMP, 1, 0, 0, 0, 0);
 
     bc_code_patch_target(ctx, jpos, ctx->nr_code);
-    bc_code_emit(ctx, BC_OP_LOAD_SYM, 1, 0, loop_idx, 0, 0);
+    bc_code_emit(ctx, BC_OP_FOR_LOAD, 1, 0, loop_idx, 0, 0);
     bc_code_emit(ctx, BC_OP_LOAD_TEMP, 1, 0, to_idx, 0, 0);
     bc_code_emit(ctx, BC_OP_GT, 0, 0, 0, 0, 0);
     jend_pos = bc_code_emit(ctx, BC_OP_JMP_T, 1, 0, 0, 0, 0);
@@ -2046,10 +1904,10 @@ PRIVATE void bc_compile_for(struct bc_ctx *ctx, struct comal_line *line,
         bc_compile_inline_stmt(ctx, f->stat, line_idx);
     else
         bc_compile_range(ctx, line_idx + 1, end_idx);
-    bc_code_emit(ctx, BC_OP_LOAD_SYM, 1, 0, loop_idx, 0, 0);
+    bc_code_emit(ctx, BC_OP_FOR_LOAD, 1, 0, loop_idx, 0, 0);
     bc_code_emit(ctx, BC_OP_LOAD_TEMP, 1, 0, step_idx, 0, 0);
     bc_code_emit(ctx, BC_OP_ADD, 0, 0, 0, 0, 0);
-    bc_code_emit(ctx, BC_OP_STORE_SYM, 1, 0, loop_idx, 0, 0);
+    bc_code_emit(ctx, BC_OP_FOR_STORE, 1, 0, loop_idx, 0, 0);
     bc_code_emit(ctx, BC_OP_JMP, 1, 0, loop_pc, 0, 0);
 
     end_pc = ctx->nr_code;
@@ -3113,7 +2971,7 @@ PRIVATE void bc_build_routines(struct bc_section *params, struct bc_section *rou
         bc_buf_put_u32_checked(buf, r->end, "code end");
         bc_buf_put_u32(buf, r->exported);
         bc_buf_put_u32(buf, r->link);
-        bc_buf_put_u32_checked(buf, r->nr_temps, "numeric temporary count");
+        bc_buf_put_u32_checked(buf, r->nr_temps, "activation temporary count");
         bc_buf_put_u32_checked(buf, r->decl_line, "declaration line");
     }
 }
@@ -3218,7 +3076,7 @@ PRIVATE void bc_build_image(struct bc_buf *image, struct bc_section *secs,
     bc_buf_init(image);
     bc_buf_put(image, "OCB1", 4);
     bc_buf_put_u16(image, 1);                                    /* major */
-    bc_buf_put_u16(image, 4);                                    /* minor */
+    bc_buf_put_u16(image, 5);                                    /* minor */
     bc_buf_put_u32(image, 0);                                    /* flags */
     bc_buf_put_u32(image, 48);                                   /* header_size */
     bc_buf_put_u32_checked(image, nr_secs, "section count");
@@ -3468,7 +3326,7 @@ PRIVATE void bc_find_section(const unsigned char *data, unsigned long total,
         || !bc_read_u32(data, total, 28, &entry_pc))
         run_error(COMPILE_ERR, "Corrupt bytecode: invalid header fields");
 
-    if (major != 1 || minor != 4)
+    if (major != 1 || minor != 5)
         run_error(COMPILE_ERR, "Unsupported OCB1 version %u.%u", major, minor);
     (void) flags;
     (void) entry_routine;
@@ -4447,63 +4305,21 @@ PRIVATE struct bc_value bc_value_unary(unsigned int opcode,
     return r;
 }
 
-PRIVATE void bc_substr_bounds_expr(struct string *s, unsigned int flags,
-                                   long raw_from, long raw_to,
-                                   long *from, long *to) {
-    if (flags & 1) {
-        *from = raw_from;
-
-        if (*from < 0)
-            *from = s->len + *from + 1;
-    } else
-        *from = 1;
-
-    if (flags & 2) {
-        if ((flags & 4) && (flags & 1))
-            *to = *from;
-        else {
-            *to = raw_to;
-
-            if (*to < 0)
-                *to = s->len + *to + 1;
-        }
-    } else
-        *to = s->len;
+PRIVATE void bc_substr_bounds(struct string *s, unsigned int flags,
+                              long raw_from, long raw_to,
+                              long *from, long *to) {
+    *from = (flags & 1) ? raw_from : 1;
+    *to = (flags & 2) ? raw_to : s->len;
+    if (*from < 0)
+        *from += s->len + 1;
+    if (flags & 4)
+        *to = *from;
+    else if (*to < 0)
+        *to += s->len + 1;
 
     if (*from > *to)
         run_error(SUBSTR_ERR, "Substring specifier incorrect (from>to)");
-    else if (*from < 1)
-        run_error(SUBSTR_ERR, "Substring specifier start < 1");
-    else if (*to > s->len)
-        run_error(SUBSTR_ERR, "Substring specifier end > string length");
-}
-
-PRIVATE void bc_substr_bounds_assign(struct string *s, unsigned int flags,
-                                     long raw_from, long raw_to,
-                                     long *from, long *to) {
-    if (flags & 1) {
-        *from = raw_from;
-
-        if (*from < 0)
-            *from = s->len + *from + 1;
-    } else
-        *from = 1;
-
-    if (flags & 2) {
-        if ((flags & 4) && (flags & 1))
-            *to = *from;
-        else {
-            *to = raw_to;
-
-            if (*to < 0)
-                *to = s->len + *to + 1;
-        }
-    } else
-        *to = s->len;
-
-    if (*from > *to)
-        run_error(SUBSTR_ERR, "Substring specifier incorrect (from>to)");
-    else if (*from < 1)
+    if (*from < 1)
         run_error(SUBSTR_ERR, "Substring specifier start < 1");
 }
 
@@ -4619,70 +4435,34 @@ PRIVATE struct var_item *bc_lookup_var(struct bc_rt_id *rt_id, int create) {
     return sym->data.var;
 }
 
-PRIVATE long *bc_pop_indices(struct bc_stack *st, unsigned long nr_indices) {
-    long *indices;
-    unsigned long i;
-
-    if (!nr_indices)
-        return NULL;
-
-    indices = (long *) calloc(nr_indices, sizeof(long));
-
-    if (!indices)
-        run_error(COMPILE_ERR, "Out of memory while resolving array indices");
-
-    for (i = nr_indices; i > 0; i--) {
-        struct bc_value v = bc_stack_pop(st);
-        indices[i - 1] = bc_value_to_long(&v, 1);
-        bc_value_free(&v);
-    }
-
-    return indices;
+PRIVATE struct bc_ref bc_variable(struct var_item *var) {
+    struct bc_ref ref = {var, var->array ? -1 : 0};
+    return ref;
 }
 
-PRIVATE long bc_array_linear_index(struct var_item *var, long *indices,
-                                   unsigned long nr_indices) {
-    struct arr_dim *dim;
-    unsigned long i;
-    long index = 0;
-    long span;
-    long cur;
-
-    if (!var->array)
-        run_error(ARRAY_ERR, "Unexpected array indices");
-
-    if (nr_indices > (unsigned long) var->array->nrdims)
-        run_error(ARRAY_ERR, "Too many indices provided");
-
-    if (nr_indices < (unsigned long) var->array->nrdims)
-        run_error(ARRAY_ERR, "Too few indices provided");
-
-    dim = var->array->dimroot;
-
-    for (i = 0; i < nr_indices; i++) {
-        cur = indices[i];
-
-        if (cur < dim->bottom)
-            run_error(ARRAY_ERR, "Index below DIMensioned bottom");
-
-        if (cur > dim->top)
-            run_error(ARRAY_ERR, "Index above DIMensioned top");
-
-        span = dim->top - dim->bottom + 1;
-        index = index * span + cur - dim->bottom;
-        dim = dim->next;
-    }
-
-    return index;
+PRIVATE struct bc_value bc_reference(struct bc_ref ref) {
+    struct bc_value v = {0};
+    v.type = V_REF;
+    v.v.ref = ref;
+    return v;
 }
 
-PRIVATE void *bc_array_lval_ptr(struct var_item *var, long *indices,
-                                unsigned long nr_indices) {
-    long index = bc_array_linear_index(var, indices, nr_indices);
-    return (char *) var_data(var) + index * type_size(var->type);
+PRIVATE struct bc_ref bc_checked_ref(struct bc_value *v) {
+    if (v->type != V_REF || !v->v.ref.var)
+        run_error(COMPILE_ERR, "Missing bytecode storage reference");
+    return v->v.ref;
 }
 
-PRIVATE struct bc_value bc_read_storage(struct var_item *var, void *ptr) {
+PRIVATE void *bc_ref_data(struct bc_ref ref) {
+    char *data = var_data(ref.var);
+    if (ref.offset > 0)
+        data += ref.offset * type_size(ref.var->type);
+    return data;
+}
+
+PRIVATE struct bc_value bc_read_storage(struct bc_ref ref) {
+    struct var_item *var = ref.var;
+    void *ptr = bc_ref_data(ref);
     struct bc_value v;
     v.type = var->type;
     v.owns_string = 0;
@@ -4693,304 +4473,111 @@ PRIVATE struct bc_value bc_read_storage(struct var_item *var, void *ptr) {
     else {
         struct string **spp = ptr;
         if (!*spp)
-            *spp = str_make3(RUN_POOL, 0);
+            *spp = str_make(RUN_POOL, "", 0);
         v.v.s = *spp;
     }
     return v;
 }
 
-PRIVATE struct bc_value bc_load_sym(struct bc_rt_id *ids, unsigned long nr_ids,
-                                    unsigned long idx) {
-    struct var_item *var;
-    if (idx >= nr_ids)
-        run_error(COMPILE_ERR, "Bytecode symbol index out of range");
-    var = bc_lookup_var(&ids[idx], 0);
-    if (var->array)
-        run_error(ARRAY_ERR, "Missing array indices for %s", ids[idx].id->id_name);
-    return bc_read_storage(var, var_data(var));
-}
+/* Whole arrays accept a conforming array or a scalar fill. Both sides
+ * can be aliases, including a source element of the destination array. */
+PRIVATE void bc_store_array(struct var_item *var, struct bc_value *v) {
+    long i, count = var->array->nritems;
+    void *data = var_data(var);
 
-PRIVATE struct bc_value bc_load_elem(struct bc_rt_id *ids, unsigned long nr_ids,
-                                     unsigned long idx, long *indices,
-                                     unsigned long nr_indices) {
-    struct var_item *var;
-    if (idx >= nr_ids)
-        run_error(COMPILE_ERR, "Bytecode symbol index out of range");
-    var = bc_lookup_var(&ids[idx], 0);
-    return bc_read_storage(var, bc_array_lval_ptr(var, indices, nr_indices));
-}
-
-PRIVATE void bc_store_sym(struct bc_rt_id *ids, unsigned long nr_ids,
-                          unsigned long idx, struct bc_value *v) {
-    struct var_item *var;
-    struct var_item *from_var;
-    void *ptr;
-    long nr;
-    struct string **spp;
-    struct string **from;
-    struct string **to;
-    struct string *copy;
-
-    if (idx >= nr_ids)
-        run_error(COMPILE_ERR, "Bytecode symbol index out of range");
-
-    var = bc_lookup_var(&ids[idx], 1);
-
-    if (var->array) {
-        nr = var->array->nritems;
-
-        if (var->type == V_INT) {
-            if (v->type == V_INT) {
-                long *out = (long *) var_data(var);
-                long i;
-
-                for (i = 0; i < nr; i++)
-                    out[i] = v->v.i;
-            } else if (v->type == V_FLOAT) {
-                long *out = (long *) var_data(var);
-                long val = d2int(v->v.f, 0);
-                long i;
-
-                for (i = 0; i < nr; i++)
-                    out[i] = val;
-            } else if (v->type == V_ARRAY) {
-                from_var = v->v.a;
-
-                if (!from_var || !from_var->array)
-                    run_error(ARRAY_ERR, "Arrays are of unequal sizes");
-
-                if (from_var->array->nritems != var->array->nritems)
-                    run_error(ARRAY_ERR, "Arrays are of unequal sizes");
-
-                if (from_var->type != var->type)
-                    run_error(ARRAY_ERR,
-                              "Arrays are of different type (int/float mismatch)");
-
-                memcpy(var_data(var), var_data(from_var),
-                       (size_t) (nr * type_size(var->type)));
-            } else
-                run_error(TYPE_ERR, "Type mismatch in assignment (numeric expected)");
-        } else if (var->type == V_FLOAT) {
-            if (v->type == V_INT) {
-                double *out = (double *) var_data(var);
-                double val = (double) v->v.i;
-                long i;
-
-                for (i = 0; i < nr; i++)
-                    out[i] = val;
-            } else if (v->type == V_FLOAT) {
-                double *out = (double *) var_data(var);
-                long i;
-
-                for (i = 0; i < nr; i++)
-                    out[i] = v->v.f;
-            } else if (v->type == V_ARRAY) {
-                from_var = v->v.a;
-
-                if (!from_var || !from_var->array)
-                    run_error(ARRAY_ERR, "Arrays are of unequal sizes");
-
-                if (from_var->array->nritems != var->array->nritems)
-                    run_error(ARRAY_ERR, "Arrays are of unequal sizes");
-
-                if (from_var->type != var->type)
-                    run_error(ARRAY_ERR,
-                              "Arrays are of different type (int/float mismatch)");
-
-                memcpy(var_data(var), var_data(from_var),
-                       (size_t) (nr * type_size(var->type)));
-            } else
-                run_error(TYPE_ERR, "Type mismatch in assignment (numeric expected)");
-        } else {
-            to = (struct string **) var_data(var);
-
-            if (v->type == V_STRING) {
-                /* The source can be an element of the destination array. */
-                bc_keep_value(v);
-                for (; nr; --nr) {
-                    if (*to)
-                        mem_free(*to);
-
-                    *to = str_dup(RUN_POOL, v->v.s);
-                    to++;
-                }
-            } else if (v->type == V_ARRAY) {
-                from_var = v->v.a;
-
-                if (!from_var || !from_var->array)
-                    run_error(ARRAY_ERR, "Arrays are of unequal sizes");
-
-                if (from_var->array->nritems != var->array->nritems)
-                    run_error(ARRAY_ERR, "Arrays are of unequal sizes");
-
-                if (from_var->type != var->type)
-                    run_error(ARRAY_ERR,
-                              "Arrays are of different type (int/float mismatch)");
-
-                from = (struct string **) var_data(from_var);
-                if (from == to)
-                    return;
-
-                for (; nr; --nr) {
-                    if (*to)
-                        mem_free(*to);
-
-                    *to = *from ? str_dup(RUN_POOL, *from) : NULL;
-                    to++;
-                    from++;
-                }
-            } else
-                run_error(TYPE_ERR, "Type mismatch in assignment (string expected)");
+    if (v->type == V_ARRAY) {
+        struct var_item *src = v->v.a;
+        void *source;
+        if (!src || !src->array || src->array->nritems != count)
+            run_error(ARRAY_ERR, "Arrays are of unequal sizes");
+        if (src->type != var->type)
+            run_error(ARRAY_ERR, "Arrays are of different type (int/float mismatch)");
+        source = var_data(src);
+        if (data == source)
+            return;
+        if (var->type != V_STRING)
+            memcpy(data, source, (size_t) count * type_size(var->type));
+        else {
+            struct string **to = data, **from = source;
+            for (i = 0; i < count; i++) {
+                if (to[i])
+                    mem_free(to[i]);
+                to[i] = from[i] ? str_dup(RUN_POOL, from[i]) : NULL;
+            }
         }
+    } else if (var->type == V_STRING) {
+        struct string **to = data;
+        if (v->type != V_STRING)
+            run_error(TYPE_ERR, "Type mismatch in assignment (string expected)");
+        bc_keep_value(v);
+        for (i = 0; i < count; i++) {
+            if (to[i])
+                mem_free(to[i]);
+            to[i] = str_dup(RUN_POOL, v->v.s);
+        }
+    } else if (!bc_value_is_num(v))
+        run_error(TYPE_ERR, "Type mismatch in assignment (numeric expected)");
+    else if (var->type == V_INT) {
+        long value = bc_value_to_long(v, 0);
+        for (i = 0; i < count; i++)
+            ((long *)data)[i] = value;
+    } else {
+        double value = bc_value_to_double(v);
+        for (i = 0; i < count; i++)
+            ((double *)data)[i] = value;
+    }
+}
 
+PRIVATE void bc_store_storage(struct bc_ref ref, struct bc_value *v,
+                              struct id_rec *id) {
+    if (ref.offset < 0) {
+        bc_store_array(ref.var, v);
         return;
     }
-
     if (v->type == V_ARRAY)
         run_error(ARRAY_ERR,
                   "You are trying to assign an array to simple variable %s. Why?",
-                  ids[idx].id->id_name);
+                  id->id_name);
 
-    ptr = var_data(var);
-
-    if (var->type == V_INT) {
-        if (v->type == V_INT)
-            *(long *) ptr = v->v.i;
-        else if (v->type == V_FLOAT)
-            *(long *) ptr = d2int(v->v.f, 0);
-        else
-            run_error(TYPE_ERR, "Type mismatch in assignment (numeric expected)");
-    } else if (var->type == V_FLOAT) {
-        if (v->type == V_INT)
-            *(double *) ptr = (double) v->v.i;
-        else if (v->type == V_FLOAT)
-            *(double *) ptr = v->v.f;
-        else
-            run_error(TYPE_ERR, "Type mismatch in assignment (numeric expected)");
-    } else {
+    if (ref.var->type == V_STRING) {
+        struct string **dest = bc_ref_data(ref);
+        struct string *copy;
         if (v->type != V_STRING)
             run_error(TYPE_ERR, "Type mismatch in assignment (string expected)");
-
-        spp = (struct string **) ptr;
-        copy = str_maxdup(RUN_POOL, v->v.s, var->strlen);
-
-        if (*spp)
-            mem_free(*spp);
-
-        *spp = copy;
+        copy = str_maxdup(RUN_POOL, v->v.s, ref.var->strlen);
+        if (*dest)
+            mem_free(*dest);
+        *dest = copy;
+    } else {
+        if (!bc_value_is_num(v))
+            run_error(TYPE_ERR, "Type mismatch in assignment (numeric expected)");
+        val_copy(bc_ref_data(ref), &v->v, ref.var->type, v->type);
     }
 }
 
-PRIVATE void bc_store_elem(struct bc_rt_id *ids, unsigned long nr_ids,
-                           unsigned long idx, long *indices,
-                           unsigned long nr_indices, struct bc_value *v) {
-    struct var_item *var;
-    void *ptr;
-    struct string **spp;
-    struct string *copy;
-
-    if (idx >= nr_ids)
-        run_error(COMPILE_ERR, "Bytecode symbol index out of range");
-
-    var = bc_lookup_var(&ids[idx], 0);
-    ptr = bc_array_lval_ptr(var, indices, nr_indices);
-
-    if (var->type == V_INT) {
-        if (v->type == V_INT)
-            *(long *) ptr = v->v.i;
-        else if (v->type == V_FLOAT)
-            *(long *) ptr = d2int(v->v.f, 0);
-        else
-            run_error(TYPE_ERR, "Type mismatch in assignment (numeric expected)");
-    } else if (var->type == V_FLOAT) {
-        if (v->type == V_INT)
-            *(double *) ptr = (double) v->v.i;
-        else if (v->type == V_FLOAT)
-            *(double *) ptr = v->v.f;
-        else
-            run_error(TYPE_ERR, "Type mismatch in assignment (numeric expected)");
-    } else {
-        if (v->type != V_STRING)
-            run_error(TYPE_ERR, "Type mismatch in assignment (string expected)");
-
-        spp = (struct string **) ptr;
-        copy = str_maxdup(RUN_POOL, v->v.s, var->strlen);
-
-        if (*spp)
-            mem_free(*spp);
-
-        *spp = copy;
-    }
-}
-
-PRIVATE struct string **bc_substr_target(struct bc_rt_id *ids, unsigned long nr_ids,
-                                        unsigned long idx, long *indices, unsigned long nr_indices) {
-    struct var_item *var;
-
-    if (idx >= nr_ids)
-        run_error(COMPILE_ERR, "Bytecode symbol index out of range");
-    var = bc_lookup_var(&ids[idx], nr_indices == 0);
-    if (var->type != V_STRING)
-        run_error(TYPE_ERR, "Substring assignment requires string variable");
-    if (nr_indices)
-        return (struct string **) bc_array_lval_ptr(var, indices, nr_indices);
-    if (var->array)
-        run_error(ARRAY_ERR, "Substring assignment requires a single string");
-    return (struct string **) var_data(var);
-}
-
-PRIVATE void bc_store_substr(struct string **spp, unsigned int flags,
+PRIVATE void bc_store_substr(struct bc_ref ref, unsigned int flags,
                              long raw_from, long raw_to, struct bc_value *v) {
-    struct string *src;
-    int free_src = 0;
+    struct string **spp;
     long from;
     long to;
 
-    if (!spp || v->type != V_STRING)
+    if (ref.offset < 0)
+        run_error(ARRAY_ERR, "Substring assignment requires a single string");
+    if (ref.var->type != V_STRING || v->type != V_STRING)
         run_error(TYPE_ERR, "Type mismatch in substring assignment (string expected)");
 
-    if (!*spp) {
-        *spp = str_make3(RUN_POOL, 0);
-        (*spp)->len = 0;
-        (*spp)->s[0] = '\0';
-    }
-
-    src = v->v.s;
-
-    if (src == *spp) {
-        src = str_dup(RUN_POOL, *spp);
-        free_src = 1;
-    }
-
-    if ((flags & 4) && (flags & 1)) {
-        from = raw_from;
-
-        if (from < 0)
-            from = (*spp)->len + from + 1;
-
-        if (from < 1)
-            run_error(SUBSTR_ERR, "Substring specifier start < 1");
-
-        if ((*spp)->len < from)
-            str_extend(RUN_POOL, spp, from);
-
-        (*spp)->s[from - 1] = src->len ? src->s[0] : ' ';
-
-        if (free_src)
-            mem_free(src);
-
-        return;
-    }
-
-    bc_substr_bounds_assign(*spp, flags, raw_from, raw_to, &from, &to);
-
+    spp = bc_ref_data(ref);
+    if (!*spp)
+        *spp = str_make(RUN_POOL, "", 0);
+    bc_substr_bounds(*spp, flags, raw_from, raw_to, &from, &to);
+    if (v->v.s == *spp)
+        bc_keep_value(v);
     if ((*spp)->len < to)
         str_extend(RUN_POOL, spp, to);
-
-    str_partcpy2(*spp, src, from, to);
-
-    if (free_src)
-        mem_free(src);
+    if (from == to)
+        (*spp)->s[from - 1] = v->v.s->len ? v->v.s->s[0] : ' ';
+    else
+        str_partcpy2(*spp, v->v.s, from, to);
 }
 
 PRIVATE void bc_load_strings(const unsigned char *data, unsigned long total,
@@ -5206,7 +4793,6 @@ struct bc_io {
     int writing;
     char format[32];
     char *line, *cursor, *prompt;
-    struct string **slice;
 };
 
 struct bc_frame {
@@ -5225,10 +4811,8 @@ struct bc_frame {
     struct comal_line *caller;
     unsigned long bound;
     /* Index evaluation and NAME use the same unwind path as calls. */
-    struct var_item *array;
+    struct bc_ref location;
     struct arr_dim *dimension;
-    long offset;
-    int reference;
     enum VAL_TYPE result_type;
 };
 
@@ -5542,10 +5126,25 @@ PRIVATE void bc_begin_index(struct bc_vm *vm, struct var_item *var, unsigned lon
         run_error(ARRAY_ERR, argc > (unsigned long) var->array->nrdims
                   ? "Too many indices provided" : "Too few indices provided");
     frame = bc_push_frame(vm, BC_INDEX);
-    frame->array = var;
+    frame->location.var = var;
     frame->dimension = var->array->dimroot;
-    frame->reference = resume != 0;
     frame->return_pc = resume;
+}
+
+/* Reads, REF arguments and assignment targets accumulate the same checked
+ * offset. No per-access allocation has to survive a trapped run_error. */
+PRIVATE struct bc_ref bc_finish_index(struct bc_vm *vm) {
+    struct bc_frame *frame = bc_top(vm);
+    struct bc_ref ref = frame->location;
+
+    if (frame->kind != BC_INDEX || vm->stack.size != frame->stack_base)
+        run_error(COMPILE_ERR, "Unbalanced bytecode index");
+    if (frame->dimension)
+        run_error(ARRAY_ERR, "Too few indices provided");
+    if (!frame->return_pc)
+        frame->return_pc = vm->pc + 1;
+    bc_leave_frame(vm);
+    return ref;
 }
 
 PRIVATE void bc_call(struct bc_vm *vm);
@@ -5689,7 +5288,7 @@ PRIVATE void bc_resolve(struct bc_vm *vm, struct bc_instr op) {
                     run_error(ARRAY_ERR, var->type == V_STRING
                               ? "Missing string array indices on %s"
                               : "Missing array indices for %s", id->id_name);
-                value = bc_read_storage(var, var_data(var));
+                value = bc_read_storage(bc_variable(var));
             }
             bc_stack_push(&vm->stack, value);
             vm->pc++;
@@ -5754,8 +5353,9 @@ PRIVATE struct sym_item *bc_bind(struct bc_frame *frame, struct id_rec *id,
     return item;
 }
 
-PRIVATE void bc_bind_storage(struct bc_vm *vm, struct var_item *var, void *ptr,
-                             int whole) {
+PRIVATE void bc_bind_storage(struct bc_vm *vm, struct bc_ref ref) {
+    struct var_item *var = ref.var;
+    int whole = ref.offset < 0;
     struct bc_frame *frame = bc_top(vm);
     struct bc_param *param = bc_next_param(vm, frame);
     struct id_rec *id = frame->routine->unit->ids[param->id].id;
@@ -5767,7 +5367,7 @@ PRIVATE void bc_bind_storage(struct bc_vm *vm, struct var_item *var, void *ptr,
         if (param->array != whole)
             run_error(PARM_ERR, "REF parameter %s should %sbe an array",
                       id->id_name, whole ? "not " : "");
-        bound = var_refvar(var, whole ? V_ARRAY : var->type, var->strlen, ptr);
+        bound = var_refvar(var, whole ? V_ARRAY : var->type, var->strlen, bc_ref_data(ref));
     } else {
         if (!whole)
             run_error(PARM_ERR, "Parameter %s should be an array()", id->id_name);
@@ -5854,7 +5454,7 @@ PRIVATE void bc_argument(struct bc_vm *vm, struct bc_instr arg) {
             vm->pc += 2;
             return;
         }
-        bc_bind_storage(vm, var, var_data(var), var->array != NULL);
+        bc_bind_storage(vm, bc_variable(var));
     } else {
         vm->pc++;
         return;
@@ -5898,7 +5498,8 @@ PRIVATE void bc_end_argument(struct bc_vm *vm) {
         if (index < dim->bottom || index > dim->top)
             run_error(ARRAY_ERR, index < dim->bottom ? "Index below DIMensioned bottom"
                                                      : "Index above DIMensioned top");
-        frame->offset = frame->offset * (dim->top - dim->bottom + 1) + index - dim->bottom;
+        frame->location.offset = frame->location.offset * (dim->top - dim->bottom + 1)
+                                 + (index - dim->bottom);
         frame->dimension = dim->next;
     } else {
         struct bc_param *param = bc_next_param(vm, frame);
@@ -5918,19 +5519,12 @@ PRIVATE void bc_call(struct bc_vm *vm) {
     if (vm->stack.size != frame->stack_base)
         run_error(COMPILE_ERR, "Unbalanced bytecode call");
     if (frame->kind == BC_INDEX) {
-        struct var_item *var = frame->array;
-        void *ptr;
-        int reference = frame->reference;
-        if (frame->dimension)
-            run_error(ARRAY_ERR, "Too few indices provided");
-        ptr = (char *) var_data(var) + frame->offset * type_size(var->type);
-        if (!reference)
-            frame->return_pc = vm->pc + 1;
-        bc_leave_frame(vm);
-        if (reference)
-            bc_bind_storage(vm, var, ptr, 0);
+        int bind = frame->return_pc != 0;
+        struct bc_ref ref = bc_finish_index(vm);
+        if (bind)
+            bc_bind_storage(vm, ref);
         else
-            bc_stack_push(&vm->stack, bc_read_storage(var, ptr));
+            bc_stack_push(&vm->stack, bc_read_storage(ref));
         return;
     }
 
@@ -6145,40 +5739,31 @@ PRIVATE struct bc_value bc_file_value(struct bc_io *io, struct id_rec *id) {
 
 PRIVATE void bc_file_read(struct bc_vm *vm, struct bc_instr op) {
     struct bc_io *io = bc_io_top(vm);
-    struct bc_rt_id *id;
-    struct var_item *var;
-    char *ptr;
+    struct bc_stack *st = &vm->stack;
+    struct bc_ref ref = bc_checked_ref(bc_operand(st, 0));
+    struct id_rec *id;
     long n = 1;
     if (op.op0 >= vm->unit->nr_ids)
         run_error(COMPILE_ERR, "Invalid READ identifier");
-    id = &vm->unit->ids[op.op0];
+    id = vm->unit->ids[op.op0].id;
+    bc_stack_pop(st);
     if (op.flags & BC_FILE_SLICE) {
-        long *indices = bc_pop_indices(&vm->stack, op.op1);
-        io->slice = bc_substr_target(vm->unit->ids, vm->unit->nr_ids, op.op0, indices, op.op1);
-        free(indices);
-        bc_stack_push(&vm->stack, bc_file_value(io, id->id));
+        if (ref.offset < 0)
+            run_error(ARRAY_ERR, "Substring assignment requires a single string");
+        /* Leave the same [value, target] pair as an ordinary assignment
+           while the bounds execute, even if another READ intervenes. */
+        bc_stack_push(st, bc_file_value(io, id));
+        bc_stack_push(st, bc_reference(ref));
         return;
     }
-    var = bc_lookup_var(id, op.op1 == 0);
-    if (op.op1) {
-        long *indices = bc_pop_indices(&vm->stack, op.op1);
-        ptr = bc_array_lval_ptr(var, indices, op.op1);
-        free(indices);
-    } else {
-        ptr = var_data(var);
-        if (var->array)
-            n = var->array->nritems;
+    if (ref.offset < 0) {
+        n = ref.var->array->nritems;
+        ref.offset = 0;
     }
-    for (; n; n--, ptr += type_size(var->type)) {
-        struct bc_value v = bc_file_value(io, id->id);
-        if (var->type == V_STRING) {
-            struct string **dest = (struct string **)ptr;
-            if (*dest)
-                mem_free(*dest);
-            *dest = str_maxdup(RUN_POOL, v.v.s, var->strlen);
-        } else
-            val_copy(ptr, &v.v, var->type, v.type);
-        bc_value_free(&v);
+    for (; n; n--, ref.offset++) {
+        bc_stack_push(st, bc_file_value(io, id));
+        bc_store_storage(ref, bc_operand(st, 0), id);
+        bc_trim_values(st, st->size - 1);
     }
 }
 
@@ -6220,8 +5805,6 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
     unsigned long target;
     struct bc_value *tmp;
     struct bc_value print_inline[16];
-    long *indices;
-    unsigned long nr_indices;
     int truth;
     struct file_rec *f;
     unsigned int sflags;
@@ -6353,70 +5936,73 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 vm->pc++;
                 break;
 
-            case BC_OP_FOR_VAR:
+            case BC_OP_TARGET: {
+                struct var_item *var;
                 if (instr.op0 >= nr_ids)
-                    run_error(COMPILE_ERR, "Invalid FOR variable");
-                if (bc_lookup_var(&ids[instr.op0], 1)->array)
-                    run_error(FOR_ERR, "FOR loop variable may not be an array");
+                    run_error(COMPILE_ERR, "Invalid target identifier");
+                var = bc_lookup_var(&ids[instr.op0], instr.op1 == 0);
+                if (instr.op1)
+                    bc_begin_index(vm, var, instr.op1, 0);
+                else
+                    bc_stack_push(st, bc_reference(bc_variable(var)));
+                vm->pc++;
+                break;
+            }
+
+            case BC_OP_INDEX_END:
+                bc_stack_push(st, bc_reference(bc_finish_index(vm)));
+                break;
+
+            case BC_OP_STORE:
+                if (instr.op0 >= nr_ids)
+                    run_error(COMPILE_ERR, "Invalid store identifier");
+                bc_store_storage(bc_checked_ref(bc_operand(st, 0)), bc_operand(st, 1),
+                                 ids[instr.op0].id);
+                bc_trim_values(st, st->size - 2);
                 vm->pc++;
                 break;
 
+            case BC_OP_FOR_VAR: {
+                struct bc_ref ref = bc_checked_ref(bc_operand(st, 0));
+                if (ref.offset < 0)
+                    run_error(FOR_ERR, "FOR loop variable may not be an array");
+                if (ref.var->type != V_INT && ref.var->type != V_FLOAT)
+                    run_error(FOR_ERR, "FOR loop variable must be numeric");
+                *bc_temp(vm, instr.op0) = bc_stack_pop(st);
+                vm->pc++;
+                break;
+            }
+
+            case BC_OP_FOR_LOAD:
+                bc_stack_push(st, bc_read_storage(bc_checked_ref(bc_temp(vm, instr.op0))));
+                vm->pc++;
+                break;
+
+            case BC_OP_FOR_STORE: {
+                struct bc_ref ref = bc_checked_ref(bc_temp(vm, instr.op0));
+                struct bc_value *value = bc_operand(st, 0);
+                val_copy(bc_ref_data(ref), &value->v, ref.var->type, value->type);
+                bc_trim_values(st, st->size - 1);
+                vm->pc++;
+                break;
+            }
+
             case BC_OP_FOR_LIMIT:
             case BC_OP_FOR_STEP:
-                if (instr.op1 >= nr_ids)
-                    run_error(COMPILE_ERR, "Invalid FOR variable");
                 tmp = bc_temp(vm, instr.op0);
-                a = bc_stack_pop(st);
-                tmp->type = ids[instr.op1].id->type;
+                tmp->type = bc_checked_ref(bc_temp(vm, instr.op1)).var->type;
                 if (tmp->type == V_INT)
-                    tmp->v.i = bc_value_to_long(&a, 0);
+                    tmp->v.i = bc_value_to_long(bc_operand(st, 0), 0);
                 else
-                    tmp->v.f = bc_value_to_double(&a);
+                    tmp->v.f = bc_value_to_double(bc_operand(st, 0));
                 if (instr.opcode == BC_OP_FOR_STEP && !bc_value_truth(tmp))
                     run_error(FOR_ERR, "STEP value must not be 0");
+                bc_trim_values(st, st->size - 1);
                 vm->pc++;
                 break;
 
             case BC_OP_LOAD_TEMP:
                 bc_stack_push(st, *bc_temp(vm, instr.op0));
-                vm->pc++;
-                break;
-
-            case BC_OP_LOAD_SYM:
-                r = bc_load_sym(ids, nr_ids, instr.op0);
-                bc_stack_push(st, r);
-                vm->pc++;
-                break;
-
-            case BC_OP_LOAD_ELEM:
-                nr_indices = instr.op1;
-                indices = bc_pop_indices(st, nr_indices);
-                r = bc_load_elem(ids, nr_ids, instr.op0, indices, nr_indices);
-
-                if (indices)
-                    free(indices);
-
-                bc_stack_push(st, r);
-                vm->pc++;
-                break;
-
-            case BC_OP_STORE_SYM:
-                a = bc_stack_pop(st);
-                bc_store_sym(ids, nr_ids, instr.op0, &a);
-                bc_value_free(&a);
-                vm->pc++;
-                break;
-
-            case BC_OP_STORE_ELEM:
-                nr_indices = instr.op1;
-                indices = bc_pop_indices(st, nr_indices);
-                a = bc_stack_pop(st);
-                bc_store_elem(ids, nr_ids, instr.op0, indices, nr_indices, &a);
-
-                if (indices)
-                    free(indices);
-
-                bc_value_free(&a);
                 vm->pc++;
                 break;
 
@@ -6428,40 +6014,6 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                             ltmp, st);
                 vm->pc++;
                 break;
-
-            case BC_OP_STORE_SUBSTR: {
-                struct string **dest;
-                sflags = instr.flags;
-                raw_from = 0;
-                raw_to = 0;
-                nr_indices = instr.op1;
-                indices = bc_pop_indices(st, nr_indices);
-
-                if ((sflags & 2) && !(sflags & 4)) {
-                    b = bc_stack_pop(st);
-                    raw_to = bc_value_to_long(&b, 1);
-                    bc_value_free(&b);
-                }
-
-                if (sflags & 1) {
-                    b = bc_stack_pop(st);
-                    raw_from = bc_value_to_long(&b, 1);
-
-                    if (sflags & 4)
-                        raw_to = raw_from;
-
-                    bc_value_free(&b);
-                }
-
-                a = bc_stack_pop(st);
-                dest = sflags & BC_FILE_SLICE ? bc_io_top(vm)->slice :
-                       bc_substr_target(ids, nr_ids, instr.op0, indices, nr_indices);
-                free(indices);
-                bc_store_substr(dest, sflags, raw_from, raw_to, &a);
-                bc_value_free(&a);
-                vm->pc++;
-                break;
-            }
 
             case BC_OP_NEG:
             case BC_OP_NOT:
@@ -6596,59 +6148,48 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 vm->pc++;
                 break;
 
+            case BC_OP_CHECK_INT:
+                tmp = bc_operand(st, 0);
+                tmp->v.i = bc_value_to_long(tmp, 1);
+                tmp->type = V_INT;
+                vm->pc++;
+                break;
+
+            case BC_OP_STORE_SUBSTR:
             case BC_OP_SUBSTR:
                 sflags = instr.flags;
-                raw_from = 0;
-                raw_to = 0;
-
+                raw_from = raw_to = 0;
                 if ((sflags & 2) && !(sflags & 4)) {
-                    b = bc_stack_pop(st);
-                    raw_to = bc_value_to_long(&b, 1);
-                    bc_value_free(&b);
+                    raw_to = bc_value_to_long(bc_operand(st, 0), 1);
+                    bc_trim_values(st, st->size - 1);
                 }
-
                 if (sflags & 1) {
-                    b = bc_stack_pop(st);
-                    raw_from = bc_value_to_long(&b, 1);
-
-                    if (sflags & 4)
-                        raw_to = raw_from;
-
-                    bc_value_free(&b);
+                    raw_from = bc_value_to_long(bc_operand(st, 0), 1);
+                    bc_trim_values(st, st->size - 1);
                 }
-
-                a = bc_stack_pop(st);
-
-                if (a.type != V_STRING)
-                    run_error(TYPE_ERR, "Substring source must be a string");
-
-                if ((sflags & 4) && (sflags & 1)) {
-                    unsigned char ch;
-
-                    from = raw_from;
-
-                    if (from < 0)
-                        from = a.v.s->len + from + 1;
-
-                    if (from < 1)
-                        run_error(SUBSTR_ERR, "Substring specifier start < 1");
-                    else if (from > a.v.s->len)
-                        run_error(SUBSTR_ERR,
-                                  "Substring specifier end > string length");
-
-                    ch = (unsigned char) a.v.s->s[from - 1];
-                    r.type = V_STRING;
-                    r.owns_string = 0;
-                    r.v.s = bc_char_cache_get(ch);
+                if (instr.opcode == BC_OP_STORE_SUBSTR) {
+                    bc_store_substr(bc_checked_ref(bc_operand(st, 0)), sflags,
+                                    raw_from, raw_to, bc_operand(st, 1));
+                    bc_trim_values(st, st->size - 2);
                 } else {
-                    bc_substr_bounds_expr(a.v.s, sflags, raw_from, raw_to, &from, &to);
+                    struct bc_value *src = bc_operand(st, 0);
+                    if (src->type != V_STRING)
+                        run_error(TYPE_ERR, "Substring source must be a string");
+                    bc_substr_bounds(src->v.s, sflags, raw_from, raw_to, &from, &to);
+                    if (to > src->v.s->len)
+                        run_error(SUBSTR_ERR, "Substring specifier end > string length");
                     r.type = V_STRING;
-                    r.owns_string = 1;
-                    r.v.s = str_make3(RUN_POOL, to - from + 1);
-                    str_partcpy(r.v.s, a.v.s, from, to);
+                    if (from == to) {
+                        r.owns_string = 0;
+                        r.v.s = bc_char_cache_get((unsigned char)src->v.s->s[from - 1]);
+                    } else {
+                        r.owns_string = 1;
+                        r.v.s = str_make3(RUN_POOL, to - from + 1);
+                        str_partcpy(r.v.s, src->v.s, from, to);
+                    }
+                    bc_value_free(src);
+                    *src = r;
                 }
-                bc_value_free(&a);
-                bc_stack_push(st, r);
                 vm->pc++;
                 break;
 
@@ -7149,17 +6690,23 @@ PRIVATE const char *bc_opcode_name(unsigned int opcode) {
         case BC_OP_DUP:
             return "DUP";
 
-        case BC_OP_LOAD_SYM:
-            return "LOAD_SYM";
+        case BC_OP_CHECK_INT:
+            return "CHECK_INT";
 
-        case BC_OP_STORE_SYM:
-            return "STORE_SYM";
+        case BC_OP_TARGET:
+            return "TARGET";
 
-        case BC_OP_LOAD_ELEM:
-            return "LOAD_ELEM";
+        case BC_OP_INDEX_END:
+            return "INDEX_END";
 
-        case BC_OP_STORE_ELEM:
-            return "STORE_ELEM";
+        case BC_OP_STORE:
+            return "STORE";
+
+        case BC_OP_FOR_LOAD:
+            return "FOR_LOAD";
+
+        case BC_OP_FOR_STORE:
+            return "FOR_STORE";
 
         case BC_OP_STORE_SUBSTR:
             return "STORE_SUBSTR";
@@ -7510,7 +7057,6 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
     const char *id_name;
     const char *mode_name;
     const char *runtime_name;
-    char tmp[BC_CLIST_DETAIL_SIZE];
 
     out[0] = '\0';
 
@@ -7542,10 +7088,12 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
 
         case BC_OP_FOR_LIMIT:
         case BC_OP_FOR_STEP:
-            id_name = bc_id_name_for_list(ids, nr_ids, op1);
-            snprintf(out, out_size, "temp[%lu] for %s", op0, id_name ? id_name : "?");
+            snprintf(out, out_size, "temp[%lu] counter=temp[%lu]", op0, op1);
             break;
 
+        case BC_OP_FOR_VAR:
+        case BC_OP_FOR_LOAD:
+        case BC_OP_FOR_STORE:
         case BC_OP_LOAD_TEMP:
             snprintf(out, out_size, "temp[%lu]", op0);
             break;
@@ -7554,18 +7102,7 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
             snprintf(out, out_size, "escape=%s", op0 ? "enabled" : "disabled");
             break;
 
-        case BC_OP_FOR_VAR:
-        case BC_OP_LOAD_SYM:
-        case BC_OP_STORE_SYM:
-            id_name = bc_id_name_for_list(ids, nr_ids, op0);
-            if (id_name)
-                snprintf(out, out_size, "id[%lu]=%s", op0, id_name);
-            else
-                snprintf(out, out_size, "id[%lu]", op0);
-            break;
-
-        case BC_OP_LOAD_ELEM:
-        case BC_OP_STORE_ELEM:
+        case BC_OP_TARGET:
             id_name = bc_id_name_for_list(ids, nr_ids, op0);
             if (id_name)
                 snprintf(out, out_size, "id[%lu]=%s dims=%lu",
@@ -7575,19 +7112,8 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
             break;
 
         case BC_OP_SUBSTR:
-            bc_format_substr_flags(tmp, sizeof(tmp), flags);
-            snprintf(out, out_size, "%s", tmp);
-            break;
-
         case BC_OP_STORE_SUBSTR:
-            id_name = bc_id_name_for_list(ids, nr_ids, op0);
-            bc_format_substr_flags(tmp, sizeof(tmp), flags);
-            if (id_name)
-                snprintf(out, out_size, "id[%lu]=%s dims=%lu %s",
-                         op0, id_name, op1, tmp);
-            else
-                snprintf(out, out_size, "id[%lu] dims=%lu %s",
-                         op0, op1, tmp);
+            bc_format_substr_flags(out, out_size, flags);
             break;
 
         case BC_OP_UNARY_FUNC:
@@ -7617,6 +7143,7 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
 
         case BC_OP_SYS_VALUE:
         case BC_OP_SYS_STAT:
+        case BC_OP_STORE:
         case BC_OP_READ:
         case BC_OP_INPUT:
             id_name = bc_id_name_for_list(ids, nr_ids, op0);

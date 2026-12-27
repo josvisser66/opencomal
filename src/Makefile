@@ -82,12 +82,13 @@ tests: test_vm
 
 test_vm: test_build
 	$(TARG3) ../samples/tests --diff recurse.lst run1.lst stop1.lst \
-		ref1.lst ref2.lst name1.lst logop1.lst externa6.lst readslice.lst stop2.lst
+		ref1.lst ref2.lst name1.lst logop1.lst externa6.lst readslice.lst stop2.lst \
+		targets.lst subbounds.lst foritem.lst ioindex.lst
 	$(TARG3) ../samples/tests --vm-only ../samples/tests/*.lst
 	$(TARG3) ../samples/vm --vm-only deepcalls.lst frames.lst scopes.lst loops.lst \
 		transfers.lst end.lst chain.lst \
 		arguments.lst binderrors.lst delayed.lst deepnames.lst handles.lst signatures.lst bindstop.lst \
-		modules.lst dataexpr.lst segments.lst ioorder.lst
+		modules.lst dataexpr.lst segments.lst ioorder.lst targettrap.lst targetstop.lst
 	$(TARG3) ../samples/vm --vm-only --escape suspend.lst
 
 test_build: $(TARG3)

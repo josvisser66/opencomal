@@ -1043,7 +1043,10 @@ PRIVATE void do_substr(struct string *tresult, struct string **result,
     } else
         from = 1;
 
-    if (twoexp->exp2) {
+    /* The single-position syntax (:expr:) shares one parsed bound. */
+    if (twoexp->exp1 && twoexp->exp1 == twoexp->exp2)
+        to = from;
+    else if (twoexp->exp2) {
         to = calc_intexp(twoexp->exp2);
         if (to < 0) to = tresult->len + to + 1;
     } else
