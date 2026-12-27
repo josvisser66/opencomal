@@ -24,6 +24,11 @@ pdcexp.obj +
 pdcext.obj +
 pdcmod.obj +
 pdcbyte.obj +
+pdccomp.obj +
+pdcenc.obj +
+pdcdec.obj +
+pdcvm.obj +
+pdcdis.obj +
 pdcmsdos.obj
 ..\bin\ocomtest.exe
 

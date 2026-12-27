@@ -8,7 +8,8 @@ OBJ=	pdcpars.obj	pdcmain.obj	pdcmisc.obj	pdccmd.obj 	\
 	pdcfree.obj	pdccloop.obj	pdcexp.obj	pdcmem.obj	\
 	pdcsqash.obj	pdcstr.obj	pdcprog.obj	pdcext.obj	\
 	pdcseg.obj	pdclex.obj	pdcval.obj	pdcmsdos.obj	\
-	pdcrun.obj	pdcmod.obj	pdcbyte.obj	\
+	pdcrun.obj	pdcmod.obj	pdcbyte.obj \
+	pdccomp.obj pdcenc.obj pdcdec.obj pdcvm.obj pdcdis.obj	\
 	pdctests.obj	pdcdsys.obj
 
 COPTS=-c -DOS_MSDOS -ml -w-pro -DYY_NO_UNISTD_H

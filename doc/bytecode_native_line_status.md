@@ -34,6 +34,9 @@ instructions have been removed.
 
 ## Source and file dependencies
 
+- CRUN and CLIST share the OCB1 decoder. CLIST releases its temporary
+  unit after listing. A suspended CRUN retains its own unit for CON.
+  The [component guide](bytecode.md#source-files) maps the source files.
 - CRUN obtains declarations, source locations, formatted lines, parameter
   modes, DATA entry points and code from the image. Editing the original
   source at the prompt invalidates it. SYS obfuscate acts on source when
@@ -56,7 +59,9 @@ zero entries into `exec_line`, `exec_call` and `calc_exp`. The test build
 checks that cleanup releases all direct compiler and VM allocations.
 The trapped-store test also measures live memory during execution.
 The empty-loop test injects an escape and checks the resumed counters.
-The benchmark programs also run as strict saved images. Use
+The benchmark programs also run as strict saved images.
+`make -C src test_clist` checks the listing of the recursive factorial
+example and compares CSAVE bytes before and after CLIST. Use
 `make -C src bench` for optimized timings and `make -C src profile_vm`
 for instruction and symbol lookup counts.
 

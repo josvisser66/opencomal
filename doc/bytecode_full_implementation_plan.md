@@ -139,12 +139,12 @@ boundary between VM execution and shared runtime services.
   and indexing overhead. Keep interrupt polling and source diagnostics
   correct. Rerun the full semantic suite and record before/after results.
 
-### 8. Separate compiler and VM components
+### 8. Separate compiler and VM components (complete)
 
-- [ ] Split instruction definitions, compilation, image encoding and
+- [x] Split instruction definitions, compilation, image encoding and
   decoding, execution and disassembly into focused files. Document
   ownership and share opcode metadata between the components.
-- [ ] Preserve execution and CLIST behavior through the split. Check all
+- [x] Preserve execution and CLIST behavior through the split. Check all
   supported builds and the saved-image tests.
 
 ### 9. Make VM execution the default
@@ -171,6 +171,39 @@ Update the milestone checkboxes, date, compatibility inventory and newest
 session entry with changes, evidence and the next concrete step.
 
 ## Session log
+
+### 2026-12-27 (Compiler and VM components)
+
+Milestone 8 is complete. The [component guide](bytecode.md#source-files)
+maps the new files and describes ownership from compilation to cleanup.
+
+- `pdcops.h` defines the 91 opcode numbers, names and operand counts.
+  The compiler looks up arity at emission. CLIST, TRACE and the profiler
+  use the same names.
+- `pdccomp.c` lowers programs, external segments and calls made during
+  STOP. It also emits the delayed DATA ranges. `pdcenc.c` serializes
+  the completed compiler tables.
+- `pdcdec.c` reads the directory and decodes a unit for either `pdcvm.c`
+  or `pdcdis.c`. The VM owns execution and suspension. CLIST owns a
+  separate temporary unit. The test build counts allocations across
+  all bytecode files.
+- Compared COMPILE, CSAVE and CLIST on macOS against ffb1646 for all
+  140 programs under samples/tests, samples/vm and samples/bench. Every
+  OCB1 1.6 image and listing matched byte for byte. `make -C src test_clist`
+  checks the factorial listing and image preservation on every VM test run.
+
+Built the native and default-system interpreter and runtime, test,
+benchmark and profile binaries on macOS and Linux. Both platforms passed
+115 ordinary tests and 140 strict saved-image runs with balanced stacks
+and zero interpreter entries. All 115 differential cases matched in both
+orders with no skips. macOS passed `--asan-repeat 2`. Linux ran the full
+suite with GCC `-O2` and a focused set of 27 saved-image cases with
+AddressSanitizer. The historical DOS and Win32 build lists were updated
+without running those toolchains.
+
+Next, add an opt-in VM mode to `opencomalrun` for .sq programs. Compare
+output, errors and source locations with the current launcher before
+changing the default (milestone 9).
 
 ### 2026-12-27 (Execution performance)
 

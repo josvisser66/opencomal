@@ -10,6 +10,10 @@
 
 /* Line execution routines header file */
 
+/* Validation failures transfer control to ERRBUF via longjmp. */
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+_Noreturn
+#endif
 extern void run_error(int error, char *s, ...);
 
 extern void exec_call(struct expression *exp, int calltype, void **result,

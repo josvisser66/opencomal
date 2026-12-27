@@ -1,7 +1,7 @@
 # OpenComal Bytecode Architecture And Maintenance Guide
 
 Status: active implementation
-Primary source: `src/pdcbyte.c`
+Public interface: [pdcbyte.h](../src/pdcbyte.h)
 Plan tracker: `doc/bytecode_full_implementation_plan.md`
 Execution inventory: `doc/bytecode_native_line_status.md`
 
@@ -23,15 +23,41 @@ The bytecode subsystem uses these commands in [pdccmd.c](../src/pdccmd.c).
 The [test harness](../src/pdctests.c) can also save the image, discard
 the parsed program and reload the bytes before calling `bytecode_run()`.
 
+### Source files
+
+| Component | Responsibility |
+| --- | --- |
+| [pdcbyte.c](../src/pdcbyte.c) | COMPILE, CSAVE, invalidation, opcode lookup and optional counters |
+| [pdcops.h](../src/pdcops.h) | Opcode numbers, mnemonics, operand counts, flags and the in-memory instruction |
+| [pdccomp.c](../src/pdccomp.c) | Declaration discovery, code emission, branch patching, DATA expressions and external segment compilation |
+| [pdccomp.h](../src/pdccomp.h) | The compiler tables that the encoder reads |
+| [pdcimage.h](../src/pdcimage.h) | OCB1 layout constants, encoded buffers, decoded units and internal interfaces |
+| [pdcenc.c](../src/pdcenc.c) | Section order, field encoding, alignment and image assembly |
+| [pdcdec.c](../src/pdcdec.c) | Common header and section decoding, symbol and source reconstruction, and unit cleanup |
+| [pdcvm.c](../src/pdcvm.c) | CRUN, CON, suspended inspection, dispatch, stacks and unwinding |
+| [pdcdis.c](../src/pdcdis.c) | CLIST formatting of decoded sections, signatures and instructions |
+
 ## 3. Environment Ownership Model
 
-`struct comal_env` owns the OCB1 bytes in `bytecode_data` and
-`bytecode_size` and an optional `vm` for a running or suspended program.
-The VM owns a decoded main unit. Each `bc_unit` owns its instructions,
-constants, strings, identifiers, routines, source records and DATA table.
-Each routine has a minimal declaration header for symbol services. A
-`BC_SOURCE_LINE` record supplies the line number and formatted text to
-diagnostics. Neither requires the parser's statements or expressions.
+The compiler owns the temporary `bc_program` and borrows parsed lines and
+identifier records. `bc_encode` reads those tables and returns a `bc_buf`
+that owns a separate byte array. COMPILE transfers that array to
+`comal_env.bytecode_data` and records its length in `bytecode_size`.
+External calls and direct calls during STOP release their temporary
+images with `bc_buf_free` after decoding.
+
+`bc_decode_unit` fills a zero-initialized `bc_unit`. CRUN and CLIST use
+the same decoder. The unit owns its section directory, code, constants,
+strings, identifier table, routines, source records and DATA entries.
+The identifier table borrows handles from the interner. Routines provide
+minimal declaration headers for symbol services. `BC_SOURCE_LINE` records
+provide line numbers and formatted text for diagnostics.
+
+CLIST releases its temporary unit with `bc_free_unit` after printing.
+The environment retains a running or suspended `vm`, which owns the main
+unit. A static external belongs to its declaring routine's unit. A dynamic
+external belongs to its call frame. Unit cleanup releases cached units
+and STATIC storage. The original image may be discarded independently.
 
 `bytecode_invalidate(env)` discards the cached image when source changes.
 At the prompt, editing also discards any suspended execution. An active
@@ -57,7 +83,7 @@ External segments use the same compiler after a segment scan.
 
 ## 5. OCB1 Container As Implemented
 
-Current section kind IDs in `src/pdcbyte.c`:
+[pdcimage.h](../src/pdcimage.h) defines the following section kind IDs.
 
 - `BC_SEC_STRINGS = 1`
 - `BC_SEC_IDS = 2`
@@ -289,14 +315,18 @@ RUN command at the prompt still starts the interpreter.
 
 ### 9.1 When Adding A New Opcode
 
-Do all of the following in one change:
-
-1. Add opcode constant in `src/pdcbyte.c`.
-2. Add compiler emission path (statement and/or expression lowering).
-3. Add VM dispatch semantics in `bc_exec_seq(...)`.
-4. Add readable name in `bc_opcode_name(...)`.
-5. Ensure `CLIST` output stays understandable for that opcode.
-6. Add/extend focused tests (or targeted `opencomal_tests --diff` cases).
+1. Add the mnemonic, encoded number and operand count to `BC_OPCODES`
+   in [pdcops.h](../src/pdcops.h). This generates the `BC_OP_*` constants
+   and the lookup table used by emission, TRACE, CLIST and profiling.
+   Arity counts operand fields. Stack effects depend on the operation.
+2. Emit the instruction in `pdccomp.c` with `bc_code_emit`. Supply flags
+   and three operand fields, using zero for unused fields. The emitter
+   looks up arity. CLIST displays the arity stored in the image.
+3. Implement dispatch in `bc_exec_seq` in `pdcvm.c`. Include error,
+   suspension and cleanup paths where needed.
+4. Format any operand details in `bc_opcode_detail` in `pdcdis.c`.
+5. Add tests for the instruction and its observable effects. Review
+   image compatibility before changing existing encodings.
 
 ### 9.2 When Adding A Language Construct
 
@@ -317,22 +347,15 @@ Do all of the following:
 
 ## 10. Validation Expectations
 
-Minimum validation gate per bytecode change:
+Build with `make -C src` and run `make -C src tests`. The latter includes
+the strict checks in section 11 and `make -C src test_clist`. The CLIST
+test compiles `recurse.lst`, checks the header, routine and instruction
+details, and compares CSAVE bytes before and after listing.
 
-- `make -C src`
-- `bin/opencomal_tests samples/tests`
-
-When touching test harness:
-
-- `make -C src test_build`
-
-When performance-sensitive:
-
-- `make -C src bench` and `make -C src profile_vm` (section 13)
-
-When runtime/error-sensitive:
-
-- `bin/opencomal_tests samples/tests --asan-repeat <n>`
+Run `bin/opencomal_tests samples/tests --diff-all` and repeat with
+`--crun-first` for both execution orders. Use `--asan-repeat 2` for
+lifetime and error handling changes. For performance changes run
+`make -C src bench` and `make -C src profile_vm` (section 13).
 
 ## 11. Verifying interpreter independence
 
@@ -350,7 +373,8 @@ and requires exactly one escape suspension. A trapped error can unwind several f
 without a normal return. Keep deep recursion tests under `samples/vm` so the
 recursive interpreter never runs them as part of the differential suite.
 
-The native test build also counts direct compiler and VM allocations.
+The native test build instruments all bytecode translation units together
+so allocations and releases can occur in different components.
 Each run must release them all by the time `prog_new` finishes. Run
 `bin/opencomal_tests samples/vm --vm-only --check-retained targettrap.lst`
 to check for growth before cleanup. The same STOP executes after one

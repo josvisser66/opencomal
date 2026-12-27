@@ -8,10 +8,14 @@
 # License. See doc/LICENSE for more information.
 #
 
+BYTECODE_SRC=pdcbyte.c pdccomp.c pdcenc.c pdcdec.c pdcvm.c pdcdis.c
+BYTECODE_OBJ=$(BYTECODE_SRC:.c=.o)
+BYTECODE_TEST_OBJ=$(BYTECODE_SRC:.c=_test.o)
+
 SOURCES=lex.yy.c pdccloop.c pdccmd.c pdcenv.c pdcexec.c pdcexp.c pdcext.c \
 	pdcfree.c pdcid.c pdclexs.c pdclinux.c pdclist.c pdcmain.c pdcmem.c \
 	pdcmisc.c pdcpars.tab.c pdcparss.c pdcprog.c pdcrun.c pdcscan.c \
-	pdcseg.c pdcsqash.c pdcstr.c pdcsym.c pdcval.c pdcmod.c pdcbyte.c \
+	pdcseg.c pdcsqash.c pdcstr.c pdcsym.c pdcval.c pdcmod.c $(BYTECODE_SRC) \
 	pdctests.c
 DEPS=$(SOURCES:.c=.d)
 
@@ -20,22 +24,23 @@ TARG1D=../bin/opencomal_defsys
 OBJ1=pdcpars.tab.o lex.yy.o pdcmain.o pdcmisc.o pdccmd.o  pdclexs.o  \
 	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
 	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
-	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdcbyte.o
+	pdcseg.o pdcval.o pdccloop.o pdcmod.o $(BYTECODE_OBJ)
 
 TARG2=../bin/opencomalrun
 TARG2D=../bin/opencomalrun_defsys
 OBJ2=pdcmain.o pdcmisc.o \
 	pdcid.o  pdcscan.o pdcenv.o pdcsym.o pdcexec.o pdcfree.o \
 	pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o pdcseg.o \
-	pdcval.o pdcrun.o pdcmod.o pdcbyte.o
+	pdcval.o pdcrun.o pdcmod.o $(BYTECODE_OBJ)
 
 DSYS=pdcdsys.o pdcposix.o
 
 TARG3=../bin/opencomal_tests
-OBJ3=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o  \
+TEST_COMMON=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o  \
 	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
 	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
-	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdcbyte_test.o
+	pdcseg.o pdcval.o pdccloop.o pdcmod.o
+OBJ3=$(TEST_COMMON) $(BYTECODE_TEST_OBJ)
 BENCH=../bin/opencomal_bench
 PROFILER=../bin/opencomal_profile
 TARGETS=$(TARG1) $(TARG2) $(TARG1D) $(TARG2D) $(TARG3) $(BENCH) $(PROFILER)
@@ -67,7 +72,7 @@ endif
 # C compiler
 LDOPTS=-lm $(OSLDOPTS)
 
-.PHONY: all tests test_build test_vm buildinfo dosprep almostclean clean
+.PHONY: all tests test_build test_vm test_clist buildinfo dosprep almostclean clean
 
 %.o: %.c
 	$(CC) $(COPTS) -o $@ $<
@@ -85,7 +90,10 @@ tests: test_vm
 PROMPT_IO_TESTS=end1.lst stop1.lst stop2.lst 'eof()1.lst' random1.lst selin1.lst \
 		selout1.lst sysinout.lst write1.lst
 
-test_vm: test_build
+test_clist: $(TARG1D)
+	sh test_clist.sh $(TARG1D)
+
+test_vm: test_build test_clist
 	$(TARG3) ../samples/tests --diff $(PROMPT_IO_TESTS) recurse.lst run1.lst \
 		ref1.lst ref2.lst name1.lst logop1.lst externa6.lst readslice.lst \
 		targets.lst subbounds.lst foritem.lst ioindex.lst loopstate.lst
@@ -103,7 +111,7 @@ test_build: $(TARG3)
 
 # Compile directly from source so sanitizer, profile and timing builds never
 # share object files. Only the profile binary counts dispatches and searches.
-BENCH_SRC=$(subst pdcbyte_test.c,pdcbyte.c,$(patsubst %.o,%.c,$(OBJ3) $(DSYS)))
+BENCH_SRC=$(TEST_COMMON:.o=.c) $(BYTECODE_SRC) $(DSYS:.o=.c)
 BENCH_FLAGS=$(filter -DOS_% -I%,$(COPTS)) -O3 -DBC_BENCHMARK
 BENCH_ITERATIONS=5
 
@@ -135,8 +143,9 @@ $(TARG2): $(OBJ2) $(OS)
 $(TARG2D): $(OBJ2) $(DSYS)
 	$(CC) $(PROFILE) -o $(TARG2D) $(OBJ2) $(DSYS) $(LDOPTS)
 
-# Instrument the compiler and VM only in the native test executable.
-pdcbyte_test.o: pdcbyte.c pdctestmem.h pdcbyte.d
+# An allocation can be released by another bytecode component. Instrument
+# all of them together, only for the native test executable.
+$(BYTECODE_TEST_OBJ): %_test.o: %.c pdctestmem.h %.d
 	$(CC) $(COPTS) -DTEST_VM_ALLOCATIONS -include pdctestmem.h -o $@ $<
 
 $(TARG3): $(OBJ3) $(DSYS)

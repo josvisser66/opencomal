@@ -8,7 +8,10 @@
  * License. See doc/LICENSE for more information.
  */
 
-/* OpenComal bytecode compiler */
+/* Bytecode commands and run observation for the rest of OpenComal. */
+
+#ifndef PDCBYTE_H
+#define PDCBYTE_H
 
 /* Optional observation of a compiled run, including indirect legacy calls. */
 struct bc_run_stats {
@@ -48,3 +51,5 @@ extern void bytecode_run(void);
 extern int bytecode_continue(void);
 
 extern void bytecode_cancel(struct comal_env *env);
+
+#endif

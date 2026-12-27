@@ -2,7 +2,7 @@
 set -eu
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-SRC_BYTE="$ROOT_DIR/src/pdcbyte.c"
+SRC_BYTE="$ROOT_DIR/src/pdccomp.c"
 SRC_EXEC="$ROOT_DIR/src/pdcexec.c"
 SRC_EXP="$ROOT_DIR/src/pdcexp.c"
 OUT_FILE="$ROOT_DIR/doc/bytecode_unsupported_report.md"
@@ -154,7 +154,7 @@ comm -23 "$EXPR_INTERP" "$EXPR_BC" > "$EXPR_MISSING"
   echo "Generated on: $(date -u '+%Y-%m-%d %H:%M:%SZ')"
   echo
   echo "Source snapshots:"
-  echo "- \`src/pdcbyte.c\`"
+  echo "- \`src/pdccomp.c\`"
   echo "- \`src/pdcexec.c\`"
   echo "- \`src/pdcexp.c\`"
   echo
