@@ -130,12 +130,12 @@ boundary between VM execution and shared runtime services.
 - [x] Check expected results independently of engine agreement. Include
   END, STOP and CON at the prompt and tests for memory retained on errors.
 
-### 7. Execution performance
+### 7. Execution performance (complete)
 
-- [ ] Benchmark optimized builds separately from sanitizer builds.
+- [x] Benchmark optimized builds separately from sanitizer builds.
   Track compilation and execution time for integer loops, indexed
   updates, scalar calls and bigstr. Profile dispatch and symbol lookup.
-- [ ] Use the measurements to reduce repeated loop work, variable lookup
+- [x] Use the measurements to reduce repeated loop work, variable lookup
   and indexing overhead. Keep interrupt polling and source diagnostics
   correct. Rerun the full semantic suite and record before/after results.
 
@@ -165,12 +165,70 @@ suite and `bin/opencomal_tests samples/tests --diff-all`. Exercise migrated
 cases in strict VM mode as well. Track skipped tests explicitly. Compare
 known expected outputs and diagnostic locations where RUN has a known bug.
 Run repeated AddressSanitizer checks for lifetime or unwinding changes.
-Use the bigstr benchmark when tuning performance.
+Use `make -C src bench` and `make -C src profile_vm` when tuning performance.
 
 Update the milestone checkboxes, date, compatibility inventory and newest
 session entry with changes, evidence and the next concrete step.
 
 ## Session log
+
+### 2026-12-27 (Execution performance)
+
+Milestone 7 is complete. The first profile of `intloop` showed 13 of
+19 dispatches per iteration devoted to FOR control. `indexed` created
+1,001,000 index frames and performed 2,002,505 symbol searches.
+
+- OCB1 1.6 replaces the FOR comparison and update sequences with
+  FOR_TEST and FOR_NEXT. Each activation stores one checked counter
+  location, typed limit and signed step per loop. The body can still
+  modify the counter and the VM polls between dispatches even for
+  empty loops. Recompile older images.
+- Each environment keeps eight local variable entries. The VM verifies
+  the identifier on every hit and falls back to ordinary scope lookup
+  on a miss. A single integer literal or scalar integer subscript can
+  use the shared bounds check without an index frame. TRACE, NAME,
+  calls and compound index expressions retain the full instruction path.
+- `make -C src bench BENCH_ITERATIONS=11` measures elapsed time.
+  `make -C src profile_vm` counts instructions and symbol searches
+  separately. See the [runtime guide](bytecode.md#13-measuring-vm-performance)
+  for workload sizes and timing boundaries.
+
+The baseline used f7bfc5f with the new benchmark harness. Both builds
+used Apple Clang 21 with `-O3` on macOS arm64, without sanitizers,
+allocation tracking or profiling. The table gives medians of 11 runs
+after one warmup per workload. Each pair is before → after. CRUN
+includes image decoding. COMPILE times are short enough that small
+differences should be treated cautiously.
+
+| Workload | RUN (ms) | COMPILE (µs) | CRUN (ms) | CRUN speedup |
+| --- | ---: | ---: | ---: | ---: |
+| Integer loop | 74.389 → 75.067 | 40 → 38 | 175.040 → 62.991 | 2.78× |
+| Indexed updates | 65.852 → 67.105 | 49 → 49 | 137.748 → 45.822 | 3.01× |
+| Scalar calls | 165.830 → 165.380 | 45 → 43 | 96.126 → 71.580 | 1.34× |
+| bigstr | 82.300 → 82.129 | 70 → 77 | 90.945 → 58.212 | 1.56× |
+
+The separate profile counted these events during one CRUN. The indexed
+workload now creates zero index frames. Scalar calls still search for
+bindings that can override a statically known function.
+
+| Workload | Dispatches | Calls to `sym_search` |
+| --- | ---: | ---: |
+| Integer loop | 19,000,032 → 7,000,025 | 2,000,006 → 2 |
+| Indexed updates | 13,036,045 → 3,510,531 | 2,002,505 → 2 |
+| Scalar calls | 5,200,029 → 2,800,022 | 1,200,005 → 600,002 |
+| bigstr | 7,078,258 → 3,932,516 | 1,048,691 → 3 |
+
+Built the native and default-system binaries. `make -C src tests`
+passed, including 140 strict saved-image runs with balanced stacks
+and zero interpreter entries. All 115 differential cases matched in
+both orders with no skips and also passed in the optimized build.
+Both `--asan-repeat 2` passes finished cleanly. Verified CLIST and
+TRACE on consecutive CRUNs. The new loopstate and poll tests check
+counter changes through REF, lookup collisions, delayed subscripts,
+ERRLINE and escape during an empty loop.
+
+Next, separate instruction metadata, compiler, image handling, VM and
+disassembly while preserving the saved-image and CLIST checks (milestone 8).
 
 ### 2026-12-27 (Independent execution tests)
 

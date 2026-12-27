@@ -33,6 +33,7 @@ PUBLIC int id_eql(struct id_rec *id1, struct id_rec *id2) {
  */
 
 PRIVATE struct id_rec *id_create(char *name) {
+    static unsigned int next_slot;
     struct id_rec *work;
     long l;
 
@@ -43,6 +44,7 @@ PRIVATE struct id_rec *id_create(char *name) {
     work = GETCORE(MISC_POOL, struct id_rec);
     work->left = work->right = NULL;
     work->id_name = my_strdup(MISC_POOL, name);
+    work->var_slot = next_slot++ % LOCAL_VAR_SLOTS;
 
     switch (work->id_name[l - 1]) {
         case '#':

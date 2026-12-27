@@ -2,7 +2,7 @@
 
 ## What runs in the VM
 
-CRUN decodes OCB1 1.5. A single dispatch loop runs main, module
+CRUN decodes OCB1 1.6. A single dispatch loop runs main, module
 initializers, local and exported routines, external segments, callbacks
 and delayed expressions. RESOLVE chooses the binding before the first
 argument runs. The signature selects value, REF, NAME, PROC or FUNC
@@ -17,7 +17,13 @@ and DATA expressions across calls, error handling and suspension.
 Assignment, REF, FOR, INPUT and READ share checked storage references.
 Array indices are checked in order before later subscripts run. A FOR
 counter can be a numeric array element. Its index expressions run once
-per loop entry. Both engines evaluate a single-position substring bound
+per loop entry. FOR_TEST checks entry and FOR_NEXT increments and branches.
+Both return to the dispatcher for interrupt polling. A single literal or
+scalar integer subscript can use the same checked offset directly. More
+complex expressions retain an index frame. Local variable lookups verify
+identifier identity in the current activation before using a cached entry.
+
+Both engines evaluate a single-position substring bound
 once and explicit lower and upper bounds separately.
 
 The compiler emits the operands of SYS, formatted and file PRINT, INPUT,
@@ -49,8 +55,12 @@ compiler output, reloads the bytes, then checks for empty stacks and
 zero entries into `exec_line`, `exec_call` and `calc_exp`. The test build
 checks that cleanup releases all direct compiler and VM allocations.
 The trapped-store test also measures live memory during execution.
+The empty-loop test injects an escape and checks the resumed counters.
+The benchmark programs also run as strict saved images. Use
+`make -C src bench` for optimized timings and `make -C src profile_vm`
+for instruction and symbol lookup counts.
 
-All 114 programs in samples/tests run under `--diff-all`. Each engine
+All 115 programs in samples/tests run under `--diff-all`. Each engine
 gets a fresh process and copies of the same programs and libraries.
 `make -C src test_vm` checks the prompt and file tests in both execution
 orders. Expected transcripts cover END, STOP, CON, file operations and

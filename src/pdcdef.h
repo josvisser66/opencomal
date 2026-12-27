@@ -43,10 +43,14 @@ enum VAL_TYPE {
 };
 
 
+/* Direct-mapped local variables. A slot is only a hint, never an identity. */
+#define LOCAL_VAR_SLOTS 8
+
 struct id_rec {
     struct id_rec *left;
     struct id_rec *right;
     enum VAL_TYPE type;
+    unsigned int var_slot;
     char *id_name;
 };
 
@@ -115,6 +119,7 @@ struct sym_env {
     struct sym_env *aliasenv;
     int closed;
     struct sym_item *itemroot;
+    struct sym_item *local_vars[LOCAL_VAR_SLOTS];
     char *name;
     struct comal_line *curproc;
     struct bc_routine *compiled;

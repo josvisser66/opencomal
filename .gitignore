@@ -5,6 +5,8 @@ bin/opencomal_defsys
 bin/opencomalrun
 bin/opencomalrun_defsys
 bin/opencomal_tests
+bin/opencomal_bench
+bin/opencomal_profile
 *.exe
 *.EXE
 *.o

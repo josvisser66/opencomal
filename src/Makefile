@@ -36,7 +36,9 @@ OBJ3=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o  \
 	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
 	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
 	pdcseg.o pdcval.o pdccloop.o pdcmod.o pdcbyte_test.o
-TARGETS=$(TARG1) $(TARG2) $(TARG1D) $(TARG2D) $(TARG3)
+BENCH=../bin/opencomal_bench
+PROFILER=../bin/opencomal_profile
+TARGETS=$(TARG1) $(TARG2) $(TARG1D) $(TARG2D) $(TARG3) $(BENCH) $(PROFILER)
 
 # Determine the operating system
 UNAME_S := $(shell uname -s)
@@ -86,7 +88,7 @@ PROMPT_IO_TESTS=end1.lst stop1.lst stop2.lst 'eof()1.lst' random1.lst selin1.lst
 test_vm: test_build
 	$(TARG3) ../samples/tests --diff $(PROMPT_IO_TESTS) recurse.lst run1.lst \
 		ref1.lst ref2.lst name1.lst logop1.lst externa6.lst readslice.lst \
-		targets.lst subbounds.lst foritem.lst ioindex.lst
+		targets.lst subbounds.lst foritem.lst ioindex.lst loopstate.lst
 	$(TARG3) ../samples/tests --diff --crun-first $(PROMPT_IO_TESTS)
 	$(TARG3) ../samples/tests --vm-only ../samples/tests/*.lst
 	$(TARG3) ../samples/vm --vm-only deepcalls.lst frames.lst scopes.lst loops.lst \
@@ -94,9 +96,28 @@ test_vm: test_build
 		arguments.lst binderrors.lst delayed.lst deepnames.lst handles.lst signatures.lst bindstop.lst \
 		modules.lst dataexpr.lst segments.lst ioorder.lst targetstop.lst
 	$(TARG3) ../samples/vm --vm-only --check-retained targettrap.lst
-	$(TARG3) ../samples/vm --vm-only --escape suspend.lst
+	$(TARG3) ../samples/vm --vm-only --escape suspend.lst poll.lst
+	$(TARG3) ../samples/bench --vm-only ../samples/bench/*.lst
 
 test_build: $(TARG3)
+
+# Compile directly from source so sanitizer, profile and timing builds never
+# share object files. Only the profile binary counts dispatches and searches.
+BENCH_SRC=$(subst pdcbyte_test.c,pdcbyte.c,$(patsubst %.o,%.c,$(OBJ3) $(DSYS)))
+BENCH_FLAGS=$(filter -DOS_% -I%,$(COPTS)) -O3 -DBC_BENCHMARK
+BENCH_ITERATIONS=5
+
+$(BENCH) $(PROFILER): $(BENCH_SRC) $(wildcard *.h) pdcpars.tab.h Makefile
+	$(CC) $(BENCH_FLAGS) $(if $(filter $(PROFILER),$@),-DBC_PROFILE) -o $@ $(BENCH_SRC) -lm
+
+.PHONY: bench profile_vm
+bench: $(BENCH)
+	$(BENCH) ../samples/bench --bench $(BENCH_ITERATIONS)
+	$(BENCH) ../samples/tests --bench-bigstr $(BENCH_ITERATIONS)
+
+profile_vm: $(PROFILER)
+	$(PROFILER) ../samples/bench --bench 1
+	$(PROFILER) ../samples/tests --bench-bigstr 1
 
 .depend:
 	makedepend -f .depend *.c *.y *.l

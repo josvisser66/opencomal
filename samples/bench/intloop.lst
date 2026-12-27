@@ -1,0 +1,6 @@
+10 // Count integer additions and check the final FOR counter.
+20 total#:=0
+30 FOR i#:=1 TO 1000000 DO
+40   total#:+1
+50 ENDFOR i#
+60 SYS assert, total#=1000000, i#=1000001

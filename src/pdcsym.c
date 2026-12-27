@@ -12,6 +12,9 @@
 
 #include "pdcglob.h"
 #include "pdcsym.h"
+#ifdef BC_PROFILE
+#include "pdcbyte.h"
+#endif
 #include "pdcid.h"
 #include "pdcstr.h"
 #include "pdcmisc.h"
@@ -36,6 +39,7 @@ PUBLIC struct sym_env *sym_newenv(int closed, struct sym_env *prev,
     work->aliasenv = alias;
     work->closed = closed;
     work->itemroot = NULL;
+    memset(work->local_vars, 0, sizeof(work->local_vars));
     work->name = my_strdup(RUN_POOL, name);
     work->curproc = curproc;
 
@@ -108,6 +112,8 @@ PUBLIC struct sym_item *sym_enter(struct sym_env *env, struct id_rec *id,
 
     work->next = env->itemroot;
     env->itemroot = work;
+    if (type == S_VAR && !env->aliasenv)
+        env->local_vars[id->var_slot] = work;
 
     return work;
 }
@@ -130,7 +136,12 @@ PRIVATE struct sym_item *search_horse(struct sym_env *env,
                   "Searching Symbol %s (type %d) in table %p",
                   id->id_name, type, env);
 
-    while (work && !(work->id == id && work->symtype == type)) {
+    while (work) {
+#ifdef BC_PROFILE
+        bytecode_profile.probes++;
+#endif
+        if (work->id == id && work->symtype == type)
+            break;
         if (comal_debug)
             my_printf(MSG_DEBUG, 1, "  Examining symbol %s",
                       work->id->id_name);
@@ -162,6 +173,9 @@ PUBLIC struct sym_item *sym_search(struct sym_env *env, struct id_rec *id,
                                    enum SYM_TYPE type) {
     struct sym_item *ret;
 
+#ifdef BC_PROFILE
+    bytecode_profile.searches++;
+#endif
     for (;;) {
         ret = search_horse(env, id, type);
         if (ret || env->closed)

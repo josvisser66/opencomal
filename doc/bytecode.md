@@ -76,7 +76,7 @@ Instruction encoding is fixed-width (`BC_INSTR_SIZE = 16` bytes):
 - `flags: u16`
 - `op0/op1/op2: u32`
 
-Version 1.5 changes the instruction encoding for storage and FOR loops.
+Version 1.6 changes FOR instructions and the routine loop count.
 Recompile older images. The section IDs and record sizes are unchanged.
 PARAMS and ROUTINES each start with a 32-bit count. Each 8-byte PARAMS
 entry contains a 32-bit IDS index, a 16-bit mode (0 value, 1 REF, 2 NAME,
@@ -84,7 +84,7 @@ entry contains a 32-bit IDS index, a 16-bit mode (0 value, 1 REF, 2 NAME,
 stores an identifier, kind (0 main, 1 procedure, 2 function, 3 module),
 result type, CLOSED flag, parent, parameter slice, half-open code range,
 export flag, linkage (0 local, 1 static external, 2 dynamic external),
-temporary count and source declaration line. Routine zero is main. Its
+FOR loop count and source declaration line. Routine zero is main. Its
 parent is 0xffffffff. Every other parent precedes the child.
 `bc_load_routines` checks parents, ranges and parameter slices for CRUN
 and CLIST. CLIST shows signatures, ranges, parents, exports and linkage.
@@ -147,14 +147,26 @@ uses storage shared by the declaration for this run. Unqualified IMPORT
 starts with the lexical parent. Named IMPORT searches the dynamic chain.
 Re-importing an alias preserves the original storage location.
 
+Each symbol environment holds eight slots for local variable bindings.
+Interning an identifier assigns it a slot. Entering a variable updates
+that slot in the declaring environment. The VM checks the identifier
+itself before using the entry. A collision, an alias environment or a
+nonlocal lookup uses the regular symbol search. No cached binding
+outlives its activation. Debug mode retains the full search trace.
+
 ### Storage references and FOR
 
 TARGET takes an identifier and a rank. A bare variable yields a V_REF
-immediately. An indexed target checks the rank before its first subscript,
-then uses the same BC_INDEX frame as expression reads and REF arguments.
-Each ARG_END checks one dimension and updates the running element offset.
-INDEX_END finishes a target and pushes its reference. For an expression
-or REF argument, CALL finishes the index and loads or binds the location.
+immediately. An indexed target checks the rank before its first subscript.
+Reads, targets and REF arguments use the same bounds and offset checks.
+For a single integer literal or scalar integer variable the VM can resolve
+the element directly once it knows the identifier denotes an array.
+Instruction tracing disables this shortcut.
+
+Other subscripts use a BC_INDEX frame. Each ARG_END checks one dimension
+and updates the running element offset before the next expression. INDEX_END
+finishes a target and pushes its reference. For an expression or REF
+argument, CALL finishes the index and loads or binds the location.
 
 STORE consumes a value and a checked reference. Plain assignment evaluates
 the value first. Compound assignment reads the left side, evaluates the
@@ -168,12 +180,18 @@ in `s$(:f#:)` runs once. The two bounds in `s$(f#:f#)` run independently.
 CHECK_INT converts the lower bound before the upper expression can run.
 The single-character fast path uses the resulting positions.
 
-Both forms of FOR capture their numeric counter with FOR_VAR before
-evaluating the start expression. Each activation has three temporary
-slots per loop. FOR_LOAD and FOR_STORE use the saved variable or element
-reference. FOR_LIMIT and FOR_STEP convert to its type and save the other
-two slots. LOAD_TEMP supplies the limit and step. A zero step after
+Both forms of FOR use one `bc_for_state` per loop per activation.
+FOR_VAR captures the checked numeric location before the start expression.
+FOR_STORE writes the start. FOR_LIMIT and FOR_STEP save the converted
+limit and signed step in that order. A zero step after
 conversion raises FOR_ERR at the FOR statement.
+
+FOR_TEST branches past an empty loop. FOR_NEXT reads the current counter
+from storage, increments it and branches to the body if still in range.
+Both instructions carry the branch target in op0 and the loop slot in op1.
+The body can change the counter through REF. The last increment remains
+visible after exit. Each back edge returns to dispatch, so the VM polls
+for interrupts even in a loop with no body.
 
 ### Unwinding
 
@@ -310,7 +328,7 @@ When touching test harness:
 
 When performance-sensitive:
 
-- `bin/opencomal_tests samples/tests --bench-bigstr <n>`
+- `make -C src bench` and `make -C src profile_vm` (section 13)
 
 When runtime/error-sensitive:
 
@@ -368,3 +386,34 @@ runs execute commands from SYSIN at STOP and after program completion.
 The STOP tests inspect suspended state and resume with CON. The END test
 requires the prompt to reject CON with error 40. Missing input at a
 suspension fails the test.
+
+## 13. Measuring VM performance
+
+```sh
+make -C src bench BENCH_ITERATIONS=11
+make -C src profile_vm
+```
+
+The first target builds `bin/opencomal_bench` with `-O3`. The second
+builds `bin/opencomal_profile` with counters enabled. Both compile from
+source independently of the sanitizer objects and allocation checks.
+Use the timing build for elapsed times and the profile build for counts.
+
+`--bench` measures each program in `samples/bench`. The workloads cover
+one million integer additions in a FOR loop, 500,000 indexed updates
+and 200,000 scalar function calls. `--bench-bigstr` selects the existing
+string test in `samples/tests`. Each program checks its own result.
+The harness alternates engine order and reports the median for each
+phase over five iterations by default. A failed execution fails the
+benchmark.
+
+A monotonic clock measures RUN, COMPILE and CRUN separately. The clock
+starts after fixture setup, program loading and indentation recovery.
+COMPILE includes scanning and image construction. CRUN includes decoding,
+execution and runtime cleanup. Child startup and fixture copying are
+outside the measurement.
+
+The profile counts dispatched instructions by opcode, calls to `sym_search`,
+symbols examined by lookup, local variable hits and BC_INDEX frames
+during CRUN. The [implementation plan](bytecode_full_implementation_plan.md)
+records the measurements for milestone 7.

@@ -1,0 +1,9 @@
+10 // Even with no body the FOR back edge must poll and resume exactly once.
+20 TRAP ESC-
+30 FOR i#:=1 TO 256 DO
+40 ENDFOR i#
+50 TRAP ESC+
+60 FOR j#:=256 DOWNTO 1 DO
+70 ENDFOR j#
+80 SYS assert, i#=257, j#=0
+90 PRINT "Ok"

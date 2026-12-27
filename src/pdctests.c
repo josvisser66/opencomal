@@ -75,15 +75,6 @@ struct test_report {
     int skipped;
 };
 
-struct bench_report {
-    const char *mode;
-    int iterations;
-    int failures;
-    double total_seconds;
-    double min_seconds;
-    double max_seconds;
-};
-
 PRIVATE const char *base_name(const char *path) {
     const char *slash = strrchr(path, '/');
 
@@ -136,14 +127,10 @@ PRIVATE double now_seconds(void) {
 #ifdef MSDOS
     return (double) clock() / (double) CLOCKS_PER_SEC;
 #else
-    struct timeval tv;
+    struct timespec ts;
 
-    if (gettimeofday(&tv, NULL) < 0) {
-        perror("gettimeofday");
-        exit(1);
-    }
-
-    return (double) tv.tv_sec + (double) tv.tv_usec / 1000000.0;
+    EXIT_WHEN(clock_gettime(CLOCK_MONOTONIC, &ts), "clock_gettime", "timer");
+    return (double) ts.tv_sec + (double) ts.tv_nsec / 1000000000.0;
 #endif
 }
 
@@ -261,7 +248,7 @@ PRIVATE int parse_positive_int(const char *text, int *out) {
 
 /* Build one set of immutable programs and their external libraries.
  * A failed ENTER must not silently leave us testing a partial listing. */
-PRIVATE int save_all(const char *input_dir, int bench) {
+PRIVATE int save_all(const char *input_dir, int bigstr_only) {
     struct dirent *de;
     DIR *dir = opendir(input_dir);
     int programs = 0;
@@ -280,7 +267,7 @@ PRIVATE int save_all(const char *input_dir, int bench) {
         char path[PATH_MAX], sqname[PATH_MAX];
         int library = has_suffix_ci(de->d_name, ".prl");
         if (!library && (!has_suffix_ci(de->d_name, ".lst") ||
-                         (bench && strcasecmp(de->d_name, "bigstr.lst"))))
+                         (bigstr_only && strcasecmp(de->d_name, "bigstr.lst"))))
             continue;
 
         join_path(path, input_dir, de->d_name);
@@ -301,7 +288,7 @@ PRIVATE int save_all(const char *input_dir, int bench) {
         mem_freepool(PARSE_POOL);
     }
     EXIT_WHEN(closedir(dir), "closedir", input_dir);
-    if (bench && !programs) {
+    if (bigstr_only && !programs) {
         fprintf(stderr, "Could not find bigstr.lst in %s\n", input_dir);
         return 1;
     }
@@ -318,7 +305,10 @@ PRIVATE void reload_image(void) {
     prog_new();
     file = fopen(path, "rb");
     EXIT_WHEN(!file, "fopen", path);
-    curenv->bytecode_data = test_vm_alloc(malloc(size));
+    curenv->bytecode_data = malloc(size);
+#ifndef BC_BENCHMARK
+    test_vm_alloc(curenv->bytecode_data);
+#endif
     EXIT_WHEN(!curenv->bytecode_data, "malloc", path);
     EXIT_WHEN(fread(curenv->bytecode_data, 1, size, file) != size || fgetc(file) != EOF,
               "invalid CSAVE size", path);
@@ -341,7 +331,7 @@ PRIVATE int test_escape(void) {
 enum engine { INTERPRET, COMPILED, STRICT, ESCAPE, RETENTION };
 
 struct result {
-    double seconds;
+    double seconds, compile_seconds;
     int status;
     int diagnostics;
     int error;
@@ -459,16 +449,23 @@ PRIVATE int run_program(char *filename, enum engine mode, int list,
         else {
             double started = now_seconds();
             bytecode_compiler();
-            result->seconds += now_seconds() - started;
+            result->compile_seconds += now_seconds() - started;
             if (!curenv->scan_ok)
                 return 1;
             if (bytecode_stats)
                 reload_image();
+#ifdef BC_PROFILE
+            memset(&bytecode_profile, 0, sizeof(bytecode_profile));
+#endif
             if (drive_vm(mode))
                 return 1;
         }
     }
-    result->seconds = now_seconds() - result->seconds;
+    result->seconds = now_seconds() - result->seconds - result->compile_seconds;
+#ifdef BC_PROFILE
+    if (mode == COMPILED)
+        bytecode_profile_report();
+#endif
     /* Preserve the program's ERR and ERRLINE before END resets the prompt. */
     result->error = curenv->lasterr;
     result->line = curenv->lasterrline;
@@ -597,88 +594,51 @@ PRIVATE int run_test(char *filename, struct test_report *report) {
     return run.status || crun.status;
 }
 
-PRIVATE void bench_report_init(struct bench_report *report,
-                               const char *mode, int iterations) {
-    report->mode = mode;
-    report->iterations = iterations;
-    report->failures = 0;
-    report->total_seconds = 0.0;
-    report->min_seconds = -1.0;
-    report->max_seconds = 0.0;
+PRIVATE int compare_seconds(const void *left, const void *right) {
+    double a = *(const double *)left, b = *(const double *)right;
+    return (a > b) - (a < b);
 }
 
-PRIVATE void bench_report_add(struct bench_report *report, double seconds,
-                              int failed) {
-    report->total_seconds += seconds;
-
-    if (report->min_seconds < 0.0 || seconds < report->min_seconds)
-        report->min_seconds = seconds;
-
-    if (seconds > report->max_seconds)
-        report->max_seconds = seconds;
-
-    if (failed)
-        report->failures++;
+PRIVATE double median(double *samples, int n) {
+    qsort(samples, n, sizeof(*samples), compare_seconds);
+    return (samples[(n - 1) / 2] + samples[n / 2]) / 2;
 }
 
-PRIVATE int run_benchmark_mode(char *filename, enum engine mode,
-                               int iterations, struct bench_report *report) {
-    int fail = 0;
+PRIVATE int run_benchmark(char *filename, int n) {
+    double *samples = calloc(3 * n, sizeof(double));
+    double *run = samples, *compile, *crun;
+    double run_total = 0, crun_total = 0;
     int i;
-
-    for (i = 0; i < iterations; i++) {
-        struct result result = execute_case(filename, mode, 0, NULL);
-        bench_report_add(report, result.seconds, result.status);
-        fail |= result.status != 0;
+    EXIT_WHEN(!samples, "calloc", "benchmark");
+    compile = samples + n;
+    crun = samples + 2 * n;
+    printf("Benchmarking %s (%d iteration%s)\n", filename, n, n == 1 ? "" : "s");
+    for (i = 0; i < n; i++) {
+        struct result r, c;
+        if (i % 2 == 0) {
+            r = execute_case(filename, INTERPRET, 0, NULL);
+            c = execute_case(filename, COMPILED, 0, NULL);
+        } else {
+            c = execute_case(filename, COMPILED, 0, NULL);
+            r = execute_case(filename, INTERPRET, 0, NULL);
+        }
+        if (r.status || c.status) {
+            fprintf(stderr, "%s benchmark failed on iteration %d\n", filename, i + 1);
+            free(samples);
+            return 1;
+        }
+        run[i] = r.seconds;
+        compile[i] = c.compile_seconds;
+        crun[i] = c.seconds;
+        run_total += r.seconds;
+        crun_total += c.seconds;
     }
-
-    return fail;
-}
-
-PRIVATE void print_bigstr_bench_report(const char *test_name,
-                                       struct bench_report *run_report,
-                                       struct bench_report *crun_report) {
-    double run_avg = run_report->total_seconds / run_report->iterations;
-    double crun_avg = crun_report->total_seconds / crun_report->iterations;
-
-    puts("");
-    printf("Benchmark report for %s (%d iterations)\n",
-           test_name, run_report->iterations);
-    puts("Mode      AVG (s)    MIN (s)    MAX (s)   FAIL");
-    puts("------------------------------------------------");
-    printf("%-6s %10.3f %10.3f %10.3f %6d\n",
-           run_report->mode,
-           run_avg,
-           run_report->min_seconds,
-           run_report->max_seconds,
-           run_report->failures);
-    printf("%-6s %10.3f %10.3f %10.3f %6d\n",
-           crun_report->mode,
-           crun_avg,
-           crun_report->min_seconds,
-           crun_report->max_seconds,
-           crun_report->failures);
-
-    if (run_avg > 0.0)
-        printf("CRUN/RUN average ratio: %.3f\n", crun_avg / run_avg);
-}
-
-PRIVATE int run_bigstr_benchmark(int iterations) {
-    char filename[PATH_MAX];
-    struct bench_report run_report;
-    struct bench_report crun_report;
-    int fail = 0;
-
-    resolve_test_filename("bigstr.lst", filename);
-    bench_report_init(&run_report, "RUN", iterations);
-    bench_report_init(&crun_report, "CRUN", iterations);
-
-    printf("Benchmarking %s\n", filename);
-    fail |= run_benchmark_mode(filename, INTERPRET, iterations, &run_report);
-    fail |= run_benchmark_mode(filename, COMPILED, iterations, &crun_report);
-
-    print_bigstr_bench_report(base_name(filename), &run_report, &crun_report);
-    return fail;
+    printf("%s median RUN %.3f ms, COMPILE %.1f us, CRUN %.3f ms\n", filename,
+           median(run, n) * 1000, median(compile, n) * 1000000, median(crun, n) * 1000);
+    if (run_total > 0)
+        printf("CRUN/RUN average ratio: %.3f\n", crun_total / run_total);
+    free(samples);
+    return 0;
 }
 
 PRIVATE int run_diff_test(char *filename, char *capture_dir, const char *input_dir,
@@ -755,6 +715,10 @@ PRIVATE int run_vm_only(int argc, char *argv[]) {
         mode = ESCAPE;
         i++;
     } else if (!strcmp(argv[i], "--check-retained")) {
+#ifdef BC_BENCHMARK
+        fputs("Use opencomal_tests for allocation checks\n", stderr);
+        return 1;
+#endif
         mode = RETENTION;
         i++;
     }
@@ -886,7 +850,7 @@ PUBLIC int main(int argc, char *argv[]) {
     int crun_first = 0;
     int asan_repeat_mode = 0;
     int asan_repeat_iterations = 3;
-    int bench_mode = 0;
+    int bench_mode = 0, bigstr_only = 0;
     int bench_iterations = 5;
     int first_arg = 2;
     struct test_report *reports = NULL;
@@ -926,12 +890,13 @@ PUBLIC int main(int argc, char *argv[]) {
             fputs("Usage: opencomal_tests <dir> --diff-all [--crun-first]\n", stderr);
             exit(1);
         }
-    } else if (argc > 2 && strcmp(argv[2], "--bench-bigstr") == 0) {
+    } else if (argc > 2 && (!strcmp(argv[2], "--bench") || !strcmp(argv[2], "--bench-bigstr"))) {
+        bigstr_only = !strcmp(argv[2], "--bench-bigstr");
         bench_mode = 1;
         first_arg = 3;
 
         if (argc > 4) {
-            fputs("Usage: opencomal_tests <dir> --bench-bigstr [iterations]\n",
+            fputs("Usage: opencomal_tests <dir> --bench|--bench-bigstr [iterations]\n",
                   stderr);
             exit(1);
         }
@@ -965,17 +930,30 @@ PUBLIC int main(int argc, char *argv[]) {
     copyright = "(c) Copyright 1992-2026  Jos Visser <josvisser66@gmail.com>";
     curenv = env_new("tests");
     comal_testing = 1;
-    if (save_all(input_dir, bench_mode))
+    if (save_all(input_dir, bigstr_only))
         fail = 1;
-    else if (bench_mode)
-        fail = run_bigstr_benchmark(bench_iterations);
     else if (vm_only)
         fail = run_vm_only(argc, argv);
-    else if (diff_all_mode) {
+    else if (diff_all_mode || bench_mode) {
         char **names;
         int count;
         collect_test_names(test_dir, &names, &count);
-        fail = run_diff(input_dir, count, names, crun_first);
+        if (bench_mode) {
+#ifdef BC_PROFILE
+            puts("Profile build with VM counters enabled");
+#elif defined(BC_BENCHMARK)
+            puts("Optimized benchmark build");
+#else
+            puts("Test build with allocation checks. Use make bench for timings.");
+#endif
+            if (!count) {
+                fputs("No benchmark programs found\n", stderr);
+                fail = 1;
+            }
+            for (i = 0; i < count; i++)
+                fail |= run_benchmark(names[i], bench_iterations);
+        } else
+            fail = run_diff(input_dir, count, names, crun_first);
         for (i = 0; i < count; i++)
             free(names[i]);
         free(names);

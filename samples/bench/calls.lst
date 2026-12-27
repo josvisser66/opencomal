@@ -1,0 +1,9 @@
+10 // One value parameter and one scalar return per activation.
+20 n#:=0
+30 FOR i#:=1 TO 200000 DO
+40   n#:=increment#(n#)
+50 ENDFOR i#
+60 SYS assert, n#=200000
+70 FUNC increment#(x#) CLOSED
+80   RETURN x#+1
+90 ENDFUNC
