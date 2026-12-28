@@ -8,11 +8,11 @@
  * License. See doc/LICENSE for more information.
  */
 
-/* OCB1 execution, activation and operand stacks, and suspended continuations. */
+/* Program execution, activation and operand stacks, and suspended continuations. */
 
 #include "pdcglob.h"
 #include "pdcbyte.h"
-#include "pdcimage.h"
+#include "pdccomp.h"
 #include "pdcexec.h"
 #include "pdcprog.h"
 #include "pdclist.h"
@@ -20,25 +20,12 @@
 #include "pdcenv.h"
 #include "pdcsym.h"
 #include "pdcstr.h"
-#include "pdcexp.h"
 #include "pdcval.h"
 #include "pdcmod.h"
 #include "pdcext.h"
 #include "pdcscan.h"
 
-#include <errno.h>
 #include <limits.h>
-#include <math.h>
-#ifndef OS_MSDOS
-#include <unistd.h>
-#endif
-
-#ifdef HAS_ROUND
-extern double round(double x);
-#define BC_ROUND round
-#else
-#define BC_ROUND my_round
-#endif
 
 /* A location borrows the variable, never its current string payload.
  * Offset zero addresses a scalar or the first element. -1 denotes the
@@ -131,737 +118,52 @@ PRIVATE struct bc_value bc_stack_pop(struct bc_stack *st) {
     return v;
 }
 
-PRIVATE int bc_value_truth(struct bc_value *v) {
-    if (v->type == V_INT)
-        return v->v.i != 0;
-
-    if (v->type == V_FLOAT)
-        return v->v.f != 0;
-
-    run_error(TYPE_ERR, "Numeric value expected");
-    return 0;
+/* Stack-only arrays and references must never become scalar operands. */
+PRIVATE struct scalar bc_scalar(const struct bc_value *v) {
+    switch (v->type) {
+        case V_INT: return (struct scalar){V_INT, .i = v->v.i};
+        case V_FLOAT: return (struct scalar){V_FLOAT, .f = v->v.f};
+        case V_STRING: return (struct scalar){V_STRING, .s = v->v.s};
+        default: run_error(TYPE_ERR, "Scalar value expected");
+    }
+    return (struct scalar){0};
 }
 
-PRIVATE int bc_value_is_num(struct bc_value *v) {
+PRIVATE struct bc_value bc_scalar_result(struct scalar value) {
+    struct bc_value r = {.type = value.type};
+    switch (value.type) {
+        case V_INT: r.v.i = value.i; break;
+        case V_FLOAT: r.v.f = value.f; break;
+        case V_STRING:
+            r.v.s = value.s;
+            r.owns_string = 1;
+            break;
+        default: fatal("Invalid scalar result");
+    }
+    return r;
+}
+
+PRIVATE int bc_value_is_num(const struct bc_value *v) {
     return v->type == V_INT || v->type == V_FLOAT;
 }
 
-PRIVATE double bc_value_to_double(struct bc_value *v) {
-    if (v->type == V_INT)
-        return (double) v->v.i;
-
-    if (v->type == V_FLOAT)
-        return v->v.f;
-
-    run_error(TYPE_ERR, "Numeric value expected");
-    return 0;
+PRIVATE long bc_value_to_long(const struct bc_value *v, int whole) {
+    return val_to_long(bc_scalar(v), whole);
 }
 
-PRIVATE long bc_value_to_long(struct bc_value *v, int whole) {
-    if (v->type == V_INT)
-        return v->v.i;
-
-    if (v->type == V_FLOAT)
-        return d2int(v->v.f, whole);
-
-    run_error(TYPE_ERR, "Numeric value expected");
-    return 0;
+PRIVATE double bc_value_to_double(const struct bc_value *v) {
+    return val_to_double(bc_scalar(v));
 }
 
-PRIVATE int bc_check_only_spaces(char *s) {
-    while (*s == ' ')
-        s++;
-
-    return *s == '\0';
+PRIVATE int bc_value_truth(const struct bc_value *v) {
+    return val_truth(bc_scalar(v));
 }
 
-PRIVATE struct string *bc_string_concat(struct string *a, struct string *b) {
-    struct string *r = str_make3(RUN_POOL, a->len + b->len);
-
-    memcpy(r->s, a->s, (size_t) a->len);
-    memcpy(r->s + a->len, b->s, (size_t) b->len);
-    r->s[a->len + b->len] = '\0';
-    r->len = a->len + b->len;
-    return r;
-}
-
-PRIVATE struct string *bc_string_repeat(struct string *s, long n) {
-    struct string *r;
-    long i;
-    char *p;
-
-    if (n < 0)
-        run_error(TYPE_ERR, "String repeat count must be >= 0");
-
-    r = str_make3(RUN_POOL, s->len * n);
-    p = r->s;
-
-    for (i = 0; i < n; i++) {
-        memcpy(p, s->s, (size_t) s->len);
-        p += s->len;
-    }
-
-    r->s[r->len] = '\0';
-    return r;
-}
-
-PRIVATE struct bc_value bc_value_num_op(unsigned int opcode,
-                                        struct bc_value *a,
-                                        struct bc_value *b) {
-    struct bc_value r;
-    long i1;
-    long i2;
-    long i3;
-    int min1;
-    int min2;
-    int do_float = 0;
-    double d1;
-    double d2;
-
-    r.type = V_ERROR;
-    r.owns_string = 0;
-
-    if (!bc_value_is_num(a) || !bc_value_is_num(b))
-        run_error(TYPE_ERR, "Numeric operands expected");
-
-    if (opcode == BC_OP_ADD && a->type == V_STRING && b->type == V_STRING)
-        fatal("unreachable");
-
-    if (opcode == BC_OP_IDIV) {
-        d1 = bc_value_to_double(a);
-        d2 = bc_value_to_double(b);
-
-        if (d2 == 0)
-            run_error(DIV0_ERR, "Division by Zero (0)");
-
-        if (a->type == V_INT && b->type == V_INT) {
-            r.type = V_INT;
-            r.v.i = a->v.i / b->v.i;
-        } else {
-            r.type = V_FLOAT;
-            r.v.f = floor(d1 / d2);
-        }
-
-        return r;
-    }
-
-    if (opcode == BC_OP_MOD) {
-        d1 = bc_value_to_double(a);
-        d2 = bc_value_to_double(b);
-
-        if (d2 == 0)
-            run_error(DIV0_ERR, "Division by Zero (0)");
-
-        if (a->type == V_INT && b->type == V_INT) {
-            r.type = V_INT;
-            r.v.i = a->v.i % b->v.i;
-        } else {
-            r.type = V_FLOAT;
-            r.v.f = fmod(d1, d2);
-        }
-
-        return r;
-    }
-
-    if (opcode == BC_OP_POW) {
-        r.type = V_FLOAT;
-        r.v.f = pow(bc_value_to_double(a), bc_value_to_double(b));
-        return r;
-    }
-
-    if (a->type == V_INT && b->type == V_INT) {
-        i1 = a->v.i;
-        i2 = b->v.i;
-
-        switch (opcode) {
-            case BC_OP_ADD:
-                min1 = i1 < 0;
-                min2 = i2 < 0;
-                i3 = i1 + i2;
-
-                if (min1 == min2) {
-                    if ((min1 && i3 >= 0) || (!min1 && i3 < 0))
-                        do_float = 1;
-                }
-
-                if (do_float) {
-                    r.type = V_FLOAT;
-                    r.v.f = (double) i1 + (double) i2;
-                } else {
-                    r.type = V_INT;
-                    r.v.i = i3;
-                }
-                break;
-
-            case BC_OP_SUB:
-                i2 = -i2;
-                min1 = i1 < 0;
-                min2 = i2 < 0;
-                i3 = i1 + i2;
-
-                if (min1 == min2) {
-                    if ((min1 && i3 >= 0) || (!min1 && i3 < 0))
-                        do_float = 1;
-                }
-
-                if (do_float) {
-                    r.type = V_FLOAT;
-                    r.v.f = (double) i1 - (double) b->v.i;
-                } else {
-                    r.type = V_INT;
-                    r.v.i = i3;
-                }
-                break;
-
-            case BC_OP_MUL:
-                i3 = i1 * i2;
-
-                if (i1 != 0 && i2 != 0 && ((i3 % i1 != 0) || (i3 % i2 != 0)))
-                    do_float = 1;
-
-                if (do_float) {
-                    r.type = V_FLOAT;
-                    r.v.f = (double) i1 * (double) i2;
-                } else {
-                    r.type = V_INT;
-                    r.v.i = i3;
-                }
-                break;
-
-            case BC_OP_DIV:
-                if (i2 == 0)
-                    run_error(DIV0_ERR, "Divide by Zero (0)");
-
-                if (i1 % i2 == 0) {
-                    r.type = V_INT;
-                    r.v.i = i1 / i2;
-                } else {
-                    r.type = V_FLOAT;
-                    r.v.f = (double) i1 / (double) i2;
-                }
-                break;
-
-            default:
-                fatal("Unsupported integer opcode");
-        }
-        return r;
-    }
-    d1 = bc_value_to_double(a);
-    d2 = bc_value_to_double(b);
-
-    switch (opcode) {
-        case BC_OP_ADD:
-            d1 = d1 + d2;
-            break;
-        case BC_OP_SUB:
-            d1 = d1 - d2;
-            break;
-        case BC_OP_MUL:
-            d1 = d1 * d2;
-            break;
-        case BC_OP_DIV:
-            if (d2 == 0)
-                run_error(DIV0_ERR, "Division by Zero (0)");
-
-            d1 = d1 / d2;
-            break;
-        default:
-            fatal("Unsupported float opcode");
-    }
-
-    r.type = V_FLOAT;
-    r.v.f = d1;
-    return r;
-}
-
-PRIVATE struct bc_value bc_value_binary(unsigned int opcode,
-                                        struct bc_value *a,
-                                        struct bc_value *b) {
-    struct bc_value r;
-    int cmp;
-    long li;
-    double lf;
-
-    r.type = V_ERROR;
-    r.owns_string = 0;
-
-    if (opcode == BC_OP_IN) {
-        if (a->type != V_STRING || b->type != V_STRING)
-            run_error(TYPE_ERR, "String operands expected");
-
-        r.type = V_INT;
-        r.v.i = str_search(a->v.s, b->v.s);
-        return r;
-    }
-
-    if (opcode == BC_OP_ADD && a->type == V_STRING && b->type == V_STRING) {
-        r.type = V_STRING;
-        r.owns_string = 1;
-        r.v.s = bc_string_concat(a->v.s, b->v.s);
-        return r;
-    }
-
-    if (opcode == BC_OP_MUL && a->type == V_STRING && bc_value_is_num(b)) {
-        r.type = V_STRING;
-        r.owns_string = 1;
-
-        if (b->type == V_INT)
-            r.v.s = bc_string_repeat(a->v.s, b->v.i);
-        else
-            r.v.s = bc_string_repeat(a->v.s, (long) b->v.f);
-
-        return r;
-    }
-
-    if (opcode == BC_OP_EQ || opcode == BC_OP_NE || opcode == BC_OP_LT
-        || opcode == BC_OP_LE || opcode == BC_OP_GT || opcode == BC_OP_GE) {
-        if (a->type == V_STRING || b->type == V_STRING) {
-            if (a->type != V_STRING || b->type != V_STRING)
-                run_error(TYPE_ERR, "String type mismatch in comparison");
-
-            cmp = str_cmp(a->v.s, b->v.s);
-        } else {
-            if (a->type == V_INT)
-                lf = (double) a->v.i;
-            else
-                lf = a->v.f;
-
-            if (b->type == V_INT)
-                li = b->v.i;
-            else
-                li = 0;
-
-            if (b->type == V_INT)
-                cmp = (lf > (double) li) - (lf < (double) li);
-            else
-                cmp = (lf > b->v.f) - (lf < b->v.f);
-        }
-
-        r.type = V_INT;
-
-        switch (opcode) {
-            case BC_OP_EQ:
-                r.v.i = (cmp == 0);
-                break;
-            case BC_OP_NE:
-                r.v.i = (cmp != 0);
-                break;
-            case BC_OP_LT:
-                r.v.i = (cmp < 0);
-                break;
-            case BC_OP_LE:
-                r.v.i = (cmp <= 0);
-                break;
-            case BC_OP_GT:
-                r.v.i = (cmp > 0);
-                break;
-            case BC_OP_GE:
-                r.v.i = (cmp >= 0);
-                break;
-            default:
-                fatal("relop switch");
-        }
-
-        return r;
-    }
-
-    if (opcode == BC_OP_AND || opcode == BC_OP_OR || opcode == BC_OP_EOR) {
-        int av = bc_value_truth(a);
-        int bv = bc_value_truth(b);
-
-        r.type = V_INT;
-
-        if (opcode == BC_OP_AND)
-            r.v.i = av && bv;
-        else if (opcode == BC_OP_OR)
-            r.v.i = av || bv;
-        else
-            r.v.i = (av && !bv) || (!av && bv);
-
-        return r;
-    }
-
-    return bc_value_num_op(opcode, a, b);
-}
-
-PRIVATE long bc_file_eof(long fno) {
-    struct file_rec *f = fsearch(fno);
-
-    if (!f)
-        run_error(EOF_ERR, "File not open");
-
-#ifdef OS_MSDOS
-    {
-        extern int eof(int file);
-        int rc = eof(f->hfno);
-
-        if (rc == -1)
-            run_error(EOF_ERR, "Error when checking for EOF: %s",
-                      strerror(errno));
-
-        return rc;
-    }
-#else
-    {
-        off_t cur = lseek(f->hfno, (off_t) 0, SEEK_CUR);
-        off_t end;
-
-        if (cur == (off_t) -1)
-            run_error(EOF_ERR, "Error when checking for EOF: %s",
-                      strerror(errno));
-
-        end = lseek(f->hfno, (off_t) 0, SEEK_END);
-
-        if (end == (off_t) -1)
-            run_error(EOF_ERR, "Error when checking for EOF: %s",
-                      strerror(errno));
-
-        if (lseek(f->hfno, cur, SEEK_SET) == (off_t) -1)
-            run_error(EOF_ERR, "Error when checking for EOF: %s",
-                      strerror(errno));
-
-        return cur >= end;
-    }
-#endif
-}
-
-PRIVATE struct bc_value bc_runtime_const_value(unsigned long sym, int eod) {
-    struct bc_value r;
-
-    r.type = V_ERROR;
-    r.owns_string = 0;
-
-    switch ((int) sym) {
-        case _TRUE:
-            r.type = V_INT;
-            r.v.i = 1;
-            return r;
-        case _FALSE:
-            r.type = V_INT;
-            r.v.i = 0;
-            return r;
-        case _PI:
-            r.type = V_FLOAT;
-            r.v.f = SYS_PI;
-            return r;
-        case _EOD:
-            r.type = V_INT;
-            r.v.i = eod;
-            return r;
-        case _ERR:
-            r.type = V_INT;
-            r.v.i = curenv->lasterr;
-            return r;
-        case _ERRLINE:
-            r.type = V_INT;
-            r.v.i = curenv->lasterrline;
-            return r;
-        case _ERRTEXT:
-            r.type = V_STRING;
-            r.owns_string = 1;
-            r.v.s = str_make(RUN_POOL, curenv->lasterrmsg, 0);
-            return r;
-        case _DIR:
-            r.type = V_STRING;
-            r.owns_string = 1;
-            r.v.s = str_make(RUN_POOL, sys_dir_string(), 1);
-            return r;
-        case _UNIT:
-            r.type = V_STRING;
-            r.owns_string = 1;
-            r.v.s = str_make(RUN_POOL, sys_unit_string(), 1);
-            return r;
-        case _KEY:
-            r.type = V_STRING;
-            r.owns_string = 1;
-            r.v.s = str_make(RUN_POOL, sys_key(0), 1);
-            return r;
-        default:
-            run_error(COMPILE_ERR, "Unsupported runtime constant token %lu", sym);
-    }
-
-    return r;
-}
-
-PRIVATE struct bc_value bc_value_unary_func(unsigned long sym, int has_arg,
-                                            struct bc_value *a) {
-    struct bc_value r;
-    long l;
-    double d = 0;
-    char *endptr;
-    char *s;
-    char buf[96];
-
-    r.type = V_ERROR;
-    r.owns_string = 0;
-
-    if ((int) sym == _INKEY) {
-        if (has_arg)
-            l = (long) bc_value_to_double(a);
-        else
-            l = -1;
-
-        s = sys_key(l);
-
-        if (*s)
-            my_printf(MSG_DIALOG, 0, s);
-
-        r.type = V_STRING;
-        r.owns_string = 1;
-        r.v.s = str_make(RUN_POOL, s, 1);
-        return r;
-    }
-
-    if (!has_arg)
-        run_error(COMPILE_ERR, "Unary bytecode op missing argument");
-
-    switch ((int) sym) {
-        case _VAL:
-            if (a->type != V_STRING)
-                run_error(TYPE_ERR, "String expected for VAL");
-
-            s = a->v.s->s;
-
-            while (*s == ' ')
-                s++;
-
-            if (!*s)
-                run_error(VAL_ERR, "Empty string on VAL");
-
-            l = strtol(s, &endptr, 10);
-
-            if (*endptr == '.' || *endptr == 'e' || *endptr == 'E') {
-                d = strtod(s, &endptr);
-
-                if (!bc_check_only_spaces(endptr))
-                    run_error(VAL_ERR, "Invalid additional data");
-
-                r.type = V_FLOAT;
-                r.v.f = d;
-            } else {
-                if (!bc_check_only_spaces(endptr))
-                    run_error(VAL_ERR, "Invalid additional data");
-
-                r.type = V_INT;
-                r.v.i = l;
-            }
-
-            return r;
-
-        case _ORD:
-            if (a->type != V_STRING)
-                run_error(TYPE_ERR, "String expected for ORD");
-
-            r.type = V_INT;
-            r.v.i = (unsigned char) a->v.s->s[0];
-            return r;
-
-        case _COMAL_LOWER:
-            if (a->type != V_STRING)
-                run_error(TYPE_ERR, "String expected for LOWER$");
-
-            r.type = V_STRING;
-            r.owns_string = 1;
-            r.v.s = str_dup(RUN_POOL, a->v.s);
-            strlwr(r.v.s->s);
-            return r;
-
-        case _COMAL_UPPER:
-            if (a->type != V_STRING)
-                run_error(TYPE_ERR, "String expected for UPPER$");
-
-            r.type = V_STRING;
-            r.owns_string = 1;
-            r.v.s = str_dup(RUN_POOL, a->v.s);
-            strupr(r.v.s->s);
-            return r;
-
-        case _LEN:
-            if (a->type != V_STRING)
-                run_error(TYPE_ERR, "String expected for LEN");
-
-            r.type = V_INT;
-            r.v.i = a->v.s->len;
-            return r;
-
-        case _CHR:
-            l = bc_value_to_long(a, 1);
-
-            if (l <= 0 || l > 255)
-                run_error(CHR_ERR, "Illegal value for CHR$ (0<x<=255)");
-
-            r.type = V_STRING;
-            r.owns_string = 1;
-            r.v.s = str_make3(RUN_POOL, 1);
-            r.v.s->len = 1;
-            r.v.s->s[0] = (char) l;
-            r.v.s->s[1] = '\0';
-            return r;
-
-        case _SPC:
-            l = bc_value_to_long(a, 1);
-
-            if (l < 0)
-                run_error(SPC_ERR, "Illegal parameter for SPC$ (<0)");
-
-            r.type = V_STRING;
-            r.owns_string = 1;
-            r.v.s = str_make3(RUN_POOL, l);
-            r.v.s->len = l;
-            memset(r.v.s->s, ' ', (size_t) l);
-            r.v.s->s[l] = '\0';
-            return r;
-
-        case _STR:
-            if (a->type == V_INT)
-                snprintf(buf, sizeof(buf), "%ld", a->v.i);
-            else if (a->type == V_FLOAT)
-                snprintf(buf, sizeof(buf), "%G", a->v.f);
-            else
-                run_error(TYPE_ERR, "Numeric expected for STR$");
-
-            r.type = V_STRING;
-            r.owns_string = 1;
-            r.v.s = str_make(RUN_POOL, buf, 0);
-            return r;
-
-        case _SGN:
-            d = bc_value_to_double(a);
-            r.type = V_INT;
-            r.v.i = (d > 0) - (d < 0);
-            return r;
-
-        case _NOT:
-            r.type = V_INT;
-            r.v.i = !bc_value_truth(a);
-            return r;
-
-        case _EOF:
-            l = bc_value_to_long(a, 1);
-            r.type = V_INT;
-            r.v.i = bc_file_eof(l);
-            return r;
-
-        case _RAD:
-            d = (bc_value_to_double(a) * SYS_PI) / 180.0;
-            break;
-        case _DEG:
-            d = (bc_value_to_double(a) * 180.0) / SYS_PI;
-            break;
-        case _FRAC:
-            d = my_frac(bc_value_to_double(a));
-            break;
-        case _ROUND:
-            d = BC_ROUND(bc_value_to_double(a));
-            break;
-        case _ABS:
-            d = fabs(bc_value_to_double(a));
-            break;
-        case _ACS:
-            d = acos(bc_value_to_double(a));
-            break;
-        case _ASN:
-            d = asin(bc_value_to_double(a));
-            break;
-        case _ATN:
-            d = atan(bc_value_to_double(a));
-            break;
-        case _COS:
-            d = cos(bc_value_to_double(a));
-            break;
-        case _EXP:
-            d = exp(bc_value_to_double(a));
-            break;
-        case _INT:
-            d = bc_value_to_double(a);
-
-            if (d >= 0)
-                d = floor(d);
-            else
-                d = -floor(fabs(d));
-
-            break;
-        case _LN:
-            d = log(bc_value_to_double(a));
-            break;
-        case _LOG:
-            d = log10(bc_value_to_double(a));
-            break;
-        case _SIN:
-            d = sin(bc_value_to_double(a));
-            break;
-        case _SQR:
-            d = bc_value_to_double(a);
-
-            if (d < 0)
-                run_error(VAL_ERR, "Complex numbers not supported");
-
-            d = sqrt(d);
-            break;
-        case _TAN:
-            d = tan(bc_value_to_double(a));
-            break;
-
-        default:
-            run_error(COMPILE_ERR,
-                      "Unsupported unary function token %lu in bytecode VM", sym);
-    }
-
-    r.type = V_FLOAT;
-    r.v.f = d;
-    return r;
-}
-
-PRIVATE struct bc_value bc_value_unary(unsigned int opcode,
-                                       struct bc_value *a) {
-    struct bc_value r;
-
-    r.type = V_ERROR;
-    r.owns_string = 0;
-
-    if (opcode == BC_OP_NOT) {
-        r.type = V_INT;
-        r.v.i = !bc_value_truth(a);
-        return r;
-    }
-
-    if (opcode == BC_OP_NEG) {
-        if (a->type == V_INT) {
-            r.type = V_INT;
-            r.v.i = -a->v.i;
-            return r;
-        }
-
-        if (a->type == V_FLOAT) {
-            r.type = V_FLOAT;
-            r.v.f = -a->v.f;
-            return r;
-        }
-
-        run_error(TYPE_ERR, "Numeric operand expected");
-    }
-
-    fatal("Unsupported unary opcode");
-    return r;
-}
-
-PRIVATE void bc_substr_bounds(struct string *s, unsigned int flags,
-                              long raw_from, long raw_to,
-                              long *from, long *to) {
-    *from = (flags & 1) ? raw_from : 1;
-    *to = (flags & 2) ? raw_to : s->len;
-    if (*from < 0)
-        *from += s->len + 1;
-    if (flags & 4)
-        *to = *from;
-    else if (*to < 0)
-        *to += s->len + 1;
-
-    if (*from > *to)
-        run_error(SUBSTR_ERR, "Substring specifier incorrect (from>to)");
-    if (*from < 1)
-        run_error(SUBSTR_ERR, "Substring specifier start < 1");
-}
+PRIVATE const int bc_binary_symbol[] = {
+#define BC_DECODE(name, sym) [BC_OP_##name] = sym,
+    BC_BINARY_OPS(BC_DECODE)
+#undef BC_DECODE
+};
 
 PRIVATE struct sym_env *bc_dim_target_env(unsigned long mode) {
     struct sym_env *env;
@@ -925,7 +227,7 @@ PRIVATE struct arr_dim *bc_dim_pop_dims(struct bc_stack *st, unsigned long nr_di
     return root;
 }
 
-PRIVATE void bc_exec_dim(struct bc_rt_id *ids, unsigned long nr_ids,
+PRIVATE void bc_exec_dim(const struct bc_iddef *ids, unsigned long nr_ids,
                          unsigned long idx, unsigned long nr_dims,
                          unsigned long mode, long strlen,
                          struct bc_stack *st) {
@@ -966,7 +268,7 @@ PRIVATE struct sym_item *bc_find_var(struct id_rec *id) {
     return sym_search(env, id, S_VAR);
 }
 
-PRIVATE struct var_item *bc_lookup_var(struct bc_rt_id *rt_id, int create) {
+PRIVATE struct var_item *bc_lookup_var(const struct bc_iddef *rt_id, int create) {
     struct sym_item *sym;
     struct sym_env *env;
     struct var_item *var;
@@ -1070,15 +372,8 @@ PRIVATE void bc_store_array(struct var_item *var, struct bc_value *v) {
         }
     } else if (!bc_value_is_num(v))
         run_error(TYPE_ERR, "Type mismatch in assignment (numeric expected)");
-    else if (var->type == V_INT) {
-        long value = bc_value_to_long(v, 0);
-        for (i = 0; i < count; i++)
-            ((long *)data)[i] = value;
-    } else {
-        double value = bc_value_to_double(v);
-        for (i = 0; i < count; i++)
-            ((double *)data)[i] = value;
-    }
+    else
+        val_fill_numbers(data, var->type, count, bc_scalar(v));
 }
 
 PRIVATE void bc_store_storage(struct bc_ref ref, struct bc_value *v,
@@ -1108,32 +403,20 @@ PRIVATE void bc_store_storage(struct bc_ref ref, struct bc_value *v,
     }
 }
 
-PRIVATE void bc_store_substr(struct bc_ref ref, unsigned int flags,
-                             long raw_from, long raw_to, struct bc_value *v) {
+PRIVATE void bc_store_substr(struct bc_ref ref, long from, long to, struct bc_value *v) {
     struct string **spp;
-    long from;
-    long to;
-
     if (ref.offset < 0)
         run_error(ARRAY_ERR, "Substring assignment requires a single string");
     if (ref.var->type != V_STRING || v->type != V_STRING)
         run_error(TYPE_ERR, "Type mismatch in substring assignment (string expected)");
 
     spp = bc_ref_data(ref);
-    if (!*spp)
-        *spp = str_make(RUN_POOL, "", 0);
-    bc_substr_bounds(*spp, flags, raw_from, raw_to, &from, &to);
     if (v->v.s == *spp)
         bc_keep_value(v);
-    if ((*spp)->len < to)
-        str_extend(RUN_POOL, spp, to);
-    if (from == to)
-        (*spp)->s[from - 1] = v->v.s->len ? v->v.s->s[0] : ' ';
-    else
-        str_partcpy2(*spp, v->v.s, from, to);
+    str_store_slice(spp, v->v.s, from, to);
 }
 
-PRIVATE struct bc_value bc_const_value(struct bc_rt_const *consts,
+PRIVATE struct bc_value bc_const_value(const struct bc_const *consts,
                                        unsigned long nr_consts,
                                        char **strings,
                                        unsigned long idx) {
@@ -1161,26 +444,6 @@ PRIVATE struct bc_value bc_const_value(struct bc_rt_const *consts,
     v.owns_string = 1;
     v.v.s = str_make(RUN_POOL, strings[consts[idx].str_idx], 0);
     return v;
-}
-
-PRIVATE struct string *bc_char_cache[256];
-
-PRIVATE void bc_char_cache_reset() {
-    memset(bc_char_cache, 0, sizeof(bc_char_cache));
-}
-
-PRIVATE struct string *bc_char_cache_get(unsigned char ch) {
-    struct string *s = bc_char_cache[(unsigned int) ch];
-
-    if (!s) {
-        s = str_make3(RUN_POOL, 1);
-        s->len = 1;
-        s->s[0] = (char) ch;
-        s->s[1] = '\0';
-        bc_char_cache[(unsigned int) ch] = s;
-    }
-
-    return s;
 }
 
 struct bc_rt_trap_scope {
@@ -1217,7 +480,7 @@ struct bc_for_state {
 
 struct bc_frame {
     enum bc_frame_kind kind;
-    struct bc_routine *routine;
+    struct bc_binding *routine;
     struct bc_unit *caller_unit, *dynamic;
     struct bc_io *io;
     struct sym_env *parent;
@@ -1239,7 +502,8 @@ struct bc_frame {
 enum bc_action { BC_FAILED, BC_FINISHED, BC_END, BC_SUSPEND, BC_CHAIN };
 
 struct bc_vm {
-    struct bc_unit main, *unit;
+    struct bc_unit *main, *unit;
+    struct string *char_cache[256];
     struct sym_env *root;
     unsigned long cursor;
     struct comal_line *paused_line;
@@ -1253,6 +517,61 @@ struct bc_vm {
     struct bc_rt_trap_scope *traps;
     unsigned long nr_traps, trap_cap;
 };
+
+PRIVATE struct string *bc_char_cache_get(struct bc_vm *vm, unsigned char ch) {
+    if (!vm->char_cache[ch])
+        vm->char_cache[ch] = str_char(ch);
+    return vm->char_cache[ch];
+}
+
+/* Take one program reference. Lexical links, STATIC storage and cached
+ * external units belong to this execution, even on a warm RUN. */
+PRIVATE struct bc_unit *bc_bind_program(struct bc_program *program) {
+    struct bc_unit *unit = NULL;
+    unsigned long i, count = program->routines.count;
+    if (count <= ((size_t) -1 - sizeof(*unit)) / sizeof(*unit->bindings))
+        unit = calloc(1, sizeof(*unit) + count * sizeof(*unit->bindings));
+    if (!unit) {
+        bc_release_program(program);
+        run_error(COMPILE_ERR, "Out of memory binding bytecode routines");
+    }
+    unit->program = program;
+    for (i = 0; i < program->routines.count; i++) {
+        struct bc_binding *binding = &unit->bindings[i];
+        const struct bc_routine *r = &program->routines.items[i];
+        struct proc_func_rec *pf = &binding->decl.lc.pfrec;
+        struct comal_line **list = &unit->globals;
+        binding->def = r;
+        binding->unit = unit;
+        if (!i)
+            continue;
+        binding->decl.cmd = r->kind == BC_MODULE ? moduleSYM : r->kind == BC_PROC ? procSYM : funcSYM;
+        pf->id = program->ids[r->id].id;
+        pf->closed = r->closed;
+        if (r->parent) {
+            pf->fatherproc = &unit->bindings[r->parent].decl;
+            pf->level = pf->fatherproc->lc.pfrec.level + 1;
+            list = &pf->fatherproc->lc.pfrec.localproc;
+        }
+        pf->proclink = *list;
+        *list = &binding->decl;
+    }
+    return unit;
+}
+
+PRIVATE void bc_free_unit(struct bc_unit *unit) {
+    unsigned long i;
+    if (!unit)
+        return;
+    for (i = 1; i < unit->program->routines.count; i++) {
+        struct bc_binding *binding = &unit->bindings[i];
+        bc_free_unit(binding->cached);
+        if (binding->decl.lc.pfrec.staticenv)
+            sym_freeenv(binding->decl.lc.pfrec.staticenv, 0);
+    }
+    bc_release_program(unit->program);
+    free(unit);
+}
 
 PRIVATE void *bc_grow_stack(void *data, unsigned long *cap, size_t item_size) {
     unsigned long n = *cap ? *cap * 2 : 16;
@@ -1294,17 +613,17 @@ PRIVATE void bc_keep_operands(struct bc_vm *vm, unsigned long top) {
         bc_keep_value(&vm->stack.data[i]);
 }
 
-PRIVATE struct bc_for_state *bc_new_loops(struct bc_routine *r) {
-    struct bc_for_state *loops = r->nr_loops ? calloc(r->nr_loops, sizeof(*loops)) : NULL;
-    if (r->nr_loops && !loops)
+PRIVATE struct bc_for_state *bc_new_loops(struct bc_binding *r) {
+    struct bc_for_state *loops = r->def->nr_loops ? calloc(r->def->nr_loops, sizeof(*loops)) : NULL;
+    if (r->def->nr_loops && !loops)
         run_error(COMPILE_ERR, "Out of memory allocating FOR state");
     return loops;
 }
 
 PRIVATE struct bc_for_state *bc_loop(struct bc_vm *vm, unsigned long slot) {
     struct bc_frame *frame = vm->depth ? &vm->frames[vm->depth - 1] : NULL;
-    struct bc_routine *r = frame ? frame->routine : &vm->main.routines.items[0];
-    if (!r || slot >= r->nr_loops)
+    struct bc_binding *r = frame ? frame->routine : &vm->main->bindings[0];
+    if (!r || slot >= r->def->nr_loops)
         run_error(COMPILE_ERR, "Bytecode FOR slot out of range");
     return (frame ? frame->loops : vm->main_loops) + slot;
 }
@@ -1364,12 +683,9 @@ PRIVATE void bc_leave_frame(struct bc_vm *vm) {
         free(frame->io->line);
         free(frame->io);
     }
-    if (frame->env && frame->routine->kind != BC_MODULE)
+    if (frame->env && frame->routine->def->kind != BC_MODULE)
         sym_freeenv(frame->env, 0);
-    if (frame->dynamic) {
-        bc_free_unit(frame->dynamic);
-        free(frame->dynamic);
-    }
+    bc_free_unit(frame->dynamic);
     vm->pc = frame->return_pc;
 }
 
@@ -1381,11 +697,11 @@ PRIVATE struct bc_frame *bc_top(struct bc_vm *vm) {
 
 /* A declaration alone is insufficient when the enclosing routine recurses.
  * Resolve in the evaluation environment, which can itself be a NAME capture. */
-PRIVATE struct bc_routine *bc_handle(struct bc_vm *vm, struct id_rec *id, int kind,
+PRIVATE struct bc_binding *bc_handle(struct bc_vm *vm, struct id_rec *id, int kind,
                                       unsigned long target, struct sym_env **parent) {
     struct sym_item *sym = kind == BC_MODULE ? NULL : sym_search(curenv->curenv, id,
                                       kind == BC_PROC ? S_PROCVAR : S_FUNCVAR);
-    struct bc_routine *r = NULL;
+    struct bc_binding *r = NULL;
     struct sym_env *env;
     unsigned long i;
 
@@ -1394,41 +710,41 @@ PRIVATE struct bc_routine *bc_handle(struct bc_vm *vm, struct id_rec *id, int ki
         return sym->data.routine.target;
     }
     if (target) {
-        if (target >= vm->unit->routines.count)
+        if (target >= vm->unit->program->routines.count)
             run_error(COMPILE_ERR, "Invalid bytecode target");
-        r = &vm->unit->routines.items[target];
+        r = &vm->unit->bindings[target];
     } else {
         /* DATA runs in the reader's lexical scope. The same lookup handles
          * calls from a separately compiled segment back to its importer. */
         for (env = curenv->curenv; env && env->compiled; env = env->lexical) {
             struct bc_unit *unit = env->compiled->unit;
-            for (i = 1; i < unit->routines.count; i++) {
-                struct bc_routine *candidate = &unit->routines.items[i];
+            for (i = 1; i < unit->program->routines.count; i++) {
+                struct bc_binding *candidate = &unit->bindings[i];
                 if (candidate->decl.lc.pfrec.fatherproc == env->curproc &&
-                    candidate->kind == kind && candidate->decl.lc.pfrec.id == id) {
+                    candidate->def->kind == kind && candidate->decl.lc.pfrec.id == id) {
                     *parent = env;
                     return candidate;
                 }
             }
         }
-        for (i = 1; i < vm->main.routines.count; i++) {
-            struct bc_routine *candidate = &vm->main.routines.items[i];
-            if (candidate->kind == kind && candidate->decl.lc.pfrec.id == id &&
-                (!candidate->parent || candidate->exported)) {
+        for (i = 1; i < vm->main->program->routines.count; i++) {
+            struct bc_binding *candidate = &vm->main->bindings[i];
+            if (candidate->def->kind == kind && candidate->decl.lc.pfrec.id == id &&
+                (!candidate->def->parent || candidate->def->exported)) {
                 r = candidate;
-                if (!r->parent)
+                if (!r->def->parent)
                     break;
             }
         }
     }
     if (!r)
         return NULL;
-    if (r->kind != kind)
+    if (r->def->kind != kind)
         run_error(COMPILE_ERR, "Invalid bytecode routine handle");
     env = vm->root;
-    if (r->parent) {
-        struct bc_routine *owner = &r->unit->routines.items[r->parent];
-        if (owner->kind == BC_MODULE)
+    if (r->def->parent) {
+        struct bc_binding *owner = &r->unit->bindings[r->def->parent];
+        if (owner->def->kind == BC_MODULE)
             env = owner->decl.lc.pfrec.staticenv;
         else {
             env = curenv->curenv;
@@ -1459,26 +775,26 @@ PRIVATE void bc_bind_storage(struct bc_vm *vm, struct bc_ref ref);
  * same identifier in another activation. */
 PRIVATE int bc_simple_index(struct bc_vm *vm, struct var_item *var,
                             unsigned long pc, unsigned long resume) {
-    struct bc_unit *unit = vm->unit;
-    struct bc_instr *op = &unit->code[pc], *expr;
+    const struct bc_program *program = vm->unit->program;
+    const struct bc_instr *op = &program->code[pc], *expr;
     struct bc_ref ref = {var, 0};
     int target = op->opcode == BC_OP_TARGET;
     unsigned long end = target ? 3 : 4;
     long index;
 
-    if (unit->nr_instr - pc <= end ||
+    if (program->nr_code - pc <= end ||
         op[end].opcode != (target ? BC_OP_INDEX_END : BC_OP_CALL) ||
         op[end - 1].opcode != BC_OP_ARG_END)
         return 0;
     if (!target && (op[1].opcode != BC_OP_ARG || op[1].op0 != pc + end))
         return 0;
     expr = &op[end - 2];
-    if (expr->opcode == BC_OP_PUSH_CONST && expr->op0 < unit->nr_consts &&
-        unit->consts[expr->op0].kind == BC_CONST_INT) {
-        index = unit->consts[expr->op0].ival;
+    if (expr->opcode == BC_OP_PUSH_CONST && expr->op0 < program->nr_consts &&
+        program->consts[expr->op0].kind == BC_CONST_INT) {
+        index = program->consts[expr->op0].ival;
     } else if (expr->opcode == BC_OP_RESOLVE && expr->flags == BC_FUNC &&
-               !expr->op2 && expr->op0 < unit->nr_ids) {
-        struct sym_item *item = bc_find_var(unit->ids[expr->op0].id);
+               !expr->op2 && expr->op0 < program->nr_ids) {
+        struct sym_item *item = bc_find_var(program->ids[expr->op0].id);
         struct var_item *sub;
         if (!item)
             return 0;  /* NAME or zero-argument function */
@@ -1542,14 +858,14 @@ PRIVATE struct bc_ref bc_finish_index(struct bc_vm *vm) {
 PRIVATE void bc_call(struct bc_vm *vm);
 
 PRIVATE void bc_begin_binding(struct bc_vm *vm, struct bc_frame *frame) {
-    struct bc_routine *r = frame->routine;
+    struct bc_binding *r = frame->routine;
     vm->unit = frame->caller_unit;
     vm->pc = frame->return_pc;
-    frame->env = sym_newenv(r->closed || r->kind == BC_MODULE, curenv->curenv,
+    frame->env = sym_newenv(r->def->closed || r->def->kind == BC_MODULE, curenv->curenv,
                             NULL, &r->decl, r->decl.lc.pfrec.id->id_name);
     frame->env->lexical = frame->parent;
     frame->env->compiled = r;
-    if (r->kind == BC_MODULE)
+    if (r->def->kind == BC_MODULE)
         r->decl.lc.pfrec.staticenv = frame->env;
     if (frame->argc)
         vm->pc++;
@@ -1559,30 +875,24 @@ PRIVATE void bc_begin_binding(struct bc_vm *vm, struct bc_frame *frame) {
 
 PRIVATE void bc_link(struct bc_vm *vm) {
     struct bc_frame *frame = bc_top(vm);
-    struct bc_routine *r = frame->routine;
-    struct bc_buf image;
+    struct bc_binding *r = frame->routine;
     struct bc_value *filename;
     struct bc_unit *unit;
 
-    if (frame->kind != BC_BINDING || !r->link || vm->stack.size != frame->stack_base + 1)
+    if (frame->kind != BC_BINDING || !r->def->link || vm->stack.size != frame->stack_base + 1)
         run_error(COMPILE_ERR, "Invalid LINK");
     filename = &vm->stack.data[frame->stack_base];
     if (filename->type != V_STRING)
         run_error(TYPE_ERR, "External filename must be a string");
-    image = bc_compile_segment(&vm->main, r, filename->v.s->s);
+    unit = frame->dynamic = bc_bind_program(bc_compile_segment(vm->main, r, filename->v.s->s));
     bc_trim_values(&vm->stack, frame->stack_base);
-    unit = frame->dynamic = calloc(1, sizeof(*unit));
-    if (!unit)
-        run_error(COMPILE_ERR, "Out of memory loading external segment");
-    bc_decode_unit(unit, image.data, image.size);
-    bc_buf_free(&image);
-    if (unit->routines.count < 2 || unit->routines.items[1].link)
+    if (unit->program->routines.count < 2 || unit->bindings[1].def->link)
         run_error(EXT_ERR, "External segment has no routine body");
-    if (r->link == BC_STATIC_LINK) {
+    if (r->def->link == BC_STATIC_LINK) {
         r->cached = unit;
         frame->dynamic = NULL;
     }
-    frame->routine = &unit->routines.items[1];
+    frame->routine = &unit->bindings[1];
     if (bytecode_stats)
         bytecode_stats->links++;
     bc_begin_binding(vm, frame);
@@ -1594,13 +904,13 @@ PRIVATE void bc_resolve(struct bc_vm *vm, struct bc_instr op) {
     struct id_rec *id;
     struct sym_item *sym;
     struct sym_env *parent;
-    struct bc_routine *r;
+    struct bc_binding *r;
     struct bc_frame *frame;
     int kind = op.flags & ~BC_WHOLE_ARRAY;
 
-    if (op.op0 >= vm->unit->nr_ids)
+    if (op.op0 >= vm->unit->program->nr_ids)
         run_error(COMPILE_ERR, "Invalid bytecode identifier");
-    id = vm->unit->ids[op.op0].id;
+    id = vm->unit->program->ids[op.op0].id;
     if (kind == BC_FUNC) {
         sym = bc_find_var(id);
         if (sym) {
@@ -1632,7 +942,7 @@ PRIVATE void bc_resolve(struct bc_vm *vm, struct bc_instr op) {
             struct name_rec *name = sym->data.name;
             if (op.op2 || (op.flags & BC_WHOLE_ARRAY))
                 run_error(NAME_ERR, "NAMEs can't take parameters or dimensions");
-            if (!name->unit || name->entry_pc >= name->unit->nr_instr)
+            if (!name->unit || name->entry_pc >= name->unit->program->nr_code)
                 run_error(COMPILE_ERR, "Invalid NAME entry");
             frame = bc_push_frame(vm, BC_FRAGMENT);
             frame->result_type = id->type;
@@ -1657,13 +967,13 @@ PRIVATE void bc_resolve(struct bc_vm *vm, struct bc_instr op) {
     if (bytecode_stats && !op.op1 &&
         sym_search(curenv->curenv, id, kind == BC_PROC ? S_PROCVAR : S_FUNCVAR))
         bytecode_stats->indirect_calls++;
-    if (r->link) {
+    if (r->def->link) {
         if (!r->cached) {
             vm->unit = r->unit;
-            vm->pc = r->start;
+            vm->pc = r->def->start;
             return;
         }
-        frame->routine = &r->cached->routines.items[1];
+        frame->routine = &r->cached->bindings[1];
     }
     bc_begin_binding(vm, frame);
 }
@@ -1671,9 +981,9 @@ PRIVATE void bc_resolve(struct bc_vm *vm, struct bc_instr op) {
 PRIVATE struct bc_param *bc_next_param(struct bc_vm *vm, struct bc_frame *frame) {
     if (frame->kind != BC_BINDING)
         run_error(COMPILE_ERR, "ARG outside a pending call");
-    if (frame->bound >= frame->routine->param_count)
+    if (frame->bound >= frame->routine->def->param_count)
         run_error(PARM_ERR, "Too much parameters provided");
-    return &frame->routine->unit->routines.params[frame->routine->first_param + frame->bound];
+    return &frame->routine->unit->program->routines.params[frame->routine->def->first_param + frame->bound];
 }
 
 PRIVATE struct sym_item *bc_bind(struct bc_frame *frame, struct id_rec *id,
@@ -1690,7 +1000,7 @@ PRIVATE void bc_bind_storage(struct bc_vm *vm, struct bc_ref ref) {
     int whole = ref.offset < 0;
     struct bc_frame *frame = bc_top(vm);
     struct bc_param *param = bc_next_param(vm, frame);
-    struct id_rec *id = frame->routine->unit->ids[param->id].id;
+    struct id_rec *id = frame->routine->unit->program->ids[param->id].id;
     struct var_item *bound;
 
     if (param->mode == BC_REF) {
@@ -1714,10 +1024,10 @@ PRIVATE void bc_bind_handle(struct bc_vm *vm, struct bc_frame *frame,
                             struct bc_param *param, struct bc_instr arg,
                             struct bc_instr actual) {
     int proc = param->mode == BC_PROC_PARAM;
-    struct id_rec *id = frame->routine->unit->ids[param->id].id;
+    struct id_rec *id = frame->routine->unit->program->ids[param->id].id;
     struct id_rec *source;
     struct sym_env *parent;
-    struct bc_routine *target;
+    struct bc_binding *target;
     struct sym_item *item;
 
     if (!(arg.flags & BC_ARG_LVALUE) || actual.opcode != BC_OP_RESOLVE
@@ -1727,7 +1037,7 @@ PRIVATE void bc_bind_handle(struct bc_vm *vm, struct bc_frame *frame,
         run_error(ID_ERR, "Expression should be an identifier only (no substring spec.)");
     if (actual.op2)
         run_error(ID_ERR, "Expression should be an identifier only (no parm's or dim's)");
-    source = vm->unit->ids[actual.op0].id;
+    source = vm->unit->program->ids[actual.op0].id;
     target = bc_handle(vm, source, proc ? BC_PROC : BC_FUNC,
                        proc ? arg.op1 : actual.op1, &parent);
     if (!target)
@@ -1745,17 +1055,17 @@ PRIVATE void bc_argument(struct bc_vm *vm, struct bc_instr arg) {
     struct id_rec *id;
     struct bc_instr actual;
 
-    if (arg.op0 <= vm->pc + 1 || arg.op0 >= vm->unit->nr_instr
-        || vm->unit->code[arg.op0 - 1].opcode != BC_OP_ARG_END)
+    if (arg.op0 <= vm->pc + 1 || arg.op0 >= vm->unit->program->nr_code
+        || vm->unit->program->code[arg.op0 - 1].opcode != BC_OP_ARG_END)
         run_error(COMPILE_ERR, "Invalid bytecode argument range");
     if (frame->kind == BC_INDEX) {
         vm->pc++;
         return;
     }
     param = bc_next_param(vm, frame);
-    id = frame->routine->unit->ids[param->id].id;
-    actual = vm->unit->code[vm->pc + 1];
-    if (actual.opcode == BC_OP_RESOLVE && actual.op0 >= vm->unit->nr_ids)
+    id = frame->routine->unit->program->ids[param->id].id;
+    actual = vm->unit->program->code[vm->pc + 1];
+    if (actual.opcode == BC_OP_RESOLVE && actual.op0 >= vm->unit->program->nr_ids)
         run_error(COMPILE_ERR, "Invalid bytecode argument identifier");
 
     if (param->mode == BC_NAME) {
@@ -1773,7 +1083,7 @@ PRIVATE void bc_argument(struct bc_vm *vm, struct bc_instr arg) {
         struct var_item *var;
         if (!(arg.flags & BC_ARG_LVALUE) || actual.opcode != BC_OP_RESOLVE)
             run_error(LVAL_ERR, "Expression is not an lvalue");
-        sym = bc_find_var(vm->unit->ids[actual.op0].id);
+        sym = bc_find_var(vm->unit->program->ids[actual.op0].id);
         if (!sym)
             run_error(LVAL_ERR, "Lvalue is not a variable in current environment");
         if (arg.flags & BC_ARG_SLICE)
@@ -1809,13 +1119,10 @@ PRIVATE void bc_end_argument(struct bc_vm *vm) {
     if (frame->kind == BC_FRAGMENT) {
         /* End of a delayed expression. Convert to the NAME's declared type. */
         struct bc_value result;
-        if (frame->result_type == V_INT)
-            value->v.i = bc_value_to_long(value, 0);
-        else if (frame->result_type == V_FLOAT)
-            value->v.f = bc_value_to_double(value);
+        if (frame->result_type == V_INT || frame->result_type == V_FLOAT)
+            *value = bc_scalar_result(val_convert(bc_scalar(value), frame->result_type, 0));
         else if (value->type != V_STRING)
             run_error(TYPE_ERR, "String NAME result expected");
-        value->type = frame->result_type;
         result = bc_stack_pop(&vm->stack);
         bc_leave_frame(vm);
         bc_stack_push(&vm->stack, result);
@@ -1828,7 +1135,7 @@ PRIVATE void bc_end_argument(struct bc_vm *vm) {
         frame->dimension = dim->next;
     } else {
         struct bc_param *param = bc_next_param(vm, frame);
-        struct id_rec *id = frame->routine->unit->ids[param->id].id;
+        struct id_rec *id = frame->routine->unit->program->ids[param->id].id;
         struct var_item *var = var_newvar(id->type, NULL, LONG_MAX);
         bc_bind(frame, id, S_VAR, var);
         val_copy(&var->data, value->type == V_STRING ? (void *) value->v.s : &value->v,
@@ -1855,14 +1162,14 @@ PRIVATE void bc_call(struct bc_vm *vm) {
 
     if (frame->kind != BC_BINDING)
         run_error(COMPILE_ERR, "CALL without RESOLVE");
-    if (frame->bound != frame->routine->param_count)
+    if (frame->bound != frame->routine->def->param_count)
         run_error(PARM_ERR, "Too few parameters provided");
     frame->loops = bc_new_loops(frame->routine);
     frame->kind = BC_RUNNING;
     frame->return_pc = vm->pc + 1;
     curenv->curenv = frame->env;
     vm->unit = frame->routine->unit;
-    vm->pc = frame->routine->start;
+    vm->pc = frame->routine->def->start;
     vm->call_depth++;
     if (bytecode_stats) {
         bytecode_stats->calls++;
@@ -1871,30 +1178,27 @@ PRIVATE void bc_call(struct bc_vm *vm) {
     }
 }
 
-PRIVATE void bc_return(struct bc_vm *vm, struct bc_rt_id *ids, int has_value) {
+PRIVATE void bc_return(struct bc_vm *vm, const struct bc_iddef *ids, int has_value) {
     struct bc_frame *frame;
     struct bc_value result;
 
     frame = bc_top(vm);
     if (frame->kind != BC_RUNNING)
         run_error(COMPILE_ERR, "Bytecode return outside a routine");
-    if (frame->routine->kind == BC_FUNC && !has_value)
+    if (frame->routine->def->kind == BC_FUNC && !has_value)
         run_error(NORETURN_ERR, "Should have RETURNed by now");
-    if ((has_value && frame->routine->kind != BC_FUNC)
+    if ((has_value && frame->routine->def->kind != BC_FUNC)
         || vm->stack.size != frame->stack_base + has_value)
         run_error(COMPILE_ERR, "Unbalanced bytecode return");
 
     if (has_value) {
-        enum VAL_TYPE type = ids[frame->routine->id].id->type;
+        enum VAL_TYPE type = ids[frame->routine->def->id].id->type;
         struct bc_value *v = &vm->stack.data[frame->stack_base];
 
-        if (type == V_INT)
-            v->v.i = bc_value_to_long(v, 1);
-        else if (type == V_FLOAT)
-            v->v.f = bc_value_to_double(v);
+        if (type == V_INT || type == V_FLOAT)
+            *v = bc_scalar_result(val_convert(bc_scalar(v), type, 1));
         else if (v->type != V_STRING)
             run_error(TYPE_ERR, "String function result expected");
-        v->type = type;
         bc_keep_value(v);
         result = bc_stack_pop(&vm->stack);
     }
@@ -1961,29 +1265,20 @@ PRIVATE char *bc_path(struct bc_stack *st, unsigned long offset) {
 
 /* Leaf services use the same numeric cells and strings as direct commands. */
 PRIVATE struct bc_value bc_take_result(void *ptr, enum VAL_TYPE type) {
-    struct bc_value v = {0};
-    v.type = type;
-    if (type == V_STRING) {
-        v.owns_string = 1;
-        v.v.s = ptr;
-    } else {
-        if (type == V_INT)
-            v.v.i = *(long *)ptr;
-        else
-            v.v.f = *(double *)ptr;
+    struct scalar value = val_from_cell(ptr, type);
+    if (type != V_STRING)
         cell_free(ptr);
-    }
-    return v;
+    return bc_scalar_result(value);
 }
 
 PRIVATE void bc_sys_statement(struct bc_vm *vm, struct bc_instr op) {
     char *cmd, *setting;
     struct bc_stack *st = &vm->stack;
     struct bc_value *v;
-    if (op.op0 >= vm->unit->nr_ids || (op.op2 != BC_NONE_IDX && op.op2 >= vm->unit->nr_ids))
+    if (op.op0 >= vm->unit->program->nr_ids || (op.op2 != BC_NONE_IDX && op.op2 >= vm->unit->program->nr_ids))
         run_error(COMPILE_ERR, "Invalid SYS identifier");
-    cmd = vm->unit->ids[op.op0].id->id_name;
-    setting = op.op2 == BC_NONE_IDX ? NULL : vm->unit->ids[op.op2].id->id_name;
+    cmd = vm->unit->program->ids[op.op0].id->id_name;
+    setting = op.op2 == BC_NONE_IDX ? NULL : vm->unit->program->ids[op.op2].id->id_name;
     if (ext_flag(cmd, setting))
         return;
     if (ext_string_command(cmd) || !strcmp(cmd, "env_changed")) {
@@ -2068,9 +1363,9 @@ PRIVATE void bc_file_read(struct bc_vm *vm, struct bc_instr op) {
     struct bc_ref ref = bc_checked_ref(bc_operand(st, 0));
     struct id_rec *id;
     long n = 1;
-    if (op.op0 >= vm->unit->nr_ids)
+    if (op.op0 >= vm->unit->program->nr_ids)
         run_error(COMPILE_ERR, "Invalid READ identifier");
-    id = vm->unit->ids[op.op0].id;
+    id = vm->unit->program->ids[op.op0].id;
     bc_stack_pop(st);
     if (op.flags & BC_FILE_SLICE) {
         if (ref.offset < 0)
@@ -2096,9 +1391,9 @@ PRIVATE int bc_input_value(struct bc_vm *vm, struct bc_instr op) {
     struct bc_io *io = bc_io_top(vm);
     struct bc_value v = {0};
     struct id_rec *id;
-    if (op.op0 >= vm->unit->nr_ids)
+    if (op.op0 >= vm->unit->program->nr_ids)
         run_error(COMPILE_ERR, "Invalid INPUT identifier");
-    id = vm->unit->ids[op.op0].id;
+    id = vm->unit->program->ids[op.op0].id;
     if (io->line) {
         while (!io->cursor[strspn(io->cursor, " \t")]) {
             if (input_line(io->line, io->prompt)) {
@@ -2134,17 +1429,9 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
     struct file_rec *f;
     unsigned int sflags;
     long ltmp;
-    long raw_from;
-    long raw_to;
     long from;
     long to;
-    long nrand;
-    long maxrand;
-    ssize_t nr_read;
     double dtmp;
-    double drand;
-    double d1;
-    double d2;
     struct bc_rt_trap_scope *trap_scope;
     void *call_result = NULL;
     enum VAL_TYPE call_type = V_ERROR;
@@ -2157,13 +1444,13 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
     }
     escape_poll = 0;
     while (1) {
-        struct bc_unit *unit = vm->unit;
-        struct bc_instr *code = unit->code;
-        struct bc_rt_id *ids = unit->ids;
-        struct bc_rt_const *consts = unit->consts;
-        char **strings = unit->strings;
-        unsigned long nr_instr = unit->nr_instr, nr_ids = unit->nr_ids;
-        unsigned long nr_consts = unit->nr_consts;
+        const struct bc_program *program = vm->unit->program;
+        const struct bc_instr *code = program->code;
+        const struct bc_iddef *ids = program->ids;
+        const struct bc_const *consts = program->consts;
+        char **strings = program->strings;
+        unsigned long nr_instr = program->nr_code, nr_ids = program->nr_ids;
+        unsigned long nr_consts = program->nr_consts;
         if (escape_poll == 0) {
             escape_poll = 63;
 
@@ -2199,7 +1486,7 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 break;
 
             case BC_OP_LINE:
-                curenv->curline = &unit->source[instr.op2].line;
+                curenv->curline = &program->source[instr.op2].line;
 
                 vm->pc++;
                 break;
@@ -2236,7 +1523,7 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 break;
 
             case BC_OP_PUSH_RCONST:
-                r = bc_runtime_const_value(instr.op0, vm->cursor >= vm->main.nr_data);
+                r = bc_scalar_result(val_constant(instr.op0, vm->cursor >= vm->main->program->nr_data));
                 bc_stack_push(st, r);
                 vm->pc++;
                 break;
@@ -2345,136 +1632,50 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
 
             case BC_OP_NEG:
             case BC_OP_NOT:
-                a = bc_stack_pop(st);
-                r = bc_value_unary(instr.opcode, &a);
-                bc_value_free(&a);
-                bc_stack_push(st, r);
-                vm->pc++;
-                break;
-
-            case BC_OP_UNARY_FUNC:
-                if (instr.op0 == _CHR && instr.op1) {
-                    a = bc_stack_pop(st);
-                    ltmp = bc_value_to_long(&a, 1);
-                    bc_value_free(&a);
-
-                    if (ltmp <= 0 || ltmp > 255)
-                        run_error(CHR_ERR, "Illegal value for CHR$ (0<x<=255)");
-
+            case BC_OP_UNARY_FUNC: {
+                int op = instr.opcode == BC_OP_NEG ? minusSYM :
+                         instr.opcode == BC_OP_NOT ? _NOT : (int) instr.op0;
+                int has_arg = instr.opcode != BC_OP_UNARY_FUNC || instr.op1;
+                struct scalar arg = {0};
+                if (has_arg)
+                    arg = bc_scalar(bc_operand(st, 0));
+                if (op == _CHR) {
                     r.type = V_STRING;
                     r.owns_string = 0;
-                    r.v.s = bc_char_cache_get((unsigned char) ltmp);
-                } else if (instr.op1) {
-                    a = bc_stack_pop(st);
-                    r = bc_value_unary_func(instr.op0, 1, &a);
-                    bc_value_free(&a);
+                    r.v.s = bc_char_cache_get(vm, val_char_code(arg));
                 } else
-                    r = bc_value_unary_func(instr.op0, 0, NULL);
+                    r = bc_scalar_result(val_unary(op, arg));
+                if (has_arg)
+                    bc_trim_values(st, st->size - 1);
+                bc_stack_push(st, r);
+                vm->pc++;
+                break;
+            }
 
+#define BC_BINARY_CASE(name, sym) case BC_OP_##name:
+            BC_BINARY_OPS(BC_BINARY_CASE)
+#undef BC_BINARY_CASE
+                /* Keep owned operands reachable if the operation traps. */
+                r = bc_scalar_result(val_binary(bc_binary_symbol[instr.opcode],
+                                                bc_scalar(bc_operand(st, 1)),
+                                                bc_scalar(bc_operand(st, 0))));
+                bc_trim_values(st, st->size - 2);
                 bc_stack_push(st, r);
                 vm->pc++;
                 break;
 
-            case BC_OP_ADD:
-            case BC_OP_SUB:
-            case BC_OP_MUL:
-            case BC_OP_DIV:
-            case BC_OP_MOD:
-            case BC_OP_IDIV:
-            case BC_OP_POW:
-            case BC_OP_IN:
-            case BC_OP_EQ:
-            case BC_OP_NE:
-            case BC_OP_LT:
-            case BC_OP_LE:
-            case BC_OP_GT:
-            case BC_OP_GE:
-            case BC_OP_AND:
-            case BC_OP_OR:
-            case BC_OP_EOR:
-                b = bc_stack_pop(st);
-                a = bc_stack_pop(st);
-                r = bc_value_binary(instr.opcode, &a, &b);
-                bc_value_free(&a);
-                bc_value_free(&b);
+            case BC_OP_RND: {
+                struct scalar low = {0}, high = {0};
+                if (instr.op0 == 2)
+                    low = bc_scalar(bc_operand(st, 1));
+                if (instr.op0)
+                    high = bc_scalar(bc_operand(st, 0));
+                r = bc_scalar_result(val_random(low, high));
+                bc_trim_values(st, st->size - instr.op0);
                 bc_stack_push(st, r);
                 vm->pc++;
                 break;
-
-            case BC_OP_RND:
-                sys_rand(&nrand, &maxrand);
-                drand = (double) nrand / (double) maxrand;
-
-                if (instr.op0 == 0) {
-                    /* RND with no arguments keeps value in [0,1]. */
-                }
-                else if (instr.op0 == 1) {
-                    a = bc_stack_pop(st);
-                    drand = floor(drand * (1.0 + bc_value_to_double(&a)));
-                    bc_value_free(&a);
-                } else if (instr.op0 == 2) {
-                    b = bc_stack_pop(st);
-                    a = bc_stack_pop(st);
-                    d1 = floor(bc_value_to_double(&a));
-                    d2 = floor(bc_value_to_double(&b));
-                    bc_value_free(&a);
-                    bc_value_free(&b);
-
-                    if (d1 == d2)
-                        drand = d1;
-                    else if (d1 > d2)
-                        run_error(RND_ERR, "RND(x,y) argument error (x>=y)");
-                    else
-                        drand = floor((d2 - d1 + 1.0) * drand + d1);
-                } else
-                    run_error(COMPILE_ERR, "Corrupt bytecode RND mode");
-
-                r.type = V_FLOAT;
-                r.v.f = drand;
-                bc_stack_push(st, r);
-                vm->pc++;
-                break;
-
-            case BC_OP_GETS:
-                b = bc_stack_pop(st);
-                a = bc_stack_pop(st);
-
-                if (a.type != V_INT)
-                    run_error(GETS_ERR, "File number not an integer number");
-
-                if (b.type != V_INT)
-                    run_error(GETS_ERR, "Bytes-to-read not an integer number");
-
-                ltmp = a.v.i;
-                from = b.v.i;
-                bc_value_free(&a);
-                bc_value_free(&b);
-
-                f = fsearch(ltmp);
-
-                if (!f)
-                    run_error(GETS_ERR, "File not open");
-
-                if (f->mode == randomSYM) {
-                    if (from != f->reclen)
-                        run_error(GETS_ERR,
-                                  "Bytes-to-read not equal to record length");
-                } else if (f->mode != readSYM)
-                    run_error(GETS_ERR, "File not open for READ");
-
-                r.type = V_STRING;
-                r.owns_string = 1;
-                r.v.s = str_make3(RUN_POOL, from);
-                nr_read = read(f->hfno, r.v.s->s, (size_t) from);
-
-                if (nr_read < 0)
-                    run_error(GETS_ERR, "Error reading file");
-
-                r.v.s->len = nr_read;
-                r.v.s->s[nr_read] = '\0';
-                bc_stack_push(st, r);
-                vm->pc++;
-                break;
+            }
 
             case BC_OP_CHECK_INT:
                 tmp = bc_operand(st, 0);
@@ -2486,34 +1687,33 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
             case BC_OP_STORE_SUBSTR:
             case BC_OP_SUBSTR:
                 sflags = instr.flags;
-                raw_from = raw_to = 0;
+                from = 1;
+                to = -1;
                 if ((sflags & 2) && !(sflags & 4)) {
-                    raw_to = bc_value_to_long(bc_operand(st, 0), 1);
+                    to = bc_value_to_long(bc_operand(st, 0), 1);
                     bc_trim_values(st, st->size - 1);
                 }
                 if (sflags & 1) {
-                    raw_from = bc_value_to_long(bc_operand(st, 0), 1);
+                    from = bc_value_to_long(bc_operand(st, 0), 1);
                     bc_trim_values(st, st->size - 1);
                 }
+                if (sflags & 4)
+                    to = from;
                 if (instr.opcode == BC_OP_STORE_SUBSTR) {
-                    bc_store_substr(bc_checked_ref(bc_operand(st, 0)), sflags,
-                                    raw_from, raw_to, bc_operand(st, 1));
+                    bc_store_substr(bc_checked_ref(bc_operand(st, 0)), from, to, bc_operand(st, 1));
                     bc_trim_values(st, st->size - 2);
                 } else {
                     struct bc_value *src = bc_operand(st, 0);
                     if (src->type != V_STRING)
                         run_error(TYPE_ERR, "Substring source must be a string");
-                    bc_substr_bounds(src->v.s, sflags, raw_from, raw_to, &from, &to);
-                    if (to > src->v.s->len)
-                        run_error(SUBSTR_ERR, "Substring specifier end > string length");
+                    str_read_bounds(src->v.s, &from, &to);
                     r.type = V_STRING;
                     if (from == to) {
                         r.owns_string = 0;
-                        r.v.s = bc_char_cache_get((unsigned char)src->v.s->s[from - 1]);
+                        r.v.s = bc_char_cache_get(vm, (unsigned char)src->v.s->s[from - 1]);
                     } else {
                         r.owns_string = 1;
-                        r.v.s = str_make3(RUN_POOL, to - from + 1);
-                        str_partcpy(r.v.s, src->v.s, from, to);
+                        r.v.s = str_slice(src->v.s, from, to);
                     }
                     bc_value_free(src);
                     *src = r;
@@ -2781,9 +1981,9 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
             }
             case BC_OP_INPUT_BEGIN: {
                 struct bc_io *io = bc_io_begin(vm);
-                if (instr.op0 >= unit->nr_strings)
+                if (instr.op0 >= program->nr_strings)
                     run_error(COMPILE_ERR, "Invalid INPUT prompt");
-                io->prompt = unit->strings[instr.op0];
+                io->prompt = program->strings[instr.op0];
                 io->line = io->cursor = calloc(MAX_LINELEN, 1);
                 if (!io->line)
                     run_error(COMPILE_ERR, "Out of memory for INPUT");
@@ -2805,11 +2005,11 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 break;
             }
             case BC_OP_DATA_VALUE:
-                if (vm->cursor >= vm->main.nr_data)
+                if (vm->cursor >= vm->main->program->nr_data)
                     run_error(EOD_ERR, "End of DATA");
                 bc_push_frame(vm, BC_EVAL)->return_pc = vm->pc + 1;
-                vm->unit = &vm->main;
-                vm->pc = vm->main.data[vm->cursor].entry;
+                vm->unit = vm->main;
+                vm->pc = vm->main->program->data[vm->cursor].entry;
                 break;
 
             case BC_OP_DATA_NEXT:
@@ -2830,7 +2030,7 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
 
             case BC_OP_RESTORE:
                 vm->cursor = 0;
-                while (vm->cursor < vm->main.nr_data && vm->main.data[vm->cursor].line < instr.op0)
+                while (vm->cursor < vm->main->program->nr_data && vm->main->program->data[vm->cursor].line < instr.op0)
                     vm->cursor++;
                 vm->pc++;
                 break;
@@ -2910,16 +2110,7 @@ PUBLIC void bytecode_inspect(struct name_rec *name, struct expression *call, int
     jmp_buf saved;
     if (!vm || vm->inspect_depth || !vm->paused_env)
         run_error(CMD_ERR, "No suspended execution");
-    if (name)
-        unit = name->unit;
-    else {
-        struct bc_buf image = bc_compile_unit(NULL, 0, call, kind);
-        unit = calloc(1, sizeof(*unit));
-        if (!unit)
-            run_error(COMPILE_ERR, "Out of memory compiling direct call");
-        bc_decode_unit(unit, image.data, image.size);
-        bc_buf_free(&image);
-    }
+    unit = name ? name->unit : bc_bind_program(bc_compile_unit(NULL, call, kind));
     memcpy(saved, ERRBUF, sizeof(saved));
     frame = bc_push_frame(vm, BC_EVAL);
     frame->return_pc = vm->pc;
@@ -2942,14 +2133,8 @@ PUBLIC void bytecode_inspect(struct name_rec *name, struct expression *call, int
     if (kind == procSYM)
         return;
     v = bc_stack_pop(&vm->stack);
-    *type = v.type;
-    if (v.type == V_STRING) {
-        bc_keep_value(&v);
-        *out = v.v.s;
-    } else if (v.type == V_INT)
-        *out = val_int(v.v.i, NULL, type);
-    else
-        *out = val_float(v.v.f, NULL, type);
+    bc_keep_value(&v);
+    *out = val_to_cell(bc_scalar(&v), type);
 }
 
 PRIVATE void bc_unwind(struct bc_vm *vm) {
@@ -2972,14 +2157,14 @@ PUBLIC void bytecode_cancel(struct comal_env *env) {
     free(vm->frames);
     free(vm->main_loops);
     free(vm->traps);
-    bc_free_unit(&vm->main);
+    bc_free_unit(vm->main);
     free(vm);
 }
 
 PRIVATE void bc_start(void) {
     struct bc_vm *vm;
 
-    if (!curenv->bytecode_data || !curenv->bytecode_size)
+    if (!curenv->program)
         run_error(CMD_ERR, "No bytecode in memory (run COMPILE first)");
 
     clean_runenv(curenv);
@@ -2990,11 +2175,9 @@ PRIVATE void bc_start(void) {
         run_error(COMPILE_ERR, "Out of memory starting bytecode VM");
     curenv->vm = vm;
     vm->root = curenv->curenv;
-    vm->unit = &vm->main;
-    bc_decode_unit(vm->unit, curenv->bytecode_data, curenv->bytecode_size);
-    vm->main_loops = bc_new_loops(&vm->main.routines.items[0]);
-    bc_char_cache_reset();
-    curenv->curline = &vm->main.source[0].line;
+    vm->unit = vm->main = bc_bind_program(bc_retain_program(curenv->program));
+    vm->main_loops = bc_new_loops(&vm->main->bindings[0]);
+    curenv->curline = curenv->program->nr_lines ? &curenv->program->source[0].line : NULL;
 }
 
 /* A suspended VM belongs to its environment. Neither the dispatch loop nor

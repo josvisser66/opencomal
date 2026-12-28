@@ -16,6 +16,8 @@ extern void *exp_lval(struct expression *exp, enum VAL_TYPE *type,
 extern void calc_exp(struct expression *exp, void **result,
                      enum VAL_TYPE *type);
 
+extern void calc_substr_bounds(struct two_exp *bounds, long *from, long *to);
+
 extern long calc_intexp(struct expression *exp);
 
 extern int calc_logexp(struct expression *exp);

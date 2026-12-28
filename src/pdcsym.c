@@ -20,6 +20,7 @@
 #include "pdcmisc.h"
 #include "pdclist.h"
 #include "pdcval.h"
+#include "pdcexec.h"
 
 PUBLIC struct sym_env *sym_newenv(int closed, struct sym_env *prev,
                                   struct sym_env *alias,
@@ -275,19 +276,25 @@ PUBLIC void sym_reparent_env(struct sym_env *env, struct sym_env *newparent) {
     env->prev = newparent;
 }
 
-PRIVATE struct arr_des *make_arrdes(struct arr_dim *arrdim) {
-    struct arr_des *arrdes = GETCORE(RUN_POOL, struct arr_des);
+PRIVATE struct arr_des *make_arrdes(struct arr_dim *arrdim, long max_items) {
+    struct arr_des *arrdes;
     struct arr_dim *walk = arrdim;
     int nrdims = 0;
     long nritems = 1;
 
     while (walk) {
+        /* Bounds are ordered. Their distance can exceed LONG_MAX even
+         * before adding one for the inclusive upper bound. */
+        unsigned long distance = (unsigned long) walk->top - (unsigned long) walk->bottom;
+        if (distance >= (unsigned long) (max_items / nritems))
+            run_error(MEM_ERR, "Array too large");
         nrdims++;
-        nritems = nritems * (walk->top - walk->bottom + 1);
+        nritems *= (long) distance + 1;
 
         walk = walk->next;
     }
 
+    arrdes = GETCORE(RUN_POOL, struct arr_des);
     arrdes->dimroot = arrdim;
     arrdes->nrdims = nrdims;
     arrdes->nritems = nritems;
@@ -301,19 +308,18 @@ PUBLIC struct var_item *var_newvar(enum VAL_TYPE type,
     struct arr_des *arrdes;
     struct var_item *work;
     long nritems;
+    long header = sizeof(struct var_item) - sizeof(union var_data);
+    int item_size = type_size(type);
 
     if (arrdim) {
-        arrdes = make_arrdes(arrdim);
+        arrdes = make_arrdes(arrdim, (MEM_MAX_PAYLOAD - header) / item_size);
         nritems = arrdes->nritems;
     } else {
         arrdes = NULL;
         nritems = 1;
     }
 
-    work =
-            (struct var_item *) mem_alloc(RUN_POOL,
-                                          sizeof(struct var_item) - sizeof(union var_data) +
-                                          type_size(type) * nritems);
+    work = mem_alloc(RUN_POOL, header + item_size * nritems);
 
     work->type = type;
     work->ref = 0;

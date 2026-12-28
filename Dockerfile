@@ -20,7 +20,7 @@ RUN make test_build
 FROM ubuntu
 RUN apt update
 RUN apt -y upgrade
-RUN apt -y install libasan8 libncurses6 libreadline8
+RUN apt -y install libasan8 libubsan1 libncurses6 libreadline8
 
 COPY --from=0 /bin/opencomal /opencomal/bin/
 COPY --from=0 /bin/opencomal_tests /opencomal/bin/

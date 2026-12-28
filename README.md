@@ -140,8 +140,12 @@ CRUN
 
 Run the same image from the shell with `bin/opencomalrun first.ocb`.
 Use `--bytecode` for other file extensions. CLOAD preserves editable
-source. CRUN executes the installed image. Recompile images made before
-OCB1 1.7. Only run trusted programs, since they can access files and
+source. CRUN executes the installed program. RUN prefers editable
+source and reuses compiled code until the source changes or the installed
+program is replaced. Each run starts with fresh variables and module
+state. CSAVE encodes the program on demand. Recompile images made before
+OCB1 1.7 and any early 1.7 images that fail to load at `TRACE ON`.
+Only run trusted programs, since they can access files and
 execute operating system commands. See the [VM guide](doc/bytecode.md).
 
 ## Run sample programs
@@ -159,7 +163,10 @@ See `samples/README` for more notes on the example and test programs.
 
 ## Tests
 
-The launcher and malformed-image tests require Python 3. Run the full suite with
+The default macOS and Linux builds enable AddressSanitizer and
+UndefinedBehaviorSanitizer. The launcher, numeric boundary, example program
+and malformed-image tests require Python 3. The keyboard tests use a
+pseudo-terminal and run without user input. Run the full suite with
 
 ```sh
 make -C src tests

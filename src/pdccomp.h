@@ -8,46 +8,30 @@
  * License. See doc/LICENSE for more information.
  */
 
-/* Compiler output borrowed by the image encoder, private to these two modules. */
+/* A running unit binds one verified program to fresh declarations.
+ * Segment compilation borrows the caller's declarations for scanning. */
 
 #ifndef PDCCOMP_H
 #define PDCCOMP_H
 
-#include "pdcimage.h"
+#include "pdcprogram.h"
 
-struct bc_line {
-    struct comal_line *line;
-    unsigned long lineno;
-    int cmd;
-    unsigned long lineptr_idx;
-    unsigned long src_str_idx;
-    unsigned long routine_idx;  /* zero for non-declarations */
-    char *text;
+struct bc_binding {
+    const struct bc_routine *def;
+    struct bc_unit *unit, *cached;
+    struct comal_line decl;
 };
 
-struct bc_const {
-    unsigned char kind;
-    unsigned long str_idx;
+struct bc_unit {
+    struct bc_program *program;
+    struct comal_line *globals;
+    struct bc_binding bindings[];
 };
 
-struct bc_iddef {
-    struct id_rec *id;
-    unsigned long str_idx;
-    unsigned char declared_type;
-    unsigned char flags;
-};
-
-struct bc_program {
-    struct bc_routine_table routines;
-    struct bc_line *lines;
-    struct bc_instr *code;
-    char **strings;
-    struct bc_const *consts;
-    struct bc_iddef *ids;
-    struct bc_data_item *data;
-    unsigned long nr_lines, nr_code, nr_strings, nr_consts, nr_ids, nr_data;
-};
-
-extern struct bc_buf bc_encode(const struct bc_program *program);
+extern int bc_compile_current(int report);
+extern struct bc_program *bc_compile_unit(struct comal_line *root,
+                                          struct expression *direct, int kind);
+extern struct bc_program *bc_compile_segment(const struct bc_unit *host,
+                                             const struct bc_binding *binding, char *path);
 
 #endif

@@ -40,6 +40,8 @@ extern void do_readfile(struct two_exp *twoexp, struct exp_list *lvalroot);
 extern void read_data(struct comal_line *line);
 
 /* Value-based services shared by RUN and the VM. */
+extern int file_eof(long number);
+extern struct string *file_get_string(long number, long count);
 extern void file_check_open(long number);
 extern void file_open_value(char *name, long number, int mode, long length, int readonly);
 extern void file_close_value(int all, long number);

@@ -13,6 +13,16 @@
 #ifndef PDCOPS_H
 #define PDCOPS_H
 
+/* Keep the compiler's operator encoding and the VM's inverse mapping
+ * together. SHORT and the optional RND operands have separate lowering. */
+#define BC_BINARY_OPS(X) \
+    X(ADD, plusSYM)   X(SUB, minusSYM)   X(MUL, timesSYM) \
+    X(DIV, divideSYM) X(IDIV, divSYM)    X(MOD, modSYM) \
+    X(POW, powerSYM)  X(IN, inSYM)       X(GETS, getSYM) \
+    X(EQ, eqlSYM)     X(NE, neqSYM)      X(LT, lssSYM) \
+    X(LE, leqSYM)     X(GT, gtrSYM)      X(GE, geqSYM) \
+    X(AND, andSYM)    X(OR, orSYM)       X(EOR, eorSYM)
+
 /* Symbol (also the printed mnemonic), encoded opcode and operand count.
  * The arity describes the instruction fields, not the VM stack effect. */
 #define BC_OPCODES(X) \
@@ -72,7 +82,7 @@
     X(COPY,          0x5D, 0) \
     X(CURSOR,        0x5E, 0) \
     X(SYS_FILE,      0x5F, 1) \
-    X(TRACE,         0x60, 0) \
+    X(TRACE,         0x60, 1) \
     X(STOP,          0x75, 1) \
     X(TRAP_ENTER,    0x76, 3) \
     X(TRAP_ARM,      0x77, 0) \
@@ -125,11 +135,13 @@ struct bc_instr {
     unsigned int opcode;
     unsigned int arity;
     unsigned int flags;
+    int line_cmd;  /* LINE statement kind for LINEMAP, separate from operands */
     unsigned long op0;
     unsigned long op1;
     unsigned long op2;
 };
 
+extern int bc_unary_supported(unsigned long op, unsigned long argc);
 extern const char *bc_opcode_name(unsigned int opcode);
 extern unsigned int bc_opcode_arity(unsigned int opcode);
 

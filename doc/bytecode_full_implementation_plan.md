@@ -1,6 +1,6 @@
 # OpenComal bytecode implementation plan
 
-Last updated 2026-12-27
+Last updated 2026-12-28
 
 ## Goal and starting point
 
@@ -158,19 +158,202 @@ boundary between VM execution and shared runtime services.
   compatibility checks pass. Keep the recursive engine available for
   comparison during the transition.
 
+### 10. Correctness and compatibility (complete)
+
+- [x] Correct large integer comparisons, multiplication overflow and the
+  TRACE operand count. Check expected results independently of both engines.
+- [x] Audit integer arithmetic, numeric conversions, comparisons and string
+  operations at their boundaries. Run UndefinedBehaviorSanitizer alongside
+  AddressSanitizer.
+- [x] Verify compiler output with the same checks used by CLOAD. Include
+  samples/examples and larger applications in compatibility testing.
+
+### 11. Consolidate value operations (complete)
+
+- [x] Extract shared, non-recursive arithmetic, comparison, conversion,
+  string and built-in operations that accept evaluated values. Keep operand
+  order, short circuiting and control flow in the executing engine.
+- [x] Specify result types, error behavior and ownership at each interface.
+  Replace duplicated implementations incrementally and test both callers.
+
+### 12. Move interactive execution into the VM (deferred)
+
+- [ ] Compile immediate statements and expressions into temporary code
+  ranges against the current environment. Keep editor commands in the
+  command loop.
+- [ ] Test prompt calls, assignments, NAME inspection and errors during
+  STOP. Preserve the suspended execution for CON and check for interpreter
+  entry during direct program execution.
+
+### 13. Separate executable programs from serialized images (complete)
+
+- [x] Let the compiler and OCB1 decoder construct the same immutable
+  program representation. Encode on demand for CSAVE. Keep mutable
+  bindings, stacks, module state and external caches per execution.
+- [x] Reuse unchanged programs across runs. Test invalidation on edits,
+  environment changes and replacement, and measure repeated RUN costs.
+
+### 14. Optimize the instruction set
+
+- [ ] Profile dispatch, lookup, allocation and calls again. Evaluate local
+  slots, direct calls with proven bindings, typed numeric instructions,
+  constant folding and redundant instruction removal.
+- [ ] Retain only measured improvements. Preserve dynamic binding, errors,
+  TRACE, interruption and image compatibility.
+
+### 15. Retire the recursive interpreter
+
+- [ ] Establish coverage for interactive commands, program execution and
+  outside applications before removing recursive evaluation from production.
+- [ ] Preserve independent expected results and a reproducible reference
+  build for historical comparisons. Remove obsolete production dependencies
+  and update the build instructions and runtime guide.
+
 ## Validation and handoff
 
-For each milestone run `make -C src`, `make -C src test_build`, the native
-suite and `bin/opencomal_tests samples/tests --diff-all`. Exercise migrated
+For each milestone run `make -C src`, `make -C src test_build`,
+`make -C src tests` and `bin/opencomal_tests samples/tests --diff-all`.
+Repeat the comparison with `--crun-first`. Exercise migrated
 cases in strict VM mode as well. Track skipped tests explicitly. Compare
 known expected outputs and diagnostic locations where RUN has a known bug.
-Run repeated AddressSanitizer checks for lifetime or unwinding changes.
+Run the default AddressSanitizer and UndefinedBehaviorSanitizer build
+with `--asan-repeat 2` for lifetime or unwinding changes.
 Use `make -C src bench` and `make -C src profile_vm` when tuning performance.
+Use `make -C src bench_run` for the cost of repeated RUN in one environment.
 
 Update the milestone checkboxes, date, compatibility inventory and newest
 session entry with changes, evidence and the next concrete step.
 
 ## Session log
+
+### 2026-12-28 (Reusable executable programs)
+
+Milestone 13 is complete. Milestone 12 remains deferred. The compiler
+and CLOAD now produce the same [program tables](../src/pdcprogram.h)
+and share [validation](../src/pdcprogram.c) and instruction verification.
+The editor and an active VM each retain a reference to the program.
+Every execution gets its own routine bindings, module and STATIC state,
+stacks, DATA cursor and external caches. Segments and existing calls at
+STOP also go straight from compilation to binding.
+
+RUN reuses unchanged source. CLOAD preserves the editor, so CRUN runs
+the loaded program and RUN still prefers editable source. CLIST and
+COMPILE compute image sizes without writing bytes. Only CSAVE encodes
+an OCB1 image. See the [ownership guide](bytecode.md#3-environment-ownership-model)
+for replacement, suspension and cleanup.
+
+- macOS and Linux passed 117 ordinary tests and 142 strict saved-image
+  tests. All 117 comparisons matched in both orders with no skips.
+  Six additional `--vm-only --reuse` cases checked program identity and
+  balanced stacks across two source runs and two runs after one CLOAD.
+  They include recursion, modules, STATIC, DATA, trapped errors and
+  static external linkage. All six finished with zero interpreter entries
+  and no outstanding compiler or VM allocations.
+- The macOS AddressSanitizer and UndefinedBehaviorSanitizer build passed
+  two additional full passes. Linux passed the full GCC -O2 suite with
+  UndefinedBehaviorSanitizer and focused checks with both sanitizers.
+  The command-loop tests cover edits, renumbering, NEW, replacement,
+  environment switches, SYS obfuscate, STOP and CON. All 38 malformed
+  images were rejected. All 159 programs matched the milestone 11 bytes
+  on both platforms, including after CLOAD, CLIST and CSAVE.
+
+The table shows microseconds per repeated RUN on macOS with Clang -O3.
+Both builds used the same harness and the median of seven batches of
+1,000 runs. Each batch excludes file loading and one initial RUN. Use
+`make -C src bench_run BENCH_ITERATIONS=7` to repeat the measurement.
+
+| Program | Milestone 11 | Milestone 13 |
+| --- | ---: | ---: |
+| recurse.lst | 19.58 | 4.37 |
+| loopstate.lst | 93.32 | 11.02 |
+| values.lst | 164.32 | 22.88 |
+
+These timings measure short programs where setup accounts for much of
+the total. The optimized loop, call and string benchmarks and profiler
+also ran. Next, start milestone 14 by profiling the scalar call workload
+and measuring the cost of binding and symbol lookup before changing the
+instruction set. Keep interactive execution on the milestone 12 list.
+
+### 2026-12-27 (Shared value operations)
+
+Milestone 11 is complete. Both engines now pass evaluated scalars to
+[pdcval.c](../src/pdcval.c) for arithmetic, comparisons, conversions,
+logical operations and built-ins. Each engine still decides when to
+evaluate arguments, skip operands and transfer control. The
+[runtime guide](bytecode.md#7-value-and-memory-rules) records result
+types, error handling and string ownership. The compiler and VM share
+one binary operator table. The compiler and verifier agree on the
+supported unary functions and their argument counts.
+
+The recursive engine now follows the VM's RND evaluation order. A call
+in a bound draws before the outer RND, and a failing bound expression
+prevents the outer draw. Substring reads preserve the original value if
+a bound replaces its source. The two engines also share slice stores,
+EOF and GET$. KEY$ and INKEY$ now receive buffers that the runtime can
+safely release. Polling the native terminal previously freed static
+storage.
+
+- macOS and Linux passed 117 ordinary tests and 142 strict saved-image
+  tests. All 117 comparisons matched in both orders with no skips.
+  The macOS AddressSanitizer and UndefinedBehaviorSanitizer build passed
+  two additional passes. Linux passed the full suite with GCC -O2 and
+  UndefinedBehaviorSanitizer, plus focused checks with both sanitizers.
+- [values.lst](../samples/tests/values.lst) checks results and error
+  locations against a fixed transcript. [test_runtime.py](../src/test_runtime.py)
+  checks RND order and terminal input in recursive, VM and saved-image
+  execution. It also rejects 38 malformed images and round-trips 17
+  example programs. An independent Python check verified 1,521 arithmetic
+  and comparison results in each execution mode.
+- All 159 programs produced byte-identical OCB1 images on macOS and Linux.
+  All 158 programs from milestone 10 retained their original bytes.
+  Optimized benchmarks and the instruction profiler also ran.
+
+Next, compile a simple immediate expression and assignment into temporary
+VM code at the prompt. Exercise both at STOP and check that CON resumes
+the original program with its frames, operands and handlers intact.
+
+### 2026-12-27 (Correctness and compatibility)
+
+Milestone 10 is complete. The VM distinguishes 9007199254740992 from
+9007199254740993. Both engines promote 4294967296 multiplied by itself to
+the floating-point value 2^64. They share checked integer operations,
+comparisons and string construction. The audit also covered literals,
+VAL, conversion to integer, loop counters, array extents and offsets,
+string lengths and cleanup when a value operation traps.
+
+Compiled images pass through the CLOAD decoder and verifier before use.
+This includes external segments and temporary calls at STOP. TRACE has
+one operand. Existing valid OCB1 1.7 images remain loadable. Recompile
+early 1.7 images containing the previously rejected zero-arity TRACE ON.
+
+- macOS and Linux passed 116 ordinary tests and 141 strict saved-image
+  tests. All 116 comparisons matched in both orders with no skips.
+  Both platforms produced identical images for all 158 programs across
+  the regression, VM, benchmark and example suites.
+  The test system lists directory names without timestamps to keep runs
+  comparable across minute boundaries.
+- The macOS build passed two full passes with AddressSanitizer and
+  UndefinedBehaviorSanitizer. Linux passed the full suite with GCC -O2
+  and UndefinedBehaviorSanitizer, plus focused checks with both sanitizers.
+  An additional Linux run with both sanitizers reached its 130-second
+  limit during the RND tests after 86 strict cases with no diagnostics.
+  The trapped-operation test showed no growth in live memory over 10,000
+  iterations. Optimized benchmarks and the instruction profiler also ran.
+- `make -C src test_runtime` checks independent expected results for the
+  host integer range, rejects 38 malformed images and round-trips all 16
+  examples plus game_consoles.lst. It runs trace1, prime, verbaal and SLPL
+  as recursive source, VM source and saved bytecode. The headless SLPL
+  fixture substitutes NULL for PAGE. The unmodified application also
+  passed arithmetic, list append and quit in a macOS terminal in all
+  three modes.
+- A separate check against Python verified 1,521 generated arithmetic
+  and comparison results per execution mode. The permanent tests are
+  [boundaries.lst](../samples/tests/boundaries.lst) and
+  [test_runtime.py](../src/test_runtime.py).
+
+Next, extend the shared value operations to floating-point arithmetic
+and built-ins. Start with VAL and document ownership and failure behavior
+before migrating the remaining functions.
 
 ### 2026-12-27 (Default VM execution and saved images)
 

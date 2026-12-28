@@ -118,12 +118,10 @@ PUBLIC int lex_intnum() {
     yylval.num = 0L;
 
     while (*c) {
-        yylval.num = yylval.num * 10 + *c - '0';
-
-        if (yylval.num < 0)
+        int digit = *c++ - '0';
+        if (yylval.num > (LONG_MAX - digit) / 10)
             return lex_floatnum();
-
-        c++;
+        yylval.num = yylval.num * 10 + digit;
     }
 
     return intnumSYM;

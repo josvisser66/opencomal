@@ -184,10 +184,9 @@ PUBLIC int nr_items(struct my_list *list) {
 
 
 PUBLIC long d2int(double x, int whole) {
-    double max = LONG_MAX;
-    double min = LONG_MIN;
-
-    if (x > max || x < min)
+    /* LONG_MAX rounds up to 2^63 on 64-bit hosts. Use the exact,
+     * exclusive upper bound and reject unordered values before casting. */
+    if (!(x >= (double) LONG_MIN && x < -(double) LONG_MIN))
         run_error(F2INT1_ERR,
                   "Floating point value too large to convert to integer");
 

@@ -14,6 +14,7 @@
 #include "pdcid.h"
 #include "pdcmisc.h"
 #include "pdcsqash.h"
+#include "pdcstr.h"
 #include "pdcexec.h"
 
 #include <fcntl.h>

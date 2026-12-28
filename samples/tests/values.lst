@@ -1,0 +1,60 @@
+10 // Evaluated scalar values, result types, and borrowed strings.
+20 s$:="aBc"
+30 SYS assert, LOWER$(s$)="abc", UPPER$(s$)="ABC", s$="aBc"
+40 SYS assert, LOWER$(CHR$(65))="a", CHR$(65)="A", ORD("")=0
+50 t$:=UPPER$(s$(-2:))+SPC$(2)+STR$(VAL("   -17  "))
+60 PRINT t$
+70 s$(-2: -1):="X"
+80 s$(5:6):=s$
+90 SYS assert, s$="aX  aX", s$(: -2:)="a"
+91 // Replacing a variable in a bound cannot invalidate its pending value.
+92 s$:="abc"
+93 SYS assert, s$(:replace#:)="a", s$="xyz"
+94 s$(2:4):=s$
+95 SYS assert, s$="xxyz"
+100 SYS assert, LEN(STR$(42))=2, STR$(1.0E7)="1E+07"
+110 // Integer DIV truncates. A floating operand selects floor division.
+120 PRINT VAL("-7") DIV 2," ",VAL("-7.0") DIV 2," ",VAL("-7E0") MOD 2
+130 SYS assert, VAL("  1.25e1 ")=12.5, 5.5 MOD 2=1.5
+140 SYS assert, (7/2)*2=7, INT(-2.5)=-2, FRAC(-2.5)=-0.5
+150 SYS assert, ROUND(-2.5)=-3, ABS(-3)=3, SGN(-0.5)=-1
+160 SYS assert, ACS(1)=0, ASN(0)=0, ATN(0)=0, SIN(0)=0, COS(0)=1, TAN(0)=0
+170 SYS assert, LN(1)=0, LOG(100)=2, EXP(0)=1, SQR(9)=3
+180 SYS assert, ABS(DEG(RAD(30))-30)<0.00001
+190 SYS assert, NOT(0), (2 EOR 0), NOT(1 EOR 2)
+200 SYS assert, RND(2.4,2.9)=2, RND(0)=0
+210 TRAP
+220   PRINT VAL("  ")
+230 HANDLER
+240   PRINT ERR," ",ERRLINE," ",ERRTEXT$
+250 ENDTRAP
+260 TRAP
+270   PRINT VAL(s$+"3")
+280 HANDLER
+290   PRINT ERR," ",ERRLINE," ",ERRTEXT$
+300 ENDTRAP
+310 TRAP
+320   PRINT SQR(-1)
+330 HANDLER
+340   PRINT ERR," ",ERRLINE," ",ERRTEXT$
+350 ENDTRAP
+360 TRAP
+370   PRINT CHR$(0)
+380 HANDLER
+390   PRINT ERR," ",ERRLINE
+400 ENDTRAP
+410 TRAP
+420   PRINT RND(3,2)
+430 HANDLER
+440   PRINT ERR," ",ERRLINE
+450 ENDTRAP
+460 TRAP
+470   PRINT 2.5 MOD 0
+480 HANDLER
+490   PRINT ERR," ",ERRLINE
+500 ENDTRAP
+510 PRINT "Ok"
+520 FUNC replace#
+530   s$:="xyz"
+540   RETURN 1
+550 ENDFUNC

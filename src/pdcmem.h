@@ -32,6 +32,13 @@ struct mem_block {
     struct mem_pool *pool;
 };
 
+/* sys_alloc takes a signed long and caps each block at UINT_MAX bytes. */
+#if LONG_MAX > UINT_MAX
+#define MEM_MAX_PAYLOAD ((long) UINT_MAX - (long) sizeof(struct mem_block))
+#else
+#define MEM_MAX_PAYLOAD (LONG_MAX - (long) sizeof(struct mem_block))
+#endif
+
 struct mem_pool {
     long size;
     struct mem_block *root;

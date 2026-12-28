@@ -94,8 +94,8 @@ PUBLIC void sys_free(void *p) {
 }
 
 PUBLIC char *sys_dir_string() {
-    static int buf_size = 1024;
-    static char *buf = 0;
+    int buf_size = 1024;
+    char *buf = 0;
 
     while (1 == 1) {
         if (!buf) buf = (char *) malloc(buf_size);

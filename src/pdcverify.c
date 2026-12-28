@@ -14,7 +14,7 @@
  * Calls, delayed arguments and DATA have separate stack bases. */
 
 #include "pdcglob.h"
-#include "pdcimage.h"
+#include "pdcprogram.h"
 #include "pdcexec.h"
 #include "pdcext.h"
 
@@ -32,7 +32,7 @@ struct mark {
 };
 
 struct check {
-    const struct bc_unit *unit;
+    const struct bc_program *unit;
     const struct bc_routine *routine;
     const struct bc_instr *code;
     struct mark *marks;
@@ -83,25 +83,15 @@ PRIVATE void empty(struct check *c, struct shape s) {
         invalid(c, "unbalanced stacks");
 }
 
-PRIVATE int unary(unsigned long op) {
-    switch (op) {
-        case _VAL: case _ORD: case _COMAL_LOWER: case _COMAL_UPPER:
-        case _LEN: case _CHR: case _SPC: case _STR: case _SGN: case _EOF:
-        case _RAD: case _DEG: case _FRAC: case _ROUND: case _ABS: case _ACS:
-        case _ASN: case _ATN: case _COS: case _EXP: case _INT: case _LN:
-        case _LOG: case _SIN: case _SQR: case _TAN: case _INKEY:
-            return 1;
-    }
-    return 0;
-}
-
 PRIVATE void operands(struct check *c, const struct bc_instr *op) {
     unsigned long a = op->op0, b = op->op1, d = op->op2;
     unsigned int mask = 0;
     unsigned long ids = c->unit->nr_ids;
     int ok = 1;
     if (!strcmp(bc_opcode_name(op->opcode), "UNKNOWN") ||
-        op->arity != bc_opcode_arity(op->opcode) ||
+        /* Early 1.7 images could encode TRACE OFF with no operands. */
+        (op->arity != bc_opcode_arity(op->opcode) &&
+         !(op->opcode == BC_OP_TRACE && !op->arity && !a)) ||
         (!op->arity && a) || (op->arity < 2 && b) || (op->arity < 3 && d))
         invalid(c, "invalid opcode or arity");
     switch (op->opcode) {
@@ -113,7 +103,7 @@ PRIVATE void operands(struct check *c, const struct bc_instr *op) {
                  a == _DIR || a == _UNIT || a == _KEY;
             break;
         case BC_OP_UNARY_FUNC:
-            ok = unary(a) && (b == 1 || (a == _INKEY && !b));
+            ok = bc_unary_supported(a, b);
             break;
         case BC_OP_RND:
             ok = a <= 2;
@@ -505,7 +495,7 @@ PRIVATE void verify_range(struct check *c, unsigned long begin, unsigned long en
                 consume(c, &s, a);
                 break;
             case BC_OP_SYS_STAT: {
-                const char *name = c->unit->ids[a].name;
+                const char *name = c->unit->strings[c->unit->ids[a].str_idx];
                 /* The compiler uses dedicated instructions for these forms. */
                 if (!strcmp(name, "assert") || (b == 1 && !strcmp(name, "env_changed")))
                     invalid(c, "invalid SYS encoding");
@@ -594,12 +584,12 @@ PRIVATE void verify_range(struct check *c, unsigned long begin, unsigned long en
         invalid(c, "unterminated code range");
 }
 
-PUBLIC void bc_verify(const struct bc_unit *unit) {
+PUBLIC void bc_verify(const struct bc_program *unit, int direct_func) {
     struct check c = {0};
     unsigned long i, main_end;
     c.unit = unit;
     c.code = unit->code;
-    c.marks = calloc(unit->nr_instr, sizeof(*c.marks));
+    c.marks = calloc(unit->nr_code, sizeof(*c.marks));
     if (!c.marks)
         run_error(COMPILE_ERR, "Out of memory verifying instructions");
 
@@ -607,7 +597,13 @@ PUBLIC void bc_verify(const struct bc_unit *unit) {
     main_end = unit->nr_data ? unit->data[0].entry : c.routine->end;
     if (!main_end || c.code[main_end - 1].opcode != BC_OP_HALT)
         invalid(&c, "missing main HALT");
-    verify_range(&c, 0, main_end, 0);
+    if (direct_func) {
+        /* A function inspected at STOP ends its expression with ARG_END.
+         * Only the compiler can request this layout, never a saved file. */
+        verify_range(&c, 0, main_end - 1, 1);
+        verify_range(&c, main_end - 1, main_end, 0);
+    } else
+        verify_range(&c, 0, main_end, 0);
     for (i = 0; i < unit->nr_data; i++) {
         unsigned long end = i + 1 == unit->nr_data ? c.routine->end : unit->data[i + 1].entry;
         if (i && unit->data[i].line < unit->data[i - 1].line)

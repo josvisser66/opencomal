@@ -156,7 +156,8 @@ PUBLIC int sys_system(char *cmd) {
 }
 
 PUBLIC void sys_dir(char *pattern) {
-    system("ls -l");
+    /* Two test processes can cross a minute boundary between listings. */
+    system(comal_testing ? "ls -1" : "ls -l");
 }
 
 

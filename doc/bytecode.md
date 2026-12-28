@@ -31,42 +31,57 @@ the parsed program and reload the bytes before calling `bytecode_run()`.
 | [pdcbyte.c](../src/pdcbyte.c) | COMPILE, CLOAD, CSAVE, invalidation, opcode lookup and optional counters |
 | [pdcops.h](../src/pdcops.h) | Opcode numbers, mnemonics, operand counts, flags and the in-memory instruction |
 | [pdccomp.c](../src/pdccomp.c) | Declaration discovery, code emission, branch patching, DATA expressions and external segment compilation |
-| [pdccomp.h](../src/pdccomp.h) | The compiler tables that the encoder reads |
-| [pdcimage.h](../src/pdcimage.h) | OCB1 layout constants, encoded buffers, decoded units and internal interfaces |
+| [pdccomp.h](../src/pdccomp.h) | Compiler entry points and the execution bindings used for segment compilation |
+| [pdcprogram.h](../src/pdcprogram.h) and [pdcprogram.c](../src/pdcprogram.c) | Executable tables, validation, source records, constant values and program lifetime |
+| [pdcimage.h](../src/pdcimage.h) | OCB1 header, section directory, byte buffers and codec interfaces |
 | [pdcenc.c](../src/pdcenc.c) | Section order, field encoding, alignment and image assembly |
 | [pdcwire.c](../src/pdcwire.c) | Stable file IDs for statement kinds, scopes and file modes |
 | [pdcverify.c](../src/pdcverify.c) | Instruction operands, control flow, stack effects and handler validation |
 | [pdcwords.c](../src/pdcwords.c) | Keyword spellings shared by the scanner and launcher diagnostics |
-| [pdcdec.c](../src/pdcdec.c) | Common header and section decoding, symbol and source reconstruction, and unit cleanup |
+| [pdcdec.c](../src/pdcdec.c) | Header and section validation and decoding into a program candidate |
 | [pdcvm.c](../src/pdcvm.c) | CRUN, CON, suspended inspection, dispatch, stacks and unwinding |
-| [pdcdis.c](../src/pdcdis.c) | CLIST formatting of decoded sections, signatures and instructions |
+| [pdcval.h](../src/pdcval.h) and [pdcval.c](../src/pdcval.c) | Scalar types, conversions, operators and built-ins shared by both engines |
+| [pdcstr.c](../src/pdcstr.c) | String allocation, comparison, slices and substring assignment |
+| [pdcexp.c](../src/pdcexp.c) | Recursive expression evaluation and conversion between evaluator cells and scalars |
+| [pdcdis.c](../src/pdcdis.c) | CLIST formatting of section layouts, signatures and instructions |
 
 ## 3. Environment Ownership Model
 
-The compiler owns the temporary `bc_program` and borrows parsed lines and
-identifier records. `bc_encode` reads those tables and returns a `bc_buf`
-that owns a separate byte array. COMPILE transfers that array to
-`comal_env.bytecode_data` and records its length in `bytecode_size`.
-External calls and direct calls during STOP release their temporary
-images with `bc_buf_free` after decoding.
+The compiler and CLOAD each construct a private `bc_program`. Once
+verified, its tables are immutable. They contain instructions, routine
+definitions, parameter modes, DATA entries, constants, identifier handles
+and diagnostic lines. The program owns its strings and borrows stable
+handles from the identifier interner. It has no pointers into editable
+source or an OCB1 byte buffer.
 
-`bc_decode_unit` fills a zero-initialized `bc_unit`. CRUN and CLIST use
-the same decoder. The unit owns its section directory, code, constants,
-strings, identifier table, routines, source records and DATA entries.
-The identifier table borrows handles from the interner. Routines provide
-minimal declaration headers for symbol services. `BC_SOURCE_LINE` records
-provide line numbers and formatted text for diagnostics.
+Each editor environment owns one installed program. `program_from_source`
+records whether it was built from that editor's current source. The
+commands use it as follows.
 
-CLIST releases its temporary unit with `bc_free_unit` after printing.
-The environment retains a running or suspended `vm`, which owns the main
-unit. A static external belongs to its declaring routine's unit. A dynamic
-external belongs to its call frame. Unit cleanup releases cached units
-and STATIC storage. The original image may be discarded independently.
+| Command | Effect |
+| --- | --- |
+| COMPILE | Scan and build a fresh program. Report the size its OCB1 image would have. |
+| RUN | Reuse the program built from unchanged source. Compile silently after an edit or if CLOAD has replaced it and editable source exists. With no source, run the loaded program. |
+| CRUN | Start a fresh execution of the installed program. |
+| CLOAD | Verify a candidate, replace the installed program on success and leave editable source intact. |
+| CLIST | Read the installed tables and compute section offsets and sizes. |
+| CSAVE | Compute the layout, encode one temporary OCB1 buffer, write it and release it. |
+| CON | Resume the suspended execution with the same bindings and stacks. |
 
-`bytecode_invalidate(env)` discards the cached image when source changes.
-At the prompt, editing also discards any suspended execution. An active
-execution has its own decoded storage and can finish if SYS obfuscate
-changes the source. Keep this distinction when adding editing operations.
+`bc_bind_program` creates a `bc_unit` for one execution. Each
+`bc_binding` points to a routine definition and owns a declaration
+header for symbol lookup, STATIC and module storage, and any static
+external cache. A dynamic external belongs to its call frame. The VM
+owns its stacks, DATA cursor, loop state and single-character cache.
+
+The main unit retains a program reference independent of the editor's.
+`bytecode_invalidate` drops the editor reference on edits, deletion,
+renumbering, NEW or replacement. Editing at STOP cancels CON. A running
+SYS obfuscate can invalidate the editor while its VM continues using the
+original diagnostic lines and code. Switching environments cancels the
+suspended execution because RUN_POOL is shared. Each environment keeps
+its own installed program. `bc_free_unit` releases bindings and the
+unit's reference. The last release frees the program tables.
 
 ## 4. Compiler Pipeline
 
@@ -82,8 +97,12 @@ External segments use the same compiler after a segment scan.
 3. Compile each body into its own range with a final RET. An inline RETURN
    uses its enclosing source line. External declarations contain a filename
    expression followed by LINK.
-4. Serialize the sections and publish the image. The compiler can release
-   its temporary tables as soon as the image has been built.
+4. Pass the tables to `bc_finish_program` to validate identifiers,
+   routine signatures, source records and DATA entries, resolve numeric
+   constants and verify the instruction stream. Release temporary compiler
+   tables and install the verified program. External segments and calls
+   entered at STOP take the same path. Only a function inspected at STOP
+   can request the private ARG_END followed by HALT layout.
 
 ## 5. OCB1 Container As Implemented
 
@@ -111,6 +130,11 @@ SYS_FILE and LINEMAP. The encoder and decoder translate between those
 IDs and local parser tokens. Built-ins use explicit IDs in
 [pdcfunc.h](../src/pdcfunc.h). Recompile older images.
 
+TRACE (0x60) has one operand. A value of 0 disables tracing and 1 enables
+it. Early 1.7 compilers wrote arity zero for both settings. The verifier
+still accepts the previously valid zero-operand TRACE OFF. Recompile
+programs containing a zero-arity TRACE ON.
+
 PARAMS and ROUTINES each start with a 32-bit count. Each 8-byte PARAMS
 entry contains a 32-bit IDS index, a 16-bit mode (0 value, 1 REF, 2 NAME,
 3 PROC, 4 FUNC) and a 16-bit array flag. Each 44-byte ROUTINES entry
@@ -119,8 +143,8 @@ result type, CLOSED flag, parent, parameter slice, half-open code range,
 export flag, linkage (0 local, 1 static external, 2 dynamic external),
 FOR loop count and source declaration line. Routine zero is main. Its
 parent is 0xffffffff. Every other parent precedes the child.
-`bc_load_routines` checks parents, ranges and parameter slices for CRUN
-and CLIST. CLIST shows signatures, ranges, parents, exports and linkage.
+`bc_finish_program` checks parents, ranges and parameter slices for
+both producers. CLIST shows signatures, ranges, parents, exports and linkage.
 
 DATA starts with a 32-bit item count. Each item has a 32-bit source line
 and a 32-bit entry PC. Each LINE instruction carries the source line
@@ -129,9 +153,10 @@ decoder uses these to populate the source records indexed by ordinal.
 
 ### Loading saved images
 
-CLOAD reads a candidate image into private storage. The decoder checks
-the version, section bounds, alignment, counts, strings, identifiers,
-constants, routine signatures and source records. The verifier checks
+CLOAD reads a candidate image into private storage. `bc_decode` checks
+the version, section bounds, alignment, counts, reserved fields, wire
+IDs and line map. It builds a program, calls the same `bc_finish_program`
+as the compiler and releases the input bytes. The verifier checks
 instruction encodings, indices and targets within each routine and DATA
 range. At control-flow joins, operand depth, pending references, argument
 frames, I/O state, FOR state and TRAP nesting must agree. Delayed
@@ -139,7 +164,7 @@ expressions must yield one value. A failed load releases temporary
 storage and preserves both the current image and a suspended execution.
 
 CLOAD leaves the editable program intact. Use CRUN for the installed
-image. RUN silently compiles the current source when present and uses
+image. RUN prefers the current source when present and uses
 the installed image when there is no source. The launcher runs saved
 programs directly with the VM and recognizes the .ocb suffix. Use
 `--bytecode` for an image with a different name. Validation checks
@@ -149,7 +174,7 @@ file operations, so execute only programs you trust.
 ## 6. Runtime Execution Pipeline
 
 `bytecode_run()` starts a fresh execution with `bc_start`. It resets the
-run environment and decodes the image. `bc_drive` dispatches until the
+run environment and creates fresh bindings. `bc_drive` dispatches until the
 program finishes, fails, suspends or asks to run another program. CON
 re-enters this driver with the existing VM. The prompt retains no dispatch
 call or error jump target.
@@ -265,8 +290,8 @@ with fresh module state.
 
 For an external call, LINK resolves the filename in the caller's scope
 before argument binding. `bc_compile_segment` expands the .sq file in a
-temporary pool, checks declarations and compiles a separate OCB1 unit.
-After decoding, the VM switches units on calls and returns. A static
+temporary pool, checks declarations and builds a separate program.
+The VM binds it and switches units on calls and returns. A static
 declaration caches its unit for this run. A dynamic call owns its unit
 until return or unwind. A literal filename defaults to static linkage
 and an expression defaults to dynamic linkage. External files remain
@@ -290,9 +315,64 @@ runtime dependencies.
 
 ## 7. Value And Memory Rules
 
-`struct bc_value` uses `owns_string` to indicate whether `bc_value_free(...)` should free string payload.
+### Evaluated operands
 
-Rules:
+Each engine evaluates operands in COMAL order and decides whether to
+skip a short-circuited operand. The shared operations in `pdcval.c`
+accept only evaluated scalars. They never execute an expression, call
+a COMAL routine or advance the program counter. The engine supplies its
+own DATA cursor status for EOD. RND draws once after its bound expressions
+finish. An error evaluating a bound prevents the outer draw.
+
+`struct scalar` holds a `long`, a `double` or a string pointer. The
+recursive evaluator uses `val_from_cell` and `val_to_cell` to borrow
+an operand and transfer a result. The VM uses `bc_scalar` and
+`bc_scalar_result` for the same purpose. Arrays and references stay
+with the engine. A missing RND bound or INKEY$ delay uses `V_ERROR`.
+
+| Operation | Result |
+| --- | --- |
+| `val_binary`, `val_unary` | Arithmetic returns an integer when exact integer rules apply, otherwise a float. Logical operations, comparisons, IN, ORD, LEN, SGN and EOF return integers. String operations return fresh strings. |
+| `val_compare`, `val_truth` | A C integer, either 0 or 1. CASE uses the same comparison as expressions. |
+| `val_convert` | The requested numeric type. Whole-number contexts reject fractional values. Other integer conversions truncate toward zero. |
+| `val_constant`, `val_random` | PI and RND return floats. Text constants return strings. Other constants return integers. |
+
+VAL prefers an integer and reparses decimal, exponential or overflowing
+input as a float. Invalid input raises error 8. Mathematical functions
+such as ABS and INT return floats. Addition, subtraction,
+multiplication and negation promote to floating point on overflow. Integer
+`/` keeps an exact quotient as an integer. Integer `DIV` truncates toward
+zero, while floating-point `DIV` takes the floor. Dividing LONG_MIN by
+−1 promotes the quotient and gives a zero remainder for MOD.
+
+`val_compare` compares two integers directly. For mixed operands it checks the
+floating-point range, compares integral parts, then accounts for any
+fraction. Only inequality is true for an unordered comparison. Integer
+conversion rejects non-finite and out-of-range values before casting.
+Oversized integer literals use floating point.
+
+String repetition truncates a fractional count toward zero. A negative
+count raises error 28. Zero repetitions and an empty input both produce
+an empty string. Check string lengths and array sizes against the allocator
+limit before multiplying or adding headers. Oversized results raise error 34.
+
+### Ownership and errors
+
+Value operations borrow their inputs. They return numbers inline and
+transfer fresh strings from RUN_POOL to the caller. A COMAL error goes
+through `run_error` with the inputs still owned by the caller. The VM
+keeps both operands on its stack until the operation succeeds so that
+TRAP can unwind them on failure. The driver transfers the buffers from
+`sys_key`, `sys_dir_string` and `sys_unit_string` to the string constructor,
+which copies and releases them.
+
+Evaluate a substring source before the bounds. Keep its value alive
+even if a bound calls a function that replaces the source variable.
+`str_read_bounds` validates positions before `str_slice` copies the result
+or the VM borrows a cached character. `str_store_slice` can extend the
+destination and pads the unused part of the slice with spaces.
+
+`bc_value_free` uses the `owns_string` flag on each VM stack value.
 
 - If reusing pooled/shared string storage, set `owns_string = 0`.
 - If allocating a fresh temporary string result, set `owns_string = 1`.
@@ -356,6 +436,11 @@ continuation. The shared RUN_POOL must outlive all VM frames. Use
 
 ### 9.2 When Adding A Language Construct
 
+For a scalar operator, implement its value semantics once in `pdcval.c`.
+Keep the mapping between binary operators and opcodes in `BC_BINARY_OPS`.
+The compiler and verifier both use `bc_unary_supported` to check built-in
+function IDs and argument counts for UNARY_FUNC.
+
 1. Update `bc_stmt_supported` or `bc_expr_supported` as needed.
 2. Emit code for each expression in evaluation order. Pass evaluated
    values and storage locations to C helpers.
@@ -378,6 +463,15 @@ the strict checks in section 11 and `make -C src test_clist`. The CLIST
 test compiles `recurse.lst`, checks the header, routine and instruction
 details, and compares CSAVE bytes before and after listing.
 
+`make -C src test_runtime` checks the CLI, native integer limits, RND
+evaluation order, saved images and rejection of malformed input. It
+tests KEY$ and INKEY$ with both the headless launcher and a native
+launcher connected to a pseudo-terminal. It compiles and reloads the
+examples, then runs selected programs through the recursive engine,
+the VM and the saved-image launcher. The default native builds use
+AddressSanitizer and UndefinedBehaviorSanitizer. Run `make -C src almostclean`
+before rebuilding with different sanitizer flags.
+
 Run `bin/opencomal_tests samples/tests --diff-all` and repeat with
 `--crun-first` for both execution orders. Use `--asan-repeat 2` for
 lifetime and error handling changes. For performance changes run
@@ -387,8 +481,8 @@ lifetime and error handling changes. For performance changes run
 
 Run `make -C src test_vm` or select programs with
 `bin/opencomal_tests samples/tests --vm-only recurse.lst proc1.lst`.
-Strict mode writes the image with CSAVE, clears the parsed program and
-compiler image with `prog_new`, then reads back those bytes for CRUN.
+Strict mode writes the image with CSAVE, clears both source and compiled
+code with `prog_new`, then reads back those bytes for CRUN.
 It checks for normal termination, empty stacks before cleanup and
 zero entries into `exec_line`, `exec_call` and `calc_exp`. It also reports
 call counts, peak running routine depth, NAME reads, indirect calls, stops,
@@ -398,6 +492,13 @@ Strict mode issues CON through the command parser on each suspension.
 and requires exactly one escape suspension. A trapped error can unwind several frames
 without a normal return. Keep deep recursion tests under `samples/vm` so the
 recursive interpreter never runs them as part of the differential suite.
+
+Use `bin/opencomal_tests samples/vm --vm-only --reuse modules.lst scopes.lst`
+for programs that finish without stopping or replacing themselves. This
+mode starts with two ordinary VM runs from source. It saves, clears and
+reloads the program once, then executes RUN and CRUN. The test retains
+a reference across calls to check program identity, compares allocation
+counts and checks that each run loads its own external segments.
 
 The native test build instruments all bytecode translation units together
 so allocations and releases can occur in different components.
@@ -464,9 +565,15 @@ benchmark.
 
 A monotonic clock measures RUN, COMPILE and CRUN separately. The clock
 starts after fixture setup, program loading and indentation recovery.
-COMPILE includes scanning and image construction. CRUN includes decoding,
-execution and runtime cleanup. Child startup and fixture copying are
-outside the measurement.
+COMPILE includes scanning, program construction and verification. CRUN
+includes binding, execution and runtime cleanup. Child startup and fixture
+copying are outside the measurement.
+
+Use `make -C src bench_run BENCH_ITERATIONS=7` to measure repeated RUN.
+Each child loads the fixture once, runs it once to warm up, then times
+1,000 calls to `prog_run` in the same environment. The harness reports the
+median batch time per run. Output goes to the null device. This measures
+the default VM path, including per-run setup, execution and cleanup.
 
 The profile counts dispatched instructions by opcode, calls to `sym_search`,
 symbols examined by lookup, local variable hits and BC_INDEX frames

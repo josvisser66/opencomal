@@ -184,9 +184,10 @@ PUBLIC int sys_system(char *cmd) {
 }
 
 PUBLIC char *sys_unit_string() {
-    static char buf[3];
+    char *buf = sys_alloc(3);
     int disk = getdisk();
 
+    if (!buf) return NULL;
     buf[0] = disk + 'A';
     buf[1] = ':';
     buf[2] = 0;
@@ -208,13 +209,14 @@ PUBLIC char *sys_dir_string() {
     char *buf = 0;
 
     while (1 == 1) {
-        if (!buf) buf = malloc(buf_size);
+        buf = sys_alloc(buf_size);
+        if (!buf) return NULL;
 
         if (getcwd(buf, buf_size) != NULL) return buf;
 
         if (errno == ERANGE) { /* buffer too small */
             buf_size += 256;
-            free(buf);
+            sys_free(buf);
             buf = 0;
         } else
             run_error(DIRS_ERR, strerror(errno));
@@ -249,7 +251,7 @@ PUBLIC void sys_rmdir(char *dir) {
 }
 
 PUBLIC char *sys_key(long _delay) {
-    static char result[2] = {0, 0};
+    char *result = sys_alloc(2);
     int c = 0;
     int n;
 
@@ -276,7 +278,9 @@ PUBLIC char *sys_key(long _delay) {
         }
     }
 
-    *result = c;
+    if (!result) return NULL;
+    result[0] = c;
+    result[1] = 0;
     return result;
 }
 

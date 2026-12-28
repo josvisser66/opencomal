@@ -24,9 +24,8 @@ struct env_list {
     struct comal_env *env;
 };
 
-#define    STR_ALLOC(p, x)        (struct string *)mem_alloc(p,sizeof(struct string)+x)
-#define    STR_ALLOC_PRIVATE(p, x)    (struct string *)mem_alloc_private(p,sizeof(struct string)+x)
-#define STR_REALLOC(s, l)    (struct string *)mem_realloc(s,sizeof(struct string)+l)
+#define STR_ALLOC(p, len) ((struct string *) mem_alloc((p), str_size(len)))
+#define STR_ALLOC_PRIVATE(p, len) ((struct string *) mem_alloc_private((p), str_size(len)))
 
 struct string {
     long len;
@@ -105,7 +104,7 @@ struct sym_item {
         struct {
             struct comal_line *line;
             struct sym_env *lexical;
-            struct bc_routine *target;
+            struct bc_binding *target;
         } routine;
         struct var_item *var;
         struct name_rec *name;
@@ -122,7 +121,7 @@ struct sym_env {
     struct sym_item *local_vars[LOCAL_VAR_SLOTS];
     char *name;
     struct comal_line *curproc;
-    struct bc_routine *compiled;
+    struct bc_binding *compiled;
     int level;
 };
 
@@ -442,8 +441,8 @@ struct comal_env {
     struct file_rec *fileroot;
     struct mem_pool *program_pool;
     struct bc_vm *vm;
-    unsigned char *bytecode_data;
-    unsigned long bytecode_size;
+    struct bc_program *program;
+    int program_from_source;
 
     int running;
     int trace;

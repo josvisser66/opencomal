@@ -51,6 +51,8 @@ extern void *sys_realloc(void *block, long newsize);
 
 extern void sys_free(void *p);
 
+/* sys_dir_string, sys_unit_string and sys_key transfer their returned
+ * buffers to the caller. Release each with sys_free after copying. */
 extern char *sys_dir_string();
 
 extern void sys_dir(char *pattern);

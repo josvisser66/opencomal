@@ -8,7 +8,7 @@
  * License. See doc/LICENSE for more information.
  */
 
-/* CLIST formats decoded units. All wire-format reads live in pdcdec.c. */
+/* CLIST reads the installed program and its computed OCB1 layout. */
 
 #include "pdcglob.h"
 #include "pdcbyte.h"
@@ -93,15 +93,15 @@ PRIVATE const char *bc_runtime_const_name(unsigned long sym) {
     }
 }
 
-PRIVATE const char *bc_id_name_for_list(const struct bc_unit *unit, unsigned long idx) {
+PRIVATE const char *bc_id_name_for_list(const struct bc_program *unit, unsigned long idx) {
     if (idx >= unit->nr_ids || !unit->ids[idx].id)
         return NULL;
     return unit->ids[idx].id->id_name;
 }
 
 PRIVATE void bc_format_const_for_list(char *out, size_t out_size,
-                                      const struct bc_unit *unit, unsigned long idx) {
-    const struct bc_rt_const *value;
+                                      const struct bc_program *unit, unsigned long idx) {
+    const struct bc_const *value;
     const char *kind_name;
     const char *s;
     unsigned long slen;
@@ -157,7 +157,7 @@ PRIVATE void bc_format_substr_flags(char *out, size_t out_size,
 }
 
 PRIVATE void bc_opcode_detail(char *out, size_t out_size,
-                              const struct bc_unit *unit, const struct bc_instr *op) {
+                              const struct bc_program *unit, const struct bc_instr *op) {
     unsigned int flags = op->flags;
     unsigned long op0 = op->op0, op1 = op->op1, op2 = op->op2;
     const char *id_name;
@@ -323,8 +323,8 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
     }
 }
 
-PRIVATE void bc_list_code(const struct bc_unit *unit, unsigned long size) {
-    unsigned long count = unit->nr_instr;
+PRIVATE void bc_list_code(const struct bc_program *unit, unsigned long size) {
+    unsigned long count = unit->nr_code;
     unsigned long payload_size = size - 4;
     unsigned long i;
 
@@ -350,7 +350,7 @@ PRIVATE void bc_list_code(const struct bc_unit *unit, unsigned long size) {
                   payload_size - count * BC_INSTR_SIZE == 1 ? "" : "s");
 }
 
-PRIVATE void bc_list_routines(const struct bc_unit *unit) {
+PRIVATE void bc_list_routines(const struct bc_program *unit) {
     const struct bc_routine_table *table = &unit->routines;
     unsigned long i;
 
@@ -378,23 +378,22 @@ PRIVATE void bc_list_routines(const struct bc_unit *unit) {
 }
 
 PUBLIC void bytecode_list(void) {
-    struct bc_unit unit = {0};
-    const struct bc_directory *dir = &unit.directory;
+    const struct bc_program *unit = curenv->program;
+    struct bc_directory dir;
     unsigned long i, code_size = 0;
 
-    if (!curenv->bytecode_data || !curenv->bytecode_size)
+    if (!unit)
         run_error(CMD_ERR, "No bytecode in memory (run COMPILE first)");
 
-    bc_decode_unit(&unit, curenv->bytecode_data, curenv->bytecode_size);
-    my_printf(MSG_DIALOG, 1, "Bytecode image: %lu bytes", curenv->bytecode_size);
+    my_printf(MSG_DIALOG, 1, "Bytecode image: %lu bytes", bc_image_layout(unit, &dir));
     my_printf(MSG_DIALOG, 1,
               "Format OCB1 v%u.%u flags=0x%08lx header=%lu sections=%lu "
               "entry=%lu:%lu",
-              dir->major, dir->minor, dir->flags, dir->header_size, dir->count,
-              dir->entry_routine, dir->entry_pc);
+              dir.major, dir.minor, dir.flags, dir.header_size, dir.count,
+              dir.entry_routine, dir.entry_pc);
     my_printf(MSG_DIALOG, 1, "Sections:");
-    for (i = 0; i < dir->count; i++) {
-        const struct bc_section_info *sec = &dir->sections[i];
+    for (i = 0; i < dir.count; i++) {
+        const struct bc_section_info *sec = &dir.sections[i];
         my_printf(MSG_DIALOG, 1,
                   "  [%2lu] %-8s kind=%lu off=%lu size=%lu align=%lu "
                   "flags=0x%08lx",
@@ -403,7 +402,6 @@ PUBLIC void bytecode_list(void) {
         if (sec->kind == BC_SEC_CODE)
             code_size = sec->size;
     }
-    bc_list_routines(&unit);
-    bc_list_code(&unit, code_size);
-    bc_free_unit(&unit);
+    bc_list_routines(unit);
+    bc_list_code(unit, code_size);
 }

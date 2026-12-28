@@ -582,51 +582,12 @@ PRIVATE void exec_dim(struct comal_line *line) {
     }
 }
 
-PRIVATE void do_int_assign(long HUGE_POINTER
-
-*to,
-long from,
-long nr
-) {
-while (nr > 0) {
-*
-to = from;
-to++;
-nr--;
-}
-}
-
-
-PRIVATE void do_float_assign(double HUGE_POINTER
-
-*to,
-double from,
-long nr
-) {
-while (nr > 0) {
-*
-to = from;
-to++;
-nr--;
-}
-}
-
 PRIVATE void do_num_assign(void *lval, enum VAL_TYPE ltype,
                            struct var_item *lvar, void *rval,
                            enum VAL_TYPE rtype, int must_free_mem) {
-
-    if (ltype == V_ARRAY) {
-        if (lvar->type == V_INT)
-            do_int_assign((
-        long HUGE_POINTER
-        *) lval, (rtype == V_INT) ? *(long *) rval : d2int(*(double *) rval, 0),
-                lvar->array->nritems);
-        else
-        do_float_assign((
-        double HUGE_POINTER
-        *) lval, (rtype == V_FLOAT) ? *(double *) rval : (double) *(long *) rval,
-                lvar->array->nritems);
-    } else
+    if (ltype == V_ARRAY)
+        val_fill_numbers(lval, lvar->type, lvar->array->nritems, val_from_cell(rval, rtype));
+    else
         val_copy(lval, rval, ltype, rtype);
 
     if (must_free_mem)
@@ -652,89 +613,22 @@ PRIVATE void do_num_array_assign(struct var_item *to, struct var_item *from) {
 }
 
 
-PRIVATE void do_calc_fromto(struct string *str, struct two_exp *twoexp, long *from, long *to) {
-    char *err = NULL;
-
-    if (twoexp) {
-        if (twoexp->exp1) {
-            *from = calc_intexp(twoexp->exp1);
-            if (*from < 0) *from = str->len + *from + 1;
-        } else
-            *from = 1;
-
-        if (twoexp->exp2)
-            if (twoexp->exp2 == twoexp->exp1)
-                *to = *from;
-            else {
-                *to = calc_intexp(twoexp->exp2);
-                if (*to < 0) *to = str->len + *to + 1;
-            }
-        else
-            *to = str->len;
-
-        if (*from > *to)
-            err = "Substring specifier incorrect (from>to)";
-        else if (*from < 1)
-            err = "Substring specifier start < 1";
-
-        if (err)
-            run_error(SUBSTR_ERR, err);
-    } else
-        *from = *to = 0;
-}
-
-
 PRIVATE void do_str_assign(struct string **lval, struct two_exp *twoexp,
                            long strl, struct string *rval, int must_free_mem) {
-    long from, to;
-
-    /*
-     * Calculate the substring expression tied to the lval (the variable
-     * to be assigned to. from/to denote the parts of the string that
-     * must be assigned.
-     */
-    do_calc_fromto(*lval, twoexp, &from, &to);
-
-    /*
-     * Do we have a full string assignment?
-     */
-    if (!from) {
-        /*
-         * Free the value to be assigned to
-         */
-        if (*lval) mem_free(*lval);
-
-        /*
-         * If the expression to be assigned exists in the heap.
-         * we just switch the pointers. Otherwise we must make
-         * a copy
-         */
+    if (twoexp) {
+        long from, to;
+        calc_substr_bounds(twoexp, &from, &to);
+        str_store_slice(lval, rval, from, to);
+    } else {
+        struct string *old = *lval;
         if (must_free_mem && rval->len <= strl) {
             *lval = rval;
             must_free_mem = 0;
         } else
             *lval = str_maxdup(RUN_POOL, rval, strl);
-    } else {
-        /*
-         * We have a substring assignment on our hands
-         */
-
-        /*
-         * If the target string does not exist yet -> create it
-         */
-        if (!*lval)
-            *lval = str_make2(RUN_POOL, to);
-
-        /*
-         * If the upper bound of the substring assignment is
-         * beyond the length of the string -> extend the string
-         */
-        if ((*lval)->len < to)
-            str_extend(RUN_POOL, lval, to);
-
-        str_partcpy2(*lval, rval, from, to);
+        if (old)
+            mem_free(old);
     }
-
     if (must_free_mem)
         mem_free(rval);
 }
@@ -1079,8 +973,11 @@ PRIVATE int exec_for(struct comal_line *line) {
         } else
             lstep = 1;
 
-        if (f->mode == downtoSYM)
+        if (f->mode == downtoSYM) {
+            if (lstep == LONG_MIN)
+                run_error(F2INT1_ERR, "Floating point value too large to convert to integer");
             lstep = -lstep;
+        }
 
         if (comal_debug)
             my_printf(MSG_DEBUG, 1,
@@ -1131,9 +1028,12 @@ PRIVATE int exec_for(struct comal_line *line) {
                 return retcode;
         }
 
-        if (ltype == V_INT)
-            *(long *) lval += lstep;
-        else
+        if (ltype == V_INT) {
+            long counter = *(long *) lval;
+            if (lstep > 0 ? counter > LONG_MAX - lstep : counter < LONG_MIN - lstep)
+                run_error(F2INT1_ERR, "Floating point value too large to convert to integer");
+            *(long *) lval = counter + lstep;
+        } else
             *(double *) lval += dstep;
     }
 
@@ -1164,9 +1064,8 @@ PRIVATE void exec_case(struct comal_line *line) {
 
             while (walk && !casefound) {
                 calc_exp(walk->exp, &wresult, &wtype);
-                casefound =
-                        val_cmp(walk->op, cresult, wresult,
-                                ctype, wtype);
+                casefound = val_compare(walk->op, val_from_cell(cresult, ctype),
+                                        val_from_cell(wresult, wtype));
                 val_free(wresult, wtype);
                 walk = walk->next;
             }
@@ -1191,6 +1090,50 @@ PUBLIC struct file_rec *fsearch(long i) {
     return walk;
 }
 
+
+PUBLIC int file_eof(long number) {
+    struct file_rec *file = fsearch(number);
+    if (!file)
+        run_error(EOF_ERR, "File not open");
+#ifdef OS_MSDOS
+    int result = eof(file->hfno);
+    if (result < 0)
+        run_error(EOF_ERR, "Error when checking for EOF: %s", strerror(errno));
+    return result;
+#else
+    off_t pos = lseek(file->hfno, 0, SEEK_CUR);
+    if (pos == (off_t) -1)
+        run_error(EOF_ERR, "Error when checking for EOF: %s", strerror(errno));
+    off_t end = lseek(file->hfno, 0, SEEK_END);
+    if (end == (off_t) -1 || lseek(file->hfno, pos, SEEK_SET) == (off_t) -1)
+        run_error(EOF_ERR, "Error when checking for EOF: %s", strerror(errno));
+    return pos >= end;
+#endif
+}
+
+PUBLIC struct string *file_get_string(long number, long count) {
+    struct file_rec *file = fsearch(number);
+    struct string *result;
+    long n;
+
+    if (!file)
+        run_error(GETS_ERR, "File not open");
+    if (file->mode == randomSYM) {
+        if (count != file->reclen)
+            run_error(GETS_ERR, "Bytes-to-read not equal to record length");
+    } else if (file->mode != readSYM)
+        run_error(GETS_ERR, "File not open for READ");
+
+    result = str_make3(RUN_POOL, count);
+    n = read(file->hfno, result->s, (size_t) count);
+    if (n < 0) {
+        mem_free(result);
+        run_error(GETS_ERR, "Error reading file");
+    }
+    result->len = n;
+    result->s[n] = '\0';
+    return result;
+}
 
 PUBLIC void file_check_open(long number) {
     if (fsearch(number))
@@ -1634,10 +1577,7 @@ PRIVATE void print_using(struct expression *str,
     while (work) {
         calc_exp(work->exp, &result, &type);
 
-        if (type == V_INT)
-            d = *(long *) result;
-        else
-            d = *(double *) result;
+        d = val_to_double(val_from_cell(result, type));
 
         val_free(result, type);
         my_printf(MSG_PROGRAM, 0, floatusing, d);
@@ -1921,17 +1861,9 @@ PUBLIC int exec_return_stmt(struct comal_line *line) {
         if (return_type == type)
             return_result = result;
         else {
-            if (return_type == V_INT) {
-                return_result = cell_alloc(INT_CPOOL);
-                *(long *) return_result =
-                        d2int(*(double *) result, 1);
-            } else {
-                return_result = cell_alloc(FLOAT_CPOOL);
-                *(double *) return_result =
-                        *(long *) result;
-            }
-
+            struct scalar value = val_from_cell(result, type);
             cell_free(result);
+            return_result = val_to_cell(val_convert(value, return_type, 1), &return_type);
         }
     }
 

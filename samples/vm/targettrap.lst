@@ -8,8 +8,18 @@
 80     SYS assert, ERR=16, ERRLINE=60
 90     hits#:+1
 100   ENDTRAP
-105   IF i#=0 OR i#=10000 THEN STOP
-110 ENDFOR i#
+101   TRAP
+102     text$(1):=SPC$(32)*(-1)
+103   HANDLER
+104     SYS assert, ERR=28, ERRLINE=102
+105   ENDTRAP
+106   TRAP
+107     n#:=VAL("bad"+STR$(i#))
+108   HANDLER
+109     SYS assert, ERR=8, ERRLINE=107
+110   ENDTRAP
+111   IF i#=0 OR i#=10000 THEN STOP
+112 ENDFOR i#
 120 SYS assert, hits#=10001
 130 text$(1):="abcd"
 140 TRAP

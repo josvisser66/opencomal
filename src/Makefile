@@ -8,7 +8,7 @@
 # License. See doc/LICENSE for more information.
 #
 
-BYTECODE_SRC=pdcbyte.c pdccomp.c pdcenc.c pdcwire.c pdcdec.c pdcverify.c pdcvm.c pdcdis.c
+BYTECODE_SRC=pdcbyte.c pdcprogram.c pdccomp.c pdcenc.c pdcwire.c pdcdec.c pdcverify.c pdcvm.c pdcdis.c
 BYTECODE_OBJ=$(BYTECODE_SRC:.c=.o)
 BYTECODE_TEST_OBJ=$(BYTECODE_SRC:.c=_test.o)
 
@@ -48,7 +48,7 @@ TARGETS=$(TARG1) $(TARG2) $(TARG1D) $(TARG2D) $(TARG3) $(BENCH) $(PROFILER)
 # Determine the operating system
 UNAME_S := $(shell uname -s)
 
-ASAN=-fsanitize=address -fno-omit-frame-pointer
+ASAN=-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
 RM=rm -f
 
 ifeq ($(UNAME_S), Darwin)
@@ -93,19 +93,21 @@ PROMPT_IO_TESTS=end1.lst stop1.lst stop2.lst 'eof()1.lst' random1.lst selin1.lst
 test_clist: $(TARG1D)
 	sh test_clist.sh $(TARG1D)
 
-test_runtime: $(TARG1D) $(TARG2D)
+test_runtime: $(TARG1D) $(TARG2D) $(TARG2)
 	python3 test_runtime.py
 
 test_vm: test_build test_clist test_runtime
 	$(TARG3) ../samples/tests --diff $(PROMPT_IO_TESTS) recurse.lst run1.lst \
 		ref1.lst ref2.lst name1.lst logop1.lst externa6.lst readslice.lst \
-		targets.lst subbounds.lst foritem.lst ioindex.lst loopstate.lst
+		targets.lst subbounds.lst foritem.lst ioindex.lst loopstate.lst boundaries.lst values.lst
 	$(TARG3) ../samples/tests --diff --crun-first $(PROMPT_IO_TESTS)
 	$(TARG3) ../samples/tests --vm-only ../samples/tests/*.lst
 	$(TARG3) ../samples/vm --vm-only deepcalls.lst frames.lst scopes.lst loops.lst \
 		transfers.lst end.lst chain.lst \
 		arguments.lst binderrors.lst delayed.lst deepnames.lst handles.lst signatures.lst bindstop.lst \
 		modules.lst dataexpr.lst segments.lst ioorder.lst targetstop.lst
+	$(TARG3) ../samples/vm --vm-only --reuse modules.lst scopes.lst dataexpr.lst
+	$(TARG3) ../samples/tests --vm-only --reuse recurse.lst externa4.lst values.lst
 	$(TARG3) ../samples/vm --vm-only --check-retained targettrap.lst
 	$(TARG3) ../samples/vm --vm-only --escape suspend.lst poll.lst
 	$(TARG3) ../samples/bench --vm-only ../samples/bench/*.lst
@@ -121,7 +123,10 @@ BENCH_ITERATIONS=5
 $(BENCH) $(PROFILER): $(BENCH_SRC) $(wildcard *.h) pdcpars.tab.h Makefile
 	$(CC) $(BENCH_FLAGS) $(if $(filter $(PROFILER),$@),-DBC_PROFILE) -o $@ $(BENCH_SRC) -lm
 
-.PHONY: bench profile_vm
+.PHONY: bench bench_run profile_vm
+bench_run: $(BENCH)
+	$(BENCH) ../samples/tests --bench-run $(BENCH_ITERATIONS) recurse.lst loopstate.lst values.lst
+
 bench: $(BENCH)
 	$(BENCH) ../samples/bench --bench $(BENCH_ITERATIONS)
 	$(BENCH) ../samples/tests --bench-bigstr $(BENCH_ITERATIONS)

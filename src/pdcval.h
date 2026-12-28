@@ -10,6 +10,25 @@
 
 /* OpenComal internal data value manipulation header file */
 
+#ifndef PDCVAL_H
+#define PDCVAL_H
+
+/* A scalar carries a number or a string pointer. Operations borrow their
+ * inputs, return numbers inline and transfer fresh RUN_POOL strings to the
+ * caller. On a COMAL error run_error unwinds without taking any inputs. */
+struct scalar {
+    enum VAL_TYPE type;
+    union {
+        long i;
+        double f;
+        struct string *s;
+    };
+};
+
+/* Borrow a recursive evaluator cell, or transfer a result back to it. */
+extern struct scalar val_from_cell(void *ptr, enum VAL_TYPE type);
+extern void *val_to_cell(struct scalar value, enum VAL_TYPE *type);
+
 extern void val_print_array(int stream, struct var_item *var);
 
 extern void val_print(int stream, void *result, enum VAL_TYPE type);
@@ -18,26 +37,22 @@ extern void val_copy(void *to, void *from, enum VAL_TYPE ttype, enum VAL_TYPE ft
 
 extern void val_free(void *result, enum VAL_TYPE type);
 
-extern int val_cmp(int op, void *r1, void *r2, enum VAL_TYPE t1, enum VAL_TYPE t2);
+/* Whole conversions reject fractional values. Other conversions truncate
+ * toward zero. Both reject non-finite and out-of-range floating values. */
+extern long val_to_long(struct scalar value, int whole);
+extern double val_to_double(struct scalar value);
+extern struct scalar val_convert(struct scalar value, enum VAL_TYPE target, int whole);
+extern void val_fill_numbers(void *dest, enum VAL_TYPE type, long count, struct scalar value);
+extern int val_truth(struct scalar value);
 
-extern void val_neg(void *value, enum VAL_TYPE type);
+/* The executing engine supplies its DATA cursor status for EOD.
+ * Unary calls take one argument except for the optional delay of INKEY$. */
+extern struct scalar val_constant(int op, int eod);
+extern struct scalar val_unary(int op, struct scalar arg);
+extern unsigned char val_char_code(struct scalar arg);
+extern int val_compare(int op, struct scalar a, struct scalar b);
+extern struct scalar val_binary(int op, struct scalar a, struct scalar b);
+/* V_ERROR denotes a missing argument. RND(x) supplies only the upper bound. */
+extern struct scalar val_random(struct scalar low, struct scalar high);
 
-extern long *val_int(long i, void *ptr, enum VAL_TYPE *type);
-
-extern double *val_float(double f, void *ptr, enum VAL_TYPE *type);
-
-extern double val_double(struct expression *exp);
-
-extern long val_mustbelong(void *val, enum VAL_TYPE type, int freeit);
-
-extern void val_intadd(long *v1, long *v2, void **result,
-                       enum VAL_TYPE *type);
-
-extern void val_intsub(long *v1, long *v2, void **result,
-                       enum VAL_TYPE *type);
-
-extern void val_intmul(long *v1, long *v2, void **result,
-                       enum VAL_TYPE *type);
-
-extern void val_intdiv(long *v1, long *v2, void **result,
-                       enum VAL_TYPE *type);
+#endif

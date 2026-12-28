@@ -1,0 +1,161 @@
+/*
+ * OpenComal -- a free Comal implementation
+ *
+ * This file is part of the OpenComal package.
+ * (c) Copyright 1992-2026 Jos Visser <josvisser66@gmail.com>
+ *
+ * The OpenComal package is covered by the GNU General Public
+ * License. See doc/LICENSE for more information.
+ */
+
+/* Finalize and verify the common program built by the compiler or CLOAD. */
+
+#include "pdcglob.h"
+#include "pdcprogram.h"
+#include "pdcexec.h"
+#include "pdcid.h"
+
+#include <errno.h>
+#include <limits.h>
+#include <math.h>
+
+PUBLIC struct bc_program *bc_new_program(void) {
+    struct bc_program *p = calloc(1, sizeof(*p));
+    if (!p)
+        run_error(COMPILE_ERR, "Out of memory creating bytecode program");
+    p->references = 1;
+    return p;
+}
+
+PUBLIC struct bc_program *bc_retain_program(struct bc_program *p) {
+    p->references++;
+    return p;
+}
+
+PUBLIC void bc_release_program(struct bc_program *p) {
+    unsigned long i;
+    if (!p || --p->references)
+        return;
+    for (i = 0; i < p->nr_strings; i++)
+        free(p->strings[i]);
+    free(p->strings);
+    free(p->source);
+    free(p->routines.items);
+    free(p->routines.params);
+    free(p->data);
+    free(p->code);
+    free(p->ids);
+    free(p->consts);
+    free(p);
+}
+
+PRIVATE void check_routines(const struct bc_program *p) {
+    const struct bc_routine_table *table = &p->routines;
+    unsigned long i, next_pc = 0, next_param = 0;
+
+    for (i = 0; i < table->nr_params; i++) {
+        const struct bc_param *param = &table->params[i];
+        if (param->id >= p->nr_ids || param->mode > BC_FUNC_PARAM || param->array > 1 ||
+            (param->array && param->mode != BC_VALUE && param->mode != BC_REF))
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid parameter");
+    }
+    for (i = 0; i < table->count; i++) {
+        const struct bc_routine *r = &table->items[i];
+        if (r->exported > 1 || r->link > BC_DYNAMIC_LINK || r->closed > 1 ||
+            r->decl_line > BC_NONE_IDX || r->nr_loops > p->nr_code ||
+            r->start != next_pc || r->start >= r->end || r->end > p->nr_code ||
+            (!i && (r->kind != BC_MAIN || r->parent != BC_NONE_IDX || r->id != BC_NONE_IDX ||
+                    r->param_count || r->closed || r->link || r->exported || r->decl_line)) ||
+            (i && (r->parent >= i || r->id >= p->nr_ids ||
+                   (r->kind != BC_PROC && r->kind != BC_FUNC && r->kind != BC_MODULE))) ||
+            (r->kind == BC_MODULE && (r->param_count || r->link || r->parent)) ||
+            r->first_param != (r->param_count ? next_param : BC_NONE_IDX) ||
+            r->param_count > table->nr_params - next_param)
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid routine %lu", i);
+        next_param += r->param_count;
+        next_pc = r->end;
+    }
+    if (!table->count || next_pc != p->nr_code || next_param != table->nr_params)
+        run_error(COMPILE_ERR, "Corrupt bytecode: incomplete routine ranges");
+}
+
+PRIVATE void check_ids(const struct bc_program *p) {
+    unsigned long i;
+    for (i = 0; i < p->nr_ids; i++) {
+        const struct bc_iddef *id = &p->ids[i];
+        if (id->str_idx >= p->nr_strings)
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid IDS string index");
+        const char *name = p->strings[id->str_idx];
+        size_t len = strlen(name);
+        if (!len || len >= MAX_IDLEN || !strchr("abcdefghijklmnopqrstuvwxyz_'", name[0]))
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid identifier");
+        unsigned int type = name[len - 1] == '#' ? 1 : name[len - 1] == '$' ? 3 : 2;
+        if (strspn(name, "abcdefghijklmnopqrstuvwxyz_'0123456789") != len - (type != 2)
+            || id->declared_type != type || id->flags != (type == 1 ? 1 : type == 3 ? 2 : 0))
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid IDS metadata");
+    }
+}
+
+PRIVATE void resolve_constants(struct bc_program *p) {
+    unsigned long i;
+    for (i = 0; i < p->nr_consts; i++) {
+        struct bc_const *value = &p->consts[i];
+        char *end, *text;
+        if (value->str_idx >= p->nr_strings)
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid CONST string index");
+        text = p->strings[value->str_idx];
+        errno = 0;
+        if (value->kind == BC_CONST_INT) {
+            value->ival = strtol(text, &end, 10);
+            if (errno || *end || end == text)
+                run_error(COMPILE_ERR, "Corrupt bytecode: invalid integer constant");
+        } else if (value->kind == BC_CONST_FLOAT) {
+            value->fval = strtod(text, &end);
+            if (*end || end == text || !isfinite(value->fval))
+                run_error(COMPILE_ERR, "Corrupt bytecode: invalid float constant");
+        } else if (value->kind != BC_CONST_STRING)
+            run_error(COMPILE_ERR, "Corrupt bytecode: unknown constant kind");
+    }
+}
+
+PRIVATE void resolve_source(struct bc_program *p) {
+    unsigned long i;
+    for (i = 0; i < p->nr_lines; i++) {
+        struct bc_source *src = &p->source[i];
+        if (src->src_str_idx >= p->nr_strings || strlen(p->strings[src->src_str_idx]) >= MAX_LINELEN)
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid source text");
+        src->line.lc.source_text = p->strings[src->src_str_idx];
+    }
+    for (i = 0; i < p->nr_code; i++) {
+        const struct bc_instr *op = &p->code[i];
+        if (op->op0 > BC_NONE_IDX || op->op1 > BC_NONE_IDX || op->op2 > BC_NONE_IDX)
+            run_error(COMPILE_ERR, "Bytecode instruction operand out of range");
+        if (op->opcode != BC_OP_LINE)
+            continue;
+        if (op->op2 >= p->nr_lines || op->op0 > LONG_MAX)
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid LINE record");
+        struct bc_source *src = &p->source[op->op2];
+        if (src->src_str_idx != op->op1 || (src->line.ld && src->ld.lineno != (long)op->op0))
+            run_error(COMPILE_ERR, "Corrupt bytecode: inconsistent LINE record");
+        src->ld.lineno = (long)op->op0;
+        src->line.ld = &src->ld;
+        src->line.cmd = BC_SOURCE_LINE;
+    }
+}
+
+/* Keep incomplete or rejected programs out of the identifier interner.
+ * After publication only reference counts may change. */
+PUBLIC void bc_finish_program(struct bc_program *p, int direct_func) {
+    unsigned long i;
+    check_ids(p);
+    resolve_constants(p);
+    check_routines(p);
+    resolve_source(p);
+    for (i = 0; i < p->nr_data; i++)
+        if (p->data[i].entry >= p->routines.items[0].end || p->data[i].line > BC_NONE_IDX)
+            run_error(COMPILE_ERR, "Invalid DATA entry");
+    bc_verify(p, direct_func);
+    for (i = 0; i < p->nr_ids; i++)
+        if (!p->ids[i].id)
+            p->ids[i].id = id_search(p->strings[p->ids[i].str_idx]);
+}

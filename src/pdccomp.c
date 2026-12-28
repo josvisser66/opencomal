@@ -27,6 +27,14 @@
 #include <limits.h>
 #include <math.h>
 
+struct bc_line {
+    struct comal_line *line;
+    unsigned long lineno;
+    int cmd;
+    unsigned long lineptr_idx;
+    unsigned long routine_idx;  /* zero for non-declarations */
+};
+
 struct bc_loop_scope {
     unsigned long trap_depth;
     unsigned long *exit_jmps;
@@ -35,7 +43,8 @@ struct bc_loop_scope {
 };
 
 struct bc_ctx {
-    struct bc_program out;
+    struct bc_program *out;
+    struct bc_line *lines;
     unsigned long cap_code, cap_strings, cap_consts, cap_ids;
     struct comal_line *declaration;
     struct bc_routine *current;
@@ -75,7 +84,9 @@ PRIVATE unsigned long bc_find_line_index(struct bc_line *lines,
     return BC_NONE_IDX;
 }
 
-PRIVATE struct bc_line *bc_collect_lines(struct comal_line *root, unsigned long *nr_lines) {
+PRIVATE unsigned long bc_string_index(struct bc_ctx *ctx, const char *s);
+
+PRIVATE void bc_collect_lines(struct bc_ctx *ctx, struct comal_line *root) {
     struct comal_line *work;
     struct bc_line *lines;
     unsigned long i;
@@ -86,14 +97,13 @@ PRIVATE struct bc_line *bc_collect_lines(struct comal_line *root, unsigned long 
     for (work = root; work; work = work->ld->next)
         count++;
 
-    *nr_lines = count;
+    ctx->out->nr_lines = count;
+    if (!count)
+        return;
 
-    if (count == 0)
-        return NULL;
-
-    lines = (struct bc_line *) calloc(count, sizeof(struct bc_line));
-
-    if (!lines)
+    lines = ctx->lines = calloc(count, sizeof(*lines));
+    ctx->out->source = calloc(count, sizeof(*ctx->out->source));
+    if (!lines || !ctx->out->source)
         run_error(COMPILE_ERR, "Out of memory while compiling bytecode");
 
     i = 0;
@@ -106,61 +116,18 @@ PRIVATE struct bc_line *bc_collect_lines(struct comal_line *root, unsigned long 
         lines[i].lineno = (unsigned long) work->ld->lineno;
         lines[i].cmd = work->cmd;
         lines[i].lineptr_idx = BC_NONE_IDX;
-        lines[i].text = bc_strdup(textbuf);
+        ctx->out->source[i].src_str_idx = bc_string_index(ctx, textbuf);
         i++;
     }
 
     for (i = 0; i < count; i++)
         lines[i].lineptr_idx = bc_find_line_index(lines, count,
                                                   lines[i].line->lineptr);
-
-    return lines;
-}
-
-PRIVATE void bc_free_lines(struct bc_line *lines, unsigned long nr_lines) {
-    unsigned long i;
-
-    if (!lines)
-        return;
-
-    for (i = 0; i < nr_lines; i++)
-        if (lines[i].text)
-            free(lines[i].text);
-
-    free(lines);
-}
-
-PRIVATE void bc_ctx_init(struct bc_ctx *ctx, struct bc_line *lines,
-                         unsigned long nr_lines) {
-    memset(ctx, 0, sizeof(*ctx));
-    ctx->out.lines = lines;
-    ctx->out.nr_lines = nr_lines;
 }
 
 PRIVATE void bc_ctx_free(struct bc_ctx *ctx) {
     unsigned long i;
-
-    free(ctx->out.data);
-    free(ctx->out.routines.items);
-    free(ctx->out.routines.params);
-
-    if (ctx->out.strings) {
-        for (i = 0; i < ctx->out.nr_strings; i++)
-            if (ctx->out.strings[i])
-                free(ctx->out.strings[i]);
-
-        free(ctx->out.strings);
-    }
-
-    if (ctx->out.code)
-        free(ctx->out.code);
-
-    if (ctx->out.consts)
-        free(ctx->out.consts);
-
-    if (ctx->out.ids)
-        free(ctx->out.ids);
-
+    free(ctx->lines);
     if (ctx->loop_scopes) {
         for (i = 0; i < ctx->nr_loop_scopes; i++)
             if (ctx->loop_scopes[i].exit_jmps)
@@ -172,7 +139,7 @@ PRIVATE void bc_ctx_free(struct bc_ctx *ctx) {
     if (ctx->retry_arm_pcs)
         free(ctx->retry_arm_pcs);
 
-    memset(ctx, 0, sizeof(*ctx));
+    free(ctx);
 }
 
 PRIVATE void bc_ctx_reserve_code(struct bc_ctx *ctx, unsigned long add) {
@@ -180,10 +147,10 @@ PRIVATE void bc_ctx_reserve_code(struct bc_ctx *ctx, unsigned long add) {
     unsigned long cap;
     struct bc_instr *newcode;
 
-    if (ctx->out.nr_code > ULONG_MAX - add)
+    if (ctx->out->nr_code > ULONG_MAX - add)
         run_error(COMPILE_ERR, "Bytecode instruction overflow");
 
-    need = ctx->out.nr_code + add;
+    need = ctx->out->nr_code + add;
 
     if (need <= ctx->cap_code)
         return;
@@ -199,13 +166,13 @@ PRIVATE void bc_ctx_reserve_code(struct bc_ctx *ctx, unsigned long add) {
         cap *= 2;
     }
 
-    newcode = (struct bc_instr *) realloc(ctx->out.code,
+    newcode = (struct bc_instr *) realloc(ctx->out->code,
                                           cap * sizeof(struct bc_instr));
 
     if (!newcode)
         run_error(COMPILE_ERR, "Out of memory while compiling bytecode");
 
-    ctx->out.code = newcode;
+    ctx->out->code = newcode;
     ctx->cap_code = cap;
 }
 
@@ -214,10 +181,10 @@ PRIVATE void bc_ctx_reserve_strings(struct bc_ctx *ctx, unsigned long add) {
     unsigned long cap;
     char **newstrings;
 
-    if (ctx->out.nr_strings > ULONG_MAX - add)
+    if (ctx->out->nr_strings > ULONG_MAX - add)
         run_error(COMPILE_ERR, "Bytecode string pool overflow");
 
-    need = ctx->out.nr_strings + add;
+    need = ctx->out->nr_strings + add;
 
     if (need <= ctx->cap_strings)
         return;
@@ -233,12 +200,12 @@ PRIVATE void bc_ctx_reserve_strings(struct bc_ctx *ctx, unsigned long add) {
         cap *= 2;
     }
 
-    newstrings = (char **) realloc(ctx->out.strings, cap * sizeof(char *));
+    newstrings = (char **) realloc(ctx->out->strings, cap * sizeof(char *));
 
     if (!newstrings)
         run_error(COMPILE_ERR, "Out of memory while compiling bytecode");
 
-    ctx->out.strings = newstrings;
+    ctx->out->strings = newstrings;
     ctx->cap_strings = cap;
 }
 
@@ -247,10 +214,10 @@ PRIVATE void bc_ctx_reserve_consts(struct bc_ctx *ctx, unsigned long add) {
     unsigned long cap;
     struct bc_const *newconsts;
 
-    if (ctx->out.nr_consts > ULONG_MAX - add)
+    if (ctx->out->nr_consts > ULONG_MAX - add)
         run_error(COMPILE_ERR, "Bytecode const pool overflow");
 
-    need = ctx->out.nr_consts + add;
+    need = ctx->out->nr_consts + add;
 
     if (need <= ctx->cap_consts)
         return;
@@ -266,13 +233,13 @@ PRIVATE void bc_ctx_reserve_consts(struct bc_ctx *ctx, unsigned long add) {
         cap *= 2;
     }
 
-    newconsts = (struct bc_const *) realloc(ctx->out.consts,
+    newconsts = (struct bc_const *) realloc(ctx->out->consts,
                                             cap * sizeof(struct bc_const));
 
     if (!newconsts)
         run_error(COMPILE_ERR, "Out of memory while compiling bytecode");
 
-    ctx->out.consts = newconsts;
+    ctx->out->consts = newconsts;
     ctx->cap_consts = cap;
 }
 
@@ -281,10 +248,10 @@ PRIVATE void bc_ctx_reserve_ids(struct bc_ctx *ctx, unsigned long add) {
     unsigned long cap;
     struct bc_iddef *newids;
 
-    if (ctx->out.nr_ids > ULONG_MAX - add)
+    if (ctx->out->nr_ids > ULONG_MAX - add)
         run_error(COMPILE_ERR, "Bytecode id pool overflow");
 
-    need = ctx->out.nr_ids + add;
+    need = ctx->out->nr_ids + add;
 
     if (need <= ctx->cap_ids)
         return;
@@ -300,26 +267,26 @@ PRIVATE void bc_ctx_reserve_ids(struct bc_ctx *ctx, unsigned long add) {
         cap *= 2;
     }
 
-    newids = (struct bc_iddef *) realloc(ctx->out.ids, cap * sizeof(struct bc_iddef));
+    newids = (struct bc_iddef *) realloc(ctx->out->ids, cap * sizeof(struct bc_iddef));
 
     if (!newids)
         run_error(COMPILE_ERR, "Out of memory while compiling bytecode");
 
-    ctx->out.ids = newids;
+    ctx->out->ids = newids;
     ctx->cap_ids = cap;
 }
 
 PRIVATE unsigned long bc_string_index(struct bc_ctx *ctx, const char *s) {
     unsigned long i;
 
-    for (i = 0; i < ctx->out.nr_strings; i++)
-        if (strcmp(ctx->out.strings[i], s) == 0)
+    for (i = 0; i < ctx->out->nr_strings; i++)
+        if (strcmp(ctx->out->strings[i], s) == 0)
             return i;
 
     bc_ctx_reserve_strings(ctx, 1);
-    ctx->out.strings[ctx->out.nr_strings] = bc_strdup(s);
+    ctx->out->strings[ctx->out->nr_strings] = bc_strdup(s);
 
-    return ctx->out.nr_strings++;
+    return ctx->out->nr_strings++;
 }
 
 PRIVATE unsigned long bc_id_index(struct bc_ctx *ctx, struct id_rec *id) {
@@ -328,8 +295,8 @@ PRIVATE unsigned long bc_id_index(struct bc_ctx *ctx, struct id_rec *id) {
     unsigned char flags = 0;
     unsigned long str_idx;
 
-    for (i = 0; i < ctx->out.nr_ids; i++)
-        if (ctx->out.ids[i].id == id)
+    for (i = 0; i < ctx->out->nr_ids; i++)
+        if (ctx->out->ids[i].id == id)
             return i;
 
     if (id->type == V_INT) {
@@ -343,12 +310,12 @@ PRIVATE unsigned long bc_id_index(struct bc_ctx *ctx, struct id_rec *id) {
 
     str_idx = bc_string_index(ctx, id->id_name);
     bc_ctx_reserve_ids(ctx, 1);
-    ctx->out.ids[ctx->out.nr_ids].id = id;
-    ctx->out.ids[ctx->out.nr_ids].str_idx = str_idx;
-    ctx->out.ids[ctx->out.nr_ids].declared_type = dtype;
-    ctx->out.ids[ctx->out.nr_ids].flags = flags;
+    ctx->out->ids[ctx->out->nr_ids].id = id;
+    ctx->out->ids[ctx->out->nr_ids].str_idx = str_idx;
+    ctx->out->ids[ctx->out->nr_ids].declared_type = dtype;
+    ctx->out->ids[ctx->out->nr_ids].flags = flags;
 
-    return ctx->out.nr_ids++;
+    return ctx->out->nr_ids++;
 }
 
 PRIVATE unsigned long bc_const_index(struct bc_ctx *ctx, unsigned int kind,
@@ -356,14 +323,14 @@ PRIVATE unsigned long bc_const_index(struct bc_ctx *ctx, unsigned int kind,
     unsigned long i;
     unsigned long str_idx = bc_string_index(ctx, text);
 
-    for (i = 0; i < ctx->out.nr_consts; i++)
-        if (ctx->out.consts[i].kind == kind && ctx->out.consts[i].str_idx == str_idx)
+    for (i = 0; i < ctx->out->nr_consts; i++)
+        if (ctx->out->consts[i].kind == kind && ctx->out->consts[i].str_idx == str_idx)
             return i;
 
     bc_ctx_reserve_consts(ctx, 1);
-    ctx->out.consts[ctx->out.nr_consts].kind = (unsigned char) kind;
-    ctx->out.consts[ctx->out.nr_consts].str_idx = str_idx;
-    return ctx->out.nr_consts++;
+    ctx->out->consts[ctx->out->nr_consts].kind = (unsigned char) kind;
+    ctx->out->consts[ctx->out->nr_consts].str_idx = str_idx;
+    return ctx->out->nr_consts++;
 }
 
 PRIVATE unsigned long bc_const_index_int(struct bc_ctx *ctx, long value) {
@@ -387,26 +354,27 @@ PRIVATE unsigned long bc_code_emit(struct bc_ctx *ctx, unsigned int opcode,
                                    unsigned int flags,
                                    unsigned long op0, unsigned long op1,
                                    unsigned long op2) {
-    unsigned long pc = ctx->out.nr_code;
+    unsigned long pc = ctx->out->nr_code;
 
     bc_ctx_reserve_code(ctx, 1);
-    ctx->out.code[pc].opcode = opcode;
-    ctx->out.code[pc].arity = bc_opcode_arity(opcode);
-    ctx->out.code[pc].flags = flags;
-    ctx->out.code[pc].op0 = op0;
-    ctx->out.code[pc].op1 = op1;
-    ctx->out.code[pc].op2 = op2;
-    ctx->out.nr_code++;
+    ctx->out->code[pc].opcode = opcode;
+    ctx->out->code[pc].arity = bc_opcode_arity(opcode);
+    ctx->out->code[pc].flags = flags;
+    ctx->out->code[pc].line_cmd = opcode == BC_OP_LINE ? ctx->lines[op2].cmd : 0;
+    ctx->out->code[pc].op0 = op0;
+    ctx->out->code[pc].op1 = op1;
+    ctx->out->code[pc].op2 = op2;
+    ctx->out->nr_code++;
 
     return pc;
 }
 
 PRIVATE void bc_code_patch_target(struct bc_ctx *ctx, unsigned long pc,
                                   unsigned long target) {
-    if (pc >= ctx->out.nr_code)
+    if (pc >= ctx->out->nr_code)
         run_error(COMPILE_ERR, "Internal bytecode patch out of range");
 
-    ctx->out.code[pc].op0 = target;
+    ctx->out->code[pc].op0 = target;
 }
 
 PRIVATE void bc_ctx_push_loop_scope(struct bc_ctx *ctx) {
@@ -505,12 +473,12 @@ PRIVATE void bc_ctx_pop_retry_scope(struct bc_ctx *ctx) {
 }
 
 PRIVATE void bc_emit_line_instr(struct bc_ctx *ctx, unsigned long line_idx) {
-    if (line_idx >= ctx->out.nr_lines)
+    if (line_idx >= ctx->out->nr_lines)
         run_error(COMPILE_ERR, "Internal bytecode line index out of range");
 
     bc_code_emit(ctx, BC_OP_LINE, 0,
-                 ctx->out.lines[line_idx].lineno,
-                 ctx->out.lines[line_idx].src_str_idx, line_idx);
+                 ctx->lines[line_idx].lineno,
+                 ctx->out->source[line_idx].src_str_idx, line_idx);
 }
 
 PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp);
@@ -594,42 +562,10 @@ PRIVATE void bc_compile_store_lval(struct bc_ctx *ctx, struct expression *lval) 
 
 PRIVATE unsigned int bc_binary_opcode(int op) {
     switch (op) {
-        case plusSYM:
-            return BC_OP_ADD;
-        case minusSYM:
-            return BC_OP_SUB;
-        case timesSYM:
-            return BC_OP_MUL;
-        case divideSYM:
-            return BC_OP_DIV;
-        case divSYM:
-            return BC_OP_IDIV;
-        case modSYM:
-            return BC_OP_MOD;
-        case powerSYM:
-            return BC_OP_POW;
-        case eqlSYM:
-            return BC_OP_EQ;
-        case neqSYM:
-            return BC_OP_NE;
-        case lssSYM:
-            return BC_OP_LT;
-        case leqSYM:
-            return BC_OP_LE;
-        case gtrSYM:
-            return BC_OP_GT;
-        case geqSYM:
-            return BC_OP_GE;
-        case andSYM:
-            return BC_OP_AND;
-        case orSYM:
-            return BC_OP_OR;
-        case eorSYM:
-            return BC_OP_EOR;
-        case inSYM:
-            return BC_OP_IN;
-        default:
-            return 0;
+#define BC_ENCODE(name, sym) case sym: return BC_OP_##name;
+        BC_BINARY_OPS(BC_ENCODE)
+#undef BC_ENCODE
+        default: return 0;
     }
 }
 
@@ -728,23 +664,11 @@ PRIVATE int bc_expr_supported(struct expression *exp) {
             return exp->e.exproot && bc_explist_supported(exp->e.exproot);
 
         case T_UNARY:
-            if (exp->op == _INKEY)
-                return !exp->e.exp || bc_expr_supported(exp->e.exp);
-
             if (exp->op == plusSYM || exp->op == minusSYM || exp->op == lparenSYM
-                || exp->op == _NOT || exp->op == _VAL || exp->op == _ORD
-                || exp->op == _COMAL_LOWER || exp->op == _COMAL_UPPER
-                || exp->op == _LEN || exp->op == _CHR || exp->op == _SPC
-                || exp->op == _STR || exp->op == _SGN || exp->op == _EOF
-                || exp->op == _RAD || exp->op == _DEG || exp->op == _FRAC
-                || exp->op == _ROUND || exp->op == _ABS || exp->op == _ACS
-                || exp->op == _ASN || exp->op == _ATN || exp->op == _COS
-                || exp->op == _EXP || exp->op == _INT || exp->op == _LN
-                || exp->op == _LOG || exp->op == _SIN || exp->op == _SQR
-                || exp->op == _TAN)
+                || exp->op == _NOT)
                 return exp->e.exp && bc_expr_supported(exp->e.exp);
-
-            return 0;
+            return bc_unary_supported(exp->op, exp->e.exp != NULL)
+                   && (!exp->e.exp || bc_expr_supported(exp->e.exp));
 
         case T_BINARY:
             if (exp->op == _RND) {
@@ -765,7 +689,7 @@ PRIVATE int bc_expr_supported(struct expression *exp) {
                 || !bc_expr_supported(exp->e.twoexp.exp2))
                 return 0;
 
-            if (exp->op == andthenSYM || exp->op == orthenSYM || exp->op == getSYM)
+            if (exp->op == andthenSYM || exp->op == orthenSYM)
                 return 1;
 
             return bc_binary_opcode(exp->op) != 0;
@@ -1008,8 +932,8 @@ PRIVATE int bc_stmt_supported(struct comal_line *line, int short_form) {
 }
 
 PRIVATE unsigned long bc_routine_index(struct bc_ctx *ctx, struct comal_line *decl) {
-    unsigned long i = bc_find_line_index(ctx->out.lines, ctx->out.nr_lines, decl);
-    return i == BC_NONE_IDX ? 0 : ctx->out.lines[i].routine_idx;
+    unsigned long i = bc_find_line_index(ctx->lines, ctx->out->nr_lines, decl);
+    return i == BC_NONE_IDX ? 0 : ctx->lines[i].routine_idx;
 }
 
 /* A routine parameter hides a declaration, including in nested OPEN bodies. */
@@ -1060,7 +984,7 @@ PRIVATE void bc_compile_call(struct bc_ctx *ctx, struct expression *exp, int kin
         start = bc_code_emit(ctx, BC_OP_ARG, aflags, 0, proc, 0);
         bc_compile_expression(ctx, arg->exp);
         bc_code_emit(ctx, BC_OP_ARG_END, 0, 0, 0, 0);
-        bc_code_patch_target(ctx, start, ctx->out.nr_code);
+        bc_code_patch_target(ctx, start, ctx->out->nr_code);
     }
     if (argc)
         bc_code_emit(ctx, BC_OP_CALL, 0, 0, 0, 0);
@@ -1179,7 +1103,7 @@ PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp) {
                 branch = bc_code_emit(ctx, BC_OP_SHORT, always, 0, is_or, 0);
                 bc_compile_expression(ctx, exp->e.twoexp.exp2);
                 bc_code_emit(ctx, is_or ? BC_OP_OR : BC_OP_AND, 0, 0, 0, 0);
-                bc_code_patch_target(ctx, branch, ctx->out.nr_code);
+                bc_code_patch_target(ctx, branch, ctx->out->nr_code);
                 return;
             }
 
@@ -1198,13 +1122,6 @@ PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp) {
                               "Malformed RND expression in bytecode compiler");
 
                 bc_code_emit(ctx, BC_OP_RND, 0, mode, 0, 0);
-                return;
-            }
-
-            if (exp->op == getSYM) {
-                bc_compile_expression(ctx, exp->e.twoexp.exp1);
-                bc_compile_expression(ctx, exp->e.twoexp.exp2);
-                bc_code_emit(ctx, BC_OP_GETS, 0, 0, 0, 0);
                 return;
             }
 
@@ -1265,7 +1182,7 @@ PRIVATE void bc_compile_file(struct bc_ctx *ctx, struct two_exp *file, int writi
     if (file->exp2)
         bc_compile_expression(ctx, file->exp2);
     bc_code_emit(ctx, BC_OP_POSITION, file->exp2 != NULL, 0, 0, 0);
-    bc_code_patch_target(ctx, start, ctx->out.nr_code);
+    bc_code_patch_target(ctx, start, ctx->out->nr_code);
 }
 
 PRIVATE void bc_compile_print_line(struct bc_ctx *ctx, struct comal_line *line) {
@@ -1421,9 +1338,9 @@ PRIVATE void bc_compile_for(struct bc_ctx *ctx, struct comal_line *line,
     enum VAL_TYPE ltype;
     unsigned long loop_idx;
     unsigned long test_pc, body_pc;
-    unsigned long end_idx = ctx->out.lines[line_idx].lineptr_idx;
+    unsigned long end_idx = ctx->lines[line_idx].lineptr_idx;
 
-    if (!f->stat && (end_idx == BC_NONE_IDX || ctx->out.lines[end_idx].cmd != endforSYM))
+    if (!f->stat && (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != endforSYM))
         run_error(COMPILE_ERR, "Malformed FOR block in program");
 
     loop_id = bc_strip_exp_wrapper(f->lval)->e.expid.id;
@@ -1452,13 +1369,13 @@ PRIVATE void bc_compile_for(struct bc_ctx *ctx, struct comal_line *line,
     bc_code_emit(ctx, BC_OP_FOR_STEP, 0, loop_idx, 0, 0);
 
     test_pc = bc_code_emit(ctx, BC_OP_FOR_TEST, 0, 0, loop_idx, 0);
-    body_pc = ctx->out.nr_code;
+    body_pc = ctx->out->nr_code;
     if (f->stat)
         bc_compile_inline_stmt(ctx, f->stat, line_idx);
     else
         bc_compile_range(ctx, line_idx + 1, end_idx);
     bc_code_emit(ctx, BC_OP_FOR_NEXT, 0, body_pc, loop_idx, 0);
-    bc_code_patch_target(ctx, test_pc, ctx->out.nr_code);
+    bc_code_patch_target(ctx, test_pc, ctx->out->nr_code);
 }
 
 PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
@@ -1576,7 +1493,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             bc_compile_expression(ctx, line->lc.ifwhilerec.exp);
             jfalse = bc_code_emit(ctx, BC_OP_JMP_F, 0, 0, 0, 0);
             bc_compile_inline_stmt(ctx, line->lc.ifwhilerec.stat, line_idx);
-            bc_code_patch_target(ctx, jfalse, ctx->out.nr_code);
+            bc_code_patch_target(ctx, jfalse, ctx->out->nr_code);
             return;
 
         case whileSYM:
@@ -1584,7 +1501,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 run_error(COMPILE_ERR,
                           "Malformed WHILE statement for bytecode lowering");
 
-            loop_pc = ctx->out.nr_code;
+            loop_pc = ctx->out->nr_code;
 
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
@@ -1593,7 +1510,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             jfalse = bc_code_emit(ctx, BC_OP_JMP_F, 0, 0, 0, 0);
             bc_compile_inline_stmt(ctx, line->lc.ifwhilerec.stat, line_idx);
             bc_code_emit(ctx, BC_OP_JMP, 0, loop_pc, 0, 0);
-            bc_code_patch_target(ctx, jfalse, ctx->out.nr_code);
+            bc_code_patch_target(ctx, jfalse, ctx->out->nr_code);
             return;
 
         case repeatSYM:
@@ -1601,7 +1518,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
                 run_error(COMPILE_ERR,
                           "Malformed REPEAT/UNTIL statement for bytecode lowering");
 
-            loop_pc = ctx->out.nr_code;
+            loop_pc = ctx->out->nr_code;
 
             if (emit_line)
                 bc_emit_line_instr(ctx, line_idx);
@@ -1641,7 +1558,7 @@ PRIVATE void bc_compile_simple_stmt(struct bc_ctx *ctx, struct comal_line *line,
             loop_pc = bc_code_emit(ctx, BC_OP_JMP, 0, 0, 0, 0);
             bc_ctx_add_loop_exit(ctx, loop_pc);
             if (jfalse != BC_NONE_IDX)
-                bc_code_patch_target(ctx, jfalse, ctx->out.nr_code);
+                bc_code_patch_target(ctx, jfalse, ctx->out->nr_code);
 
             return;
 
@@ -1832,26 +1749,26 @@ PRIVATE void bc_compile_if_block(struct bc_ctx *ctx, unsigned long if_idx,
 
     (void) end;
 
-    tmp = ctx->out.lines[if_idx].lineptr_idx;
+    tmp = ctx->lines[if_idx].lineptr_idx;
 
     if (tmp == BC_NONE_IDX)
         run_error(COMPILE_ERR, "Malformed IF block in program");
 
-    while (tmp != BC_NONE_IDX && ctx->out.lines[tmp].cmd == elifSYM) {
+    while (tmp != BC_NONE_IDX && ctx->lines[tmp].cmd == elifSYM) {
         cond_count++;
-        tmp = ctx->out.lines[tmp].lineptr_idx;
+        tmp = ctx->lines[tmp].lineptr_idx;
     }
 
     if (tmp == BC_NONE_IDX)
         run_error(COMPILE_ERR, "Malformed IF/ELIF chain in program");
 
-    if (ctx->out.lines[tmp].cmd == elseSYM) {
+    if (ctx->lines[tmp].cmd == elseSYM) {
         else_idx = tmp;
-        endif_idx = ctx->out.lines[tmp].lineptr_idx;
+        endif_idx = ctx->lines[tmp].lineptr_idx;
     } else
         endif_idx = tmp;
 
-    if (endif_idx == BC_NONE_IDX || ctx->out.lines[endif_idx].cmd != endifSYM)
+    if (endif_idx == BC_NONE_IDX || ctx->lines[endif_idx].cmd != endifSYM)
         run_error(COMPILE_ERR, "Malformed IF block terminator in program");
 
     conds = (unsigned long *) calloc(cond_count, sizeof(unsigned long));
@@ -1863,18 +1780,18 @@ PRIVATE void bc_compile_if_block(struct bc_ctx *ctx, unsigned long if_idx,
         run_error(COMPILE_ERR, "Out of memory while compiling IF block");
 
     conds[0] = if_idx;
-    tmp = ctx->out.lines[if_idx].lineptr_idx;
+    tmp = ctx->lines[if_idx].lineptr_idx;
 
     for (k = 1; k < cond_count; k++) {
         conds[k] = tmp;
-        tmp = ctx->out.lines[tmp].lineptr_idx;
+        tmp = ctx->lines[tmp].lineptr_idx;
     }
 
     for (k = 0; k < cond_count; k++) {
-        struct comal_line *line = ctx->out.lines[conds[k]].line;
+        struct comal_line *line = ctx->lines[conds[k]].line;
         struct expression *cond_exp = (k == 0) ? line->lc.ifwhilerec.exp : line->lc.exp;
 
-        test_pcs[k] = ctx->out.nr_code;
+        test_pcs[k] = ctx->out->nr_code;
         bc_emit_line_instr(ctx, conds[k]);
         bc_compile_expression(ctx, cond_exp);
         false_jmps[k] = bc_code_emit(ctx, BC_OP_JMP_F, 0, 0, 0, 0);
@@ -1893,11 +1810,11 @@ PRIVATE void bc_compile_if_block(struct bc_ctx *ctx, unsigned long if_idx,
     }
 
     if (else_idx != BC_NONE_IDX) {
-        else_body_pc = ctx->out.nr_code;
+        else_body_pc = ctx->out->nr_code;
         bc_compile_range(ctx, else_idx + 1, endif_idx);
     }
 
-    end_pc = ctx->out.nr_code;
+    end_pc = ctx->out->nr_code;
 
     for (k = 0; k + 1 < cond_count; k++)
         bc_code_patch_target(ctx, false_jmps[k], test_pcs[k + 1]);
@@ -1917,54 +1834,54 @@ PRIVATE void bc_compile_if_block(struct bc_ctx *ctx, unsigned long if_idx,
 
 PRIVATE void bc_compile_while_block(struct bc_ctx *ctx, unsigned long while_idx,
                                     unsigned long *next_idx) {
-    unsigned long end_idx = ctx->out.lines[while_idx].lineptr_idx;
+    unsigned long end_idx = ctx->lines[while_idx].lineptr_idx;
     unsigned long loop_pc;
     unsigned long jfalse;
 
-    if (end_idx == BC_NONE_IDX || ctx->out.lines[end_idx].cmd != endwhileSYM)
+    if (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != endwhileSYM)
         run_error(COMPILE_ERR, "Malformed WHILE block in program");
 
-    loop_pc = ctx->out.nr_code;
+    loop_pc = ctx->out->nr_code;
     bc_emit_line_instr(ctx, while_idx);
-    bc_compile_expression(ctx, ctx->out.lines[while_idx].line->lc.ifwhilerec.exp);
+    bc_compile_expression(ctx, ctx->lines[while_idx].line->lc.ifwhilerec.exp);
     jfalse = bc_code_emit(ctx, BC_OP_JMP_F, 0, 0, 0, 0);
     bc_compile_range(ctx, while_idx + 1, end_idx);
     bc_code_emit(ctx, BC_OP_JMP, 0, loop_pc, 0, 0);
-    bc_code_patch_target(ctx, jfalse, ctx->out.nr_code);
+    bc_code_patch_target(ctx, jfalse, ctx->out->nr_code);
     *next_idx = end_idx + 1;
 }
 
 PRIVATE void bc_compile_repeat_block(struct bc_ctx *ctx, unsigned long rep_idx,
                                      unsigned long *next_idx) {
-    unsigned long until_idx = ctx->out.lines[rep_idx].lineptr_idx;
-    unsigned long loop_pc = ctx->out.nr_code;
+    unsigned long until_idx = ctx->lines[rep_idx].lineptr_idx;
+    unsigned long loop_pc = ctx->out->nr_code;
 
-    if (until_idx == BC_NONE_IDX || ctx->out.lines[until_idx].cmd != untilSYM)
+    if (until_idx == BC_NONE_IDX || ctx->lines[until_idx].cmd != untilSYM)
         run_error(COMPILE_ERR, "Malformed REPEAT block in program");
 
     bc_emit_line_instr(ctx, rep_idx);
     bc_compile_range(ctx, rep_idx + 1, until_idx);
     bc_emit_line_instr(ctx, until_idx);
-    bc_compile_expression(ctx, ctx->out.lines[until_idx].line->lc.exp);
+    bc_compile_expression(ctx, ctx->lines[until_idx].line->lc.exp);
     bc_code_emit(ctx, BC_OP_JMP_F, 0, loop_pc, 0, 0);
     *next_idx = until_idx + 1;
 }
 
 PRIVATE void bc_compile_loop_block(struct bc_ctx *ctx, unsigned long loop_idx,
                                    unsigned long *next_idx) {
-    unsigned long end_idx = ctx->out.lines[loop_idx].lineptr_idx;
+    unsigned long end_idx = ctx->lines[loop_idx].lineptr_idx;
     unsigned long loop_pc;
     unsigned long end_pc;
 
-    if (end_idx == BC_NONE_IDX || ctx->out.lines[end_idx].cmd != endloopSYM)
+    if (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != endloopSYM)
         run_error(COMPILE_ERR, "Malformed LOOP block in program");
 
     bc_emit_line_instr(ctx, loop_idx);
-    loop_pc = ctx->out.nr_code;
+    loop_pc = ctx->out->nr_code;
     bc_ctx_push_loop_scope(ctx);
     bc_compile_range(ctx, loop_idx + 1, end_idx);
     bc_code_emit(ctx, BC_OP_JMP, 0, loop_pc, 0, 0);
-    end_pc = ctx->out.nr_code;
+    end_pc = ctx->out->nr_code;
     bc_ctx_pop_loop_scope(ctx, end_pc);
     *next_idx = end_idx + 1;
 }
@@ -1972,7 +1889,7 @@ PRIVATE void bc_compile_loop_block(struct bc_ctx *ctx, unsigned long loop_idx,
 PRIVATE void bc_compile_procfunc_block(struct bc_ctx *ctx,
                                        unsigned long pf_idx,
                                        unsigned long *next_idx) {
-    struct comal_line *line = ctx->out.lines[pf_idx].line;
+    struct comal_line *line = ctx->lines[pf_idx].line;
     unsigned long end_idx;
     int end_cmd;
 
@@ -1983,9 +1900,9 @@ PRIVATE void bc_compile_procfunc_block(struct bc_ctx *ctx,
     }
 
     end_cmd = (line->cmd == procSYM) ? endprocSYM : endfuncSYM;
-    end_idx = ctx->out.lines[pf_idx].lineptr_idx;
+    end_idx = ctx->lines[pf_idx].lineptr_idx;
 
-    if (end_idx == BC_NONE_IDX || ctx->out.lines[end_idx].cmd != end_cmd)
+    if (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != end_cmd)
         run_error(COMPILE_ERR, "Malformed %s block in program",
                   line->cmd == procSYM ? "PROC" : "FUNC");
 
@@ -1995,7 +1912,7 @@ PRIVATE void bc_compile_procfunc_block(struct bc_ctx *ctx,
 
 PRIVATE void bc_compile_trap_block(struct bc_ctx *ctx, unsigned long trap_idx,
                                    unsigned long *next_idx) {
-    unsigned long close_idx = ctx->out.lines[trap_idx].lineptr_idx;
+    unsigned long close_idx = ctx->lines[trap_idx].lineptr_idx;
     unsigned long handler_idx = BC_NONE_IDX;
     unsigned long end_idx;
     unsigned long enter_pc;
@@ -2007,13 +1924,13 @@ PRIVATE void bc_compile_trap_block(struct bc_ctx *ctx, unsigned long trap_idx,
     if (close_idx == BC_NONE_IDX)
         run_error(COMPILE_ERR, "Malformed TRAP block in program");
 
-    if (ctx->out.lines[close_idx].cmd == handlerSYM) {
+    if (ctx->lines[close_idx].cmd == handlerSYM) {
         handler_idx = close_idx;
-        end_idx = ctx->out.lines[handler_idx].lineptr_idx;
+        end_idx = ctx->lines[handler_idx].lineptr_idx;
     } else
         end_idx = close_idx;
 
-    if (end_idx == BC_NONE_IDX || ctx->out.lines[end_idx].cmd != endtrapSYM)
+    if (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != endtrapSYM)
         run_error(COMPILE_ERR, "Malformed TRAP block terminator in program");
 
     bc_emit_line_instr(ctx, trap_idx);
@@ -2028,80 +1945,80 @@ PRIVATE void bc_compile_trap_block(struct bc_ctx *ctx, unsigned long trap_idx,
         jskip_handler = bc_code_emit(ctx, BC_OP_JMP, 0, 0, 0, 0);
 
     if (handler_idx != BC_NONE_IDX) {
-        handler_pc = ctx->out.nr_code;
+        handler_pc = ctx->out->nr_code;
         bc_ctx_push_retry_scope(ctx, arm_pc);
         bc_compile_range(ctx, handler_idx + 1, end_idx);
         bc_ctx_pop_retry_scope(ctx);
     }
 
     ctx->trap_depth--;
-    trap_end_pc = ctx->out.nr_code;
+    trap_end_pc = ctx->out->nr_code;
     bc_code_emit(ctx, BC_OP_TRAP_END, 0, 0, 0, 0);
 
     if (jskip_handler != BC_NONE_IDX)
         bc_code_patch_target(ctx, jskip_handler, trap_end_pc);
 
-    if (enter_pc >= ctx->out.nr_code)
+    if (enter_pc >= ctx->out->nr_code)
         run_error(COMPILE_ERR, "Internal compiler error: TRAP patch out of range");
 
-    ctx->out.code[enter_pc].op0 = handler_pc;
-    ctx->out.code[enter_pc].op1 = trap_end_pc;
-    ctx->out.code[enter_pc].op2 = arm_pc;
+    ctx->out->code[enter_pc].op0 = handler_pc;
+    ctx->out->code[enter_pc].op1 = trap_end_pc;
+    ctx->out->code[enter_pc].op2 = arm_pc;
     *next_idx = end_idx + 1;
 }
 
 PRIVATE int bc_if_long_supported(struct bc_ctx *ctx, unsigned long if_idx) {
-    unsigned long walk = ctx->out.lines[if_idx].lineptr_idx;
+    unsigned long walk = ctx->lines[if_idx].lineptr_idx;
 
-    if (!bc_expr_supported(ctx->out.lines[if_idx].line->lc.ifwhilerec.exp))
+    if (!bc_expr_supported(ctx->lines[if_idx].line->lc.ifwhilerec.exp))
         return 0;
 
     if (walk == BC_NONE_IDX)
         return 0;
 
-    while (walk != BC_NONE_IDX && ctx->out.lines[walk].cmd == elifSYM) {
-        if (!bc_expr_supported(ctx->out.lines[walk].line->lc.exp))
+    while (walk != BC_NONE_IDX && ctx->lines[walk].cmd == elifSYM) {
+        if (!bc_expr_supported(ctx->lines[walk].line->lc.exp))
             return 0;
 
-        walk = ctx->out.lines[walk].lineptr_idx;
+        walk = ctx->lines[walk].lineptr_idx;
     }
 
     if (walk == BC_NONE_IDX)
         return 0;
 
-    if (ctx->out.lines[walk].cmd == elseSYM)
-        walk = ctx->out.lines[walk].lineptr_idx;
+    if (ctx->lines[walk].cmd == elseSYM)
+        walk = ctx->lines[walk].lineptr_idx;
 
-    return walk != BC_NONE_IDX && ctx->out.lines[walk].cmd == endifSYM;
+    return walk != BC_NONE_IDX && ctx->lines[walk].cmd == endifSYM;
 }
 
 PRIVATE int bc_while_long_supported(struct bc_ctx *ctx, unsigned long while_idx) {
-    unsigned long end_idx = ctx->out.lines[while_idx].lineptr_idx;
+    unsigned long end_idx = ctx->lines[while_idx].lineptr_idx;
 
-    if (!bc_expr_supported(ctx->out.lines[while_idx].line->lc.ifwhilerec.exp))
+    if (!bc_expr_supported(ctx->lines[while_idx].line->lc.ifwhilerec.exp))
         return 0;
 
-    return end_idx != BC_NONE_IDX && ctx->out.lines[end_idx].cmd == endwhileSYM;
+    return end_idx != BC_NONE_IDX && ctx->lines[end_idx].cmd == endwhileSYM;
 }
 
 PRIVATE int bc_repeat_long_supported(struct bc_ctx *ctx, unsigned long rep_idx) {
-    unsigned long until_idx = ctx->out.lines[rep_idx].lineptr_idx;
+    unsigned long until_idx = ctx->lines[rep_idx].lineptr_idx;
 
-    if (until_idx == BC_NONE_IDX || ctx->out.lines[until_idx].cmd != untilSYM)
+    if (until_idx == BC_NONE_IDX || ctx->lines[until_idx].cmd != untilSYM)
         return 0;
 
-    return bc_expr_supported(ctx->out.lines[until_idx].line->lc.exp);
+    return bc_expr_supported(ctx->lines[until_idx].line->lc.exp);
 }
 
 PRIVATE int bc_loop_long_supported(struct bc_ctx *ctx, unsigned long loop_idx) {
-    unsigned long end_idx = ctx->out.lines[loop_idx].lineptr_idx;
+    unsigned long end_idx = ctx->lines[loop_idx].lineptr_idx;
 
-    return end_idx != BC_NONE_IDX && ctx->out.lines[end_idx].cmd == endloopSYM;
+    return end_idx != BC_NONE_IDX && ctx->lines[end_idx].cmd == endloopSYM;
 }
 
 PRIVATE int bc_procfunc_long_supported(struct bc_ctx *ctx,
                                        unsigned long pf_idx) {
-    struct comal_line *line = ctx->out.lines[pf_idx].line;
+    struct comal_line *line = ctx->lines[pf_idx].line;
     unsigned long end_idx;
     int end_cmd;
 
@@ -2109,24 +2026,24 @@ PRIVATE int bc_procfunc_long_supported(struct bc_ctx *ctx,
         return 1;
 
     end_cmd = (line->cmd == procSYM) ? endprocSYM : endfuncSYM;
-    end_idx = ctx->out.lines[pf_idx].lineptr_idx;
+    end_idx = ctx->lines[pf_idx].lineptr_idx;
 
-    return end_idx != BC_NONE_IDX && ctx->out.lines[end_idx].cmd == end_cmd;
+    return end_idx != BC_NONE_IDX && ctx->lines[end_idx].cmd == end_cmd;
 }
 
 PRIVATE int bc_module_long_supported(struct bc_ctx *ctx,
                                      unsigned long module_idx) {
-    unsigned long end_idx = ctx->out.lines[module_idx].lineptr_idx;
+    unsigned long end_idx = ctx->lines[module_idx].lineptr_idx;
 
-    return end_idx != BC_NONE_IDX && ctx->out.lines[end_idx].cmd == endmoduleSYM;
+    return end_idx != BC_NONE_IDX && ctx->lines[end_idx].cmd == endmoduleSYM;
 }
 
 PRIVATE void bc_compile_module_block(struct bc_ctx *ctx,
                                      unsigned long module_idx,
                                      unsigned long *next_idx) {
-    unsigned long end_idx = ctx->out.lines[module_idx].lineptr_idx;
+    unsigned long end_idx = ctx->lines[module_idx].lineptr_idx;
 
-    if (end_idx == BC_NONE_IDX || ctx->out.lines[end_idx].cmd != endmoduleSYM)
+    if (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != endmoduleSYM)
         run_error(COMPILE_ERR, "Malformed MODULE block in program");
 
     bc_emit_line_instr(ctx, module_idx);
@@ -2136,22 +2053,22 @@ PRIVATE void bc_compile_module_block(struct bc_ctx *ctx,
 PRIVATE int bc_trap_long_supported(struct bc_ctx *ctx, unsigned long trap_idx) {
     unsigned long close_idx;
     unsigned long end_idx;
-    struct comal_line *line = ctx->out.lines[trap_idx].line;
+    struct comal_line *line = ctx->lines[trap_idx].line;
 
     if (line->lc.traprec.esc)
         return 0;
 
-    close_idx = ctx->out.lines[trap_idx].lineptr_idx;
+    close_idx = ctx->lines[trap_idx].lineptr_idx;
 
     if (close_idx == BC_NONE_IDX)
         return 0;
 
-    if (ctx->out.lines[close_idx].cmd == handlerSYM)
-        end_idx = ctx->out.lines[close_idx].lineptr_idx;
+    if (ctx->lines[close_idx].cmd == handlerSYM)
+        end_idx = ctx->lines[close_idx].lineptr_idx;
     else
         end_idx = close_idx;
 
-    return end_idx != BC_NONE_IDX && ctx->out.lines[end_idx].cmd == endtrapSYM;
+    return end_idx != BC_NONE_IDX && ctx->lines[end_idx].cmd == endtrapSYM;
 }
 
 PRIVATE int bc_case_when_op_supported(int op) {
@@ -2159,17 +2076,17 @@ PRIVATE int bc_case_when_op_supported(int op) {
 }
 
 PRIVATE int bc_case_long_supported(struct bc_ctx *ctx, unsigned long case_idx) {
-    unsigned long walk = ctx->out.lines[case_idx].lineptr_idx;
-    struct comal_line *line = ctx->out.lines[case_idx].line;
+    unsigned long walk = ctx->lines[case_idx].lineptr_idx;
+    struct comal_line *line = ctx->lines[case_idx].line;
 
     if (!line->lc.exp || !bc_expr_supported(line->lc.exp))
         return 0;
 
-    if (walk == BC_NONE_IDX || ctx->out.lines[walk].cmd != whenSYM)
+    if (walk == BC_NONE_IDX || ctx->lines[walk].cmd != whenSYM)
         return 0;
 
-    while (walk != BC_NONE_IDX && ctx->out.lines[walk].cmd == whenSYM) {
-        struct when_list *when = ctx->out.lines[walk].line->lc.whenroot;
+    while (walk != BC_NONE_IDX && ctx->lines[walk].cmd == whenSYM) {
+        struct when_list *when = ctx->lines[walk].line->lc.whenroot;
 
         if (!when)
             return 0;
@@ -2182,16 +2099,16 @@ PRIVATE int bc_case_long_supported(struct bc_ctx *ctx, unsigned long case_idx) {
             when = when->next;
         }
 
-        walk = ctx->out.lines[walk].lineptr_idx;
+        walk = ctx->lines[walk].lineptr_idx;
     }
 
     if (walk == BC_NONE_IDX)
         return 0;
 
-    if (ctx->out.lines[walk].cmd == otherwiseSYM)
-        walk = ctx->out.lines[walk].lineptr_idx;
+    if (ctx->lines[walk].cmd == otherwiseSYM)
+        walk = ctx->lines[walk].lineptr_idx;
 
-    return walk != BC_NONE_IDX && ctx->out.lines[walk].cmd == endcaseSYM;
+    return walk != BC_NONE_IDX && ctx->lines[walk].cmd == endcaseSYM;
 }
 
 PRIVATE void bc_compile_case_block(struct bc_ctx *ctx, unsigned long case_idx,
@@ -2204,31 +2121,31 @@ PRIVATE void bc_compile_case_block(struct bc_ctx *ctx, unsigned long case_idx,
     unsigned long cap_end_jmps = 0;
     unsigned long k;
 
-    walk = ctx->out.lines[case_idx].lineptr_idx;
+    walk = ctx->lines[case_idx].lineptr_idx;
 
-    while (walk != BC_NONE_IDX && ctx->out.lines[walk].cmd == whenSYM)
-        walk = ctx->out.lines[walk].lineptr_idx;
+    while (walk != BC_NONE_IDX && ctx->lines[walk].cmd == whenSYM)
+        walk = ctx->lines[walk].lineptr_idx;
 
     if (walk == BC_NONE_IDX)
         run_error(COMPILE_ERR, "Malformed CASE block in program");
 
-    if (ctx->out.lines[walk].cmd == otherwiseSYM) {
+    if (ctx->lines[walk].cmd == otherwiseSYM) {
         otherwise_idx = walk;
-        end_idx = ctx->out.lines[walk].lineptr_idx;
+        end_idx = ctx->lines[walk].lineptr_idx;
     } else
         end_idx = walk;
 
-    if (end_idx == BC_NONE_IDX || ctx->out.lines[end_idx].cmd != endcaseSYM)
+    if (end_idx == BC_NONE_IDX || ctx->lines[end_idx].cmd != endcaseSYM)
         run_error(COMPILE_ERR, "Malformed CASE block terminator in program");
 
     bc_emit_line_instr(ctx, case_idx);
-    bc_compile_expression(ctx, ctx->out.lines[case_idx].line->lc.exp);
+    bc_compile_expression(ctx, ctx->lines[case_idx].line->lc.exp);
 
-    walk = ctx->out.lines[case_idx].lineptr_idx;
+    walk = ctx->lines[case_idx].lineptr_idx;
 
-    while (walk != BC_NONE_IDX && ctx->out.lines[walk].cmd == whenSYM) {
-        struct when_list *when = ctx->out.lines[walk].line->lc.whenroot;
-        unsigned long clause_end = ctx->out.lines[walk].lineptr_idx;
+    while (walk != BC_NONE_IDX && ctx->lines[walk].cmd == whenSYM) {
+        struct when_list *when = ctx->lines[walk].line->lc.whenroot;
+        unsigned long clause_end = ctx->lines[walk].lineptr_idx;
         unsigned long jnext;
         unsigned long *true_jmps = NULL;
         unsigned long nr_true_jmps = 0;
@@ -2260,7 +2177,7 @@ PRIVATE void bc_compile_case_block(struct bc_ctx *ctx, unsigned long case_idx,
         }
 
         jnext = bc_code_emit(ctx, BC_OP_JMP, 0, 0, 0, 0);
-        body_pc = ctx->out.nr_code;
+        body_pc = ctx->out->nr_code;
 
         for (k = 0; k < nr_true_jmps; k++)
             bc_code_patch_target(ctx, true_jmps[k], body_pc);
@@ -2285,7 +2202,7 @@ PRIVATE void bc_compile_case_block(struct bc_ctx *ctx, unsigned long case_idx,
         }
 
         end_jmps[nr_end_jmps++] = jend;
-        bc_code_patch_target(ctx, jnext, ctx->out.nr_code);
+        bc_code_patch_target(ctx, jnext, ctx->out->nr_code);
         walk = clause_end;
     }
 
@@ -2297,7 +2214,7 @@ PRIVATE void bc_compile_case_block(struct bc_ctx *ctx, unsigned long case_idx,
         bc_code_emit(ctx, BC_OP_POP, 0, 0, 0, 0);
 
     for (k = 0; k < nr_end_jmps; k++)
-        bc_code_patch_target(ctx, end_jmps[k], ctx->out.nr_code);
+        bc_code_patch_target(ctx, end_jmps[k], ctx->out->nr_code);
 
     free(end_jmps);
     *next_idx = end_idx + 1;
@@ -2308,7 +2225,7 @@ PRIVATE void bc_compile_range(struct bc_ctx *ctx, unsigned long start,
     unsigned long idx = start;
 
     while (idx < end) {
-        struct comal_line *line = ctx->out.lines[idx].line;
+        struct comal_line *line = ctx->lines[idx].line;
 
         if (line->cmd == ifSYM && !line->lc.ifwhilerec.stat
             && bc_if_long_supported(ctx, idx))
@@ -2334,7 +2251,7 @@ PRIVATE void bc_compile_range(struct bc_ctx *ctx, unsigned long start,
                  && bc_stmt_supported(line, 0)) {
             bc_emit_line_instr(ctx, idx);
             bc_compile_for(ctx, line, idx);
-            idx = ctx->out.lines[idx].lineptr_idx + 1;
+            idx = ctx->lines[idx].lineptr_idx + 1;
         } else {
             bc_compile_simple_stmt(ctx, line, idx, 1);
             idx++;
@@ -2343,12 +2260,12 @@ PRIVATE void bc_compile_range(struct bc_ctx *ctx, unsigned long start,
 }
 
 PRIVATE void bc_discover_routines(struct bc_ctx *ctx) {
-    struct bc_routine_table *table = &ctx->out.routines;
+    struct bc_routine_table *table = &ctx->out->routines;
     unsigned long i, next = 0;
 
     table->count = 1;  /* main */
-    for (i = 0; i < ctx->out.nr_lines; i++) {
-        struct bc_line *line = &ctx->out.lines[i];
+    for (i = 0; i < ctx->out->nr_lines; i++) {
+        struct bc_line *line = &ctx->lines[i];
         if (line->cmd == procSYM || line->cmd == funcSYM || line->cmd == moduleSYM) {
             line->routine_idx = table->count++;
             table->nr_params += nr_items((struct my_list *) line->line->lc.pfrec.parmroot);
@@ -2362,8 +2279,8 @@ PRIVATE void bc_discover_routines(struct bc_ctx *ctx) {
     table->items[0].id = BC_NONE_IDX;
     table->items[0].parent = BC_NONE_IDX;
     table->items[0].first_param = BC_NONE_IDX;
-    for (i = 0; i < ctx->out.nr_lines; i++) {
-        struct bc_line *line = &ctx->out.lines[i];
+    for (i = 0; i < ctx->out->nr_lines; i++) {
+        struct bc_line *line = &ctx->lines[i];
         struct proc_func_rec *pf;
         struct parm_list *p;
         struct bc_routine *r;
@@ -2406,21 +2323,21 @@ PRIVATE void bc_discover_routines(struct bc_ctx *ctx) {
 PRIVATE void bc_compile_data(struct bc_ctx *ctx) {
     struct exp_list *item;
     unsigned long i, count = 0;
-    for (i = 0; i < ctx->out.nr_lines; i++)
-        if (ctx->out.lines[i].cmd == dataSYM)
-            count += nr_items((struct my_list *)ctx->out.lines[i].line->lc.exproot);
+    for (i = 0; i < ctx->out->nr_lines; i++)
+        if (ctx->lines[i].cmd == dataSYM)
+            count += nr_items((struct my_list *)ctx->lines[i].line->lc.exproot);
     if (!count)
         return;
-    ctx->out.data = calloc(count, sizeof(*ctx->out.data));
-    if (!ctx->out.data)
+    ctx->out->data = calloc(count, sizeof(*ctx->out->data));
+    if (!ctx->out->data)
         run_error(COMPILE_ERR, "Out of memory compiling DATA");
-    for (i = 0; i < ctx->out.nr_lines; i++) {
-        if (ctx->out.lines[i].cmd != dataSYM)
+    for (i = 0; i < ctx->out->nr_lines; i++) {
+        if (ctx->lines[i].cmd != dataSYM)
             continue;
-        for (item = ctx->out.lines[i].line->lc.exproot; item; item = item->next) {
-            struct bc_data_item *entry = &ctx->out.data[ctx->out.nr_data++];
-            entry->line = ctx->out.lines[i].lineno;
-            entry->entry = ctx->out.nr_code;
+        for (item = ctx->lines[i].line->lc.exproot; item; item = item->next) {
+            struct bc_data_item *entry = &ctx->out->data[ctx->out->nr_data++];
+            entry->line = ctx->lines[i].lineno;
+            entry->entry = ctx->out->nr_code;
             bc_compile_expression(ctx, item->exp);
             bc_code_emit(ctx, BC_OP_ARG_END, 0, 0, 0, 0);
         }
@@ -2432,99 +2349,97 @@ PRIVATE void bc_compile_program(struct bc_ctx *ctx) {
     unsigned long i;
 
     bc_discover_routines(ctx);
-    ctx->current = &ctx->out.routines.items[0];
+    ctx->current = &ctx->out->routines.items[0];
     /* The scanner registers used modules in initialization order. */
     for (module = mod_first(); module; module = module->next) {
         unsigned long idx = bc_routine_index(ctx, module->line);
         if (idx)
-            bc_code_emit(ctx, BC_OP_RESOLVE, BC_MODULE, ctx->out.routines.items[idx].id, idx, 0);
+            bc_code_emit(ctx, BC_OP_RESOLVE, BC_MODULE, ctx->out->routines.items[idx].id, idx, 0);
     }
-    bc_compile_range(ctx, 0, ctx->out.nr_lines);
+    bc_compile_range(ctx, 0, ctx->out->nr_lines);
     /* Always bind pending branches to a terminator, even after inline END. */
     bc_code_emit(ctx, BC_OP_HALT, 0, 0, 0, 0);
     ctx->late_binding = 1;
     bc_compile_data(ctx);
     ctx->late_binding = 0;
-    ctx->out.routines.items[0].end = ctx->out.nr_code;
+    ctx->out->routines.items[0].end = ctx->out->nr_code;
 
-    for (i = 0; i < ctx->out.nr_lines; i++) {
-        struct bc_line *line = &ctx->out.lines[i];
+    for (i = 0; i < ctx->out->nr_lines; i++) {
+        struct bc_line *line = &ctx->lines[i];
         struct bc_routine *r;
         if (!line->routine_idx)
             continue;
-        r = &ctx->out.routines.items[line->routine_idx];
+        r = &ctx->out->routines.items[line->routine_idx];
         ctx->declaration = line->line;
         ctx->current = r;
-        r->start = ctx->out.nr_code;
+        r->start = ctx->out->nr_code;
         if (r->link) {
             /* Resolve the filename in the caller before binding any actual. */
             ctx->declaration = line->line->lc.pfrec.fatherproc;
             bc_compile_expression(ctx, line->line->lc.pfrec.external->filename);
             bc_code_emit(ctx, BC_OP_LINK, 0, 0, 0, 0);
-            r->end = ctx->out.nr_code;
+            r->end = ctx->out->nr_code;
             continue;
         }
         bc_compile_range(ctx, i + 1, line->lineptr_idx);
         bc_emit_line_instr(ctx, line->lineptr_idx);
         /* RET without a value in a function raises NORETURN_ERR. */
         bc_code_emit(ctx, BC_OP_RET, 0, 0, 0, 0);
-        r->end = ctx->out.nr_code;
+        r->end = ctx->out->nr_code;
     }
 }
 
-PUBLIC struct bc_buf bc_compile_unit(struct comal_line *root, int report,
-                                      struct expression *direct, int kind) {
-    struct bc_line *lines = NULL;
-    unsigned long nr_lines = 0;
-    struct bc_buf image;
-    struct bc_ctx ctx;
-    unsigned long nr_instr = 0;
-    unsigned long i;
+PUBLIC struct bc_program *bc_compile_unit(struct comal_line *root,
+                                          struct expression *direct, int kind) {
+    struct bc_program *program = bc_new_program();
+    struct bc_ctx *ctx = calloc(1, sizeof(*ctx));
+    jmp_buf saved;
 
-    lines = bc_collect_lines(root, &nr_lines);
-    bc_ctx_init(&ctx, lines, nr_lines);
-
-    for (i = 0; i < nr_lines; i++)
-        ctx.out.lines[i].src_str_idx = bc_string_index(&ctx, ctx.out.lines[i].text);
-
+    if (!ctx) {
+        bc_release_program(program);
+        run_error(COMPILE_ERR, "Out of memory compiling bytecode");
+    }
+    ctx->out = program;
+    memcpy(saved, ERRBUF, sizeof(saved));
+    if (setjmp(ERRBUF)) {
+        memcpy(ERRBUF, saved, sizeof(saved));
+        bc_ctx_free(ctx);
+        bc_release_program(program);
+        longjmp(ERRBUF, ERR_FATAL);
+    }
+    bc_collect_lines(ctx, root);
     if (direct) {
-        /* A procedure or function entered at STOP is a new call site
-         * against the suspended lexical environment. */
-        bc_discover_routines(&ctx);
-        ctx.current = &ctx.out.routines.items[0];
-        ctx.late_binding = 1;
-        bc_compile_call(&ctx, direct, kind);
+        /* A call entered at STOP uses the suspended lexical environment. */
+        bc_discover_routines(ctx);
+        ctx->current = &program->routines.items[0];
+        ctx->late_binding = 1;
+        bc_compile_call(ctx, direct, kind);
         if (kind == funcSYM)
-            bc_code_emit(&ctx, BC_OP_ARG_END, 0, 0, 0, 0);
-        bc_code_emit(&ctx, BC_OP_HALT, 0, 0, 0, 0);
-        ctx.current->end = ctx.out.nr_code;
+            bc_code_emit(ctx, BC_OP_ARG_END, 0, 0, 0, 0);
+        bc_code_emit(ctx, BC_OP_HALT, 0, 0, 0, 0);
+        ctx->current->end = program->nr_code;
     } else
-        bc_compile_program(&ctx);
+        bc_compile_program(ctx);
 
-    image = bc_encode(&ctx.out);
-    nr_instr = ctx.out.nr_code;
-    bc_ctx_free(&ctx);
-    bc_free_lines(lines, nr_lines);
-    if (report)
-        my_printf(MSG_DIALOG, 1,
-              "Compiled %lu line%s into %lu instruction%s (%lu bytes)",
-              nr_lines, nr_lines == 1 ? "" : "s",
-              nr_instr, nr_instr == 1 ? "" : "s",
-              image.size);
-    return image;
+    bc_finish_program(program, direct && kind == funcSYM);
+    memcpy(ERRBUF, saved, sizeof(saved));
+    bc_ctx_free(ctx);
+    return program;
 }
 
 /* Only the loader needs a parsed segment. Isolate its allocations and
  * restore the scanner's namespace even if opening or scanning fails. */
-PUBLIC struct bc_buf bc_compile_segment(const struct bc_unit *host,
-                                        const struct bc_routine *r, char *path) {
+PUBLIC struct bc_program *bc_compile_segment(const struct bc_unit *host,
+                                             const struct bc_binding *binding, char *path) {
+    const struct bc_routine *r = binding->def;
+    const struct bc_program *owner = binding->unit->program;
     struct seg_des seg = {0};
-    struct comal_line signature = r->decl;
+    struct comal_line signature = binding->decl;
     struct parm_list **tail = &signature.lc.pfrec.parmroot;
     struct mem_pool *saved_pool = curenv->program_pool;
     struct comal_line *saved_globals = curenv->globalproc;
     struct mem_pool *pool = pool_new();
-    struct bc_buf image;
+    struct bc_program *program;
     unsigned long i;
     jmp_buf saved;
     memcpy(saved, ERRBUF, sizeof(saved));
@@ -2539,9 +2454,9 @@ PUBLIC struct bc_buf bc_compile_segment(const struct bc_unit *host,
     curenv->globalproc = host->globals;
     for (i = 0; i < r->param_count; i++) {
         static const int modes[] = {0, refSYM, nameSYM, procSYM, funcSYM};
-        struct bc_param *param = &r->unit->routines.params[r->first_param + i];
+        struct bc_param *param = &owner->routines.params[r->first_param + i];
         struct parm_list *p = GETCORE_PRIVATE(pool, struct parm_list);
-        p->id = r->unit->ids[param->id].id;
+        p->id = owner->ids[param->id].id;
         p->array = param->array;
         p->ref = modes[param->mode];
         *tail = p;
@@ -2550,9 +2465,9 @@ PUBLIC struct bc_buf bc_compile_segment(const struct bc_unit *host,
     *tail = NULL;
     /* Include exported procedures in the scanner's view of the host.
      * Do not relink the persistent module's private declaration list. */
-    for (i = 1; i < host->routines.count; i++) {
-        struct bc_routine *export = &host->routines.items[i];
-        if (export->exported) {
+    for (i = 1; i < host->program->routines.count; i++) {
+        const struct bc_binding *export = &host->bindings[i];
+        if (export->def->exported) {
             struct comal_line *alias = GETCORE_PRIVATE(pool, struct comal_line);
             *alias = export->decl;
             alias->lc.pfrec.proclink = curenv->globalproc;
@@ -2560,15 +2475,15 @@ PUBLIC struct bc_buf bc_compile_segment(const struct bc_unit *host,
         }
     }
     seg.compiled_caller = 1;
-    seg.has_data = host->nr_data != 0;
+    seg.has_data = host->program->nr_data != 0;
     seg.extdef = &signature;
     seg.lineroot = expand_fromfile(path);
     seg_total_scan(&seg);
     seg_proccheck(&signature, seg.procdef);
-    image = bc_compile_unit(seg.lineroot, 0, NULL, 0);
+    program = bc_compile_unit(seg.lineroot, NULL, 0);
     curenv->program_pool = saved_pool;
     curenv->globalproc = saved_globals;
     pool_free(pool);
     memcpy(ERRBUF, saved, sizeof(saved));
-    return image;
+    return program;
 }

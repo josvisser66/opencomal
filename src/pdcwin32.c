@@ -96,8 +96,8 @@ PUBLIC void sys_unit(char *drive) {
 }
 
 PUBLIC char *sys_dir_string() {
-    static int buf_size = 1024;
-    static char *buf = 0;
+    int buf_size = 1024;
+    char *buf = 0;
 
     while (1 == 1) {
         if (!buf) buf = malloc(buf_size);
@@ -681,10 +681,10 @@ PUBLIC void sys_rmdir(char *dir) {
 }
 
 PUBLIC char *sys_key(long delay) {
-    static char result[2] = {0, 0};
+    char result[2] = {0, 0};
 
     result[0] = get_key();
-    return result;
+    return strdup(result);
 }
 
 PUBLIC int sys_call_scan(struct id_rec *id, struct exp_list *exproot,

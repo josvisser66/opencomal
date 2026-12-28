@@ -447,7 +447,7 @@ PUBLIC void sys_dir(char *pattern) {
 }
 
 PUBLIC char *sys_key(long delay) {
-    static char result[2] = {0, 0};
+    char result[2] = {0, 0};
     int c = ERR;
 
     /*
@@ -470,7 +470,7 @@ PUBLIC char *sys_key(long delay) {
     if (c < 0) c = 0;
 
     *result = c;
-    return result;
+    return strdup(result);
 }
 
 PUBLIC int sys_quit_allowed() {

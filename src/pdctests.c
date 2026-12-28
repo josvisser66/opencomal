@@ -17,6 +17,7 @@
 #include "pdcscan.h"
 #include "pdcsqash.h"
 #include "pdcbyte.h"
+#include "pdcprogram.h"
 #include "pdccloop.h"
 #include "pdcext.h"
 #include "pdcmisc.h"
@@ -317,7 +318,8 @@ PRIVATE int test_escape(void) {
     return 0;
 }
 
-enum engine { INTERPRET, COMPILED, STRICT, ESCAPE, RETENTION };
+#define WARM_RUNS 1000
+enum engine { INTERPRET, COMPILED, STRICT, ESCAPE, RETENTION, REPEATED, REUSE };
 
 struct result {
     double seconds, compile_seconds;
@@ -404,6 +406,34 @@ PRIVATE int drive_vm(enum engine mode) {
     return curenv->vm || curenv->running != CMDLOOP;
 }
 
+/* Run an unchanged program from source, then from its saved image.
+ * Keep a reference while comparing identity so an allocator cannot
+ * accidentally reuse the same address for a recompiled program. */
+PRIVATE int check_reuse(void) {
+    unsigned long links = 0;
+    int i;
+    for (i = 0; i < 4; i++) {
+        if (i == 2)
+            reload_image();
+        struct bc_program *before = i ? bc_retain_program(curenv->program) : NULL;
+        long blocks = test_vm_blocks;
+        int ok = (i == 3 ? bytecode_run() : prog_run());
+        int reused = curenv->program == before && blocks == test_vm_blocks;
+        bc_release_program(before);
+        if (!i)
+            links = bytecode_stats->links;
+        if (!ok || !curenv->program || (i && !reused) ||
+            curenv->program_from_source != (i < 2) || curenv->vm ||
+            !bytecode_stats->halted || bytecode_stats->links != (i + 1) * links ||
+            bytecode_stats->final_values || bytecode_stats->final_frames ||
+            bytecode_stats->final_traps || comal_test_errors || curenv->error) {
+            fprintf(stderr, "Program reuse check failed on run %d\n", i + 1);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 PRIVATE int run_program(char *filename, enum engine mode, int list,
                         struct result *result) {
     int restart;
@@ -429,10 +459,24 @@ PRIVATE int run_program(char *filename, enum engine mode, int list,
         prog_structure_scan();
         if (list)
             do_list(NULL, 1, LONG_MAX);
+        if (mode == REPEATED) {
+            /* Time the normal RUN entry point in one process, excluding
+             * file loading and the first (cold) compilation. */
+            if (!freopen("/dev/null", "w", stdout) || !prog_run() || curenv->vm || comal_test_errors)
+                return 1;
+            double start = now_seconds();
+            for (int i = 0; i < WARM_RUNS; i++)
+                if (!prog_run() || curenv->vm || comal_test_errors)
+                    return 1;
+            result->seconds = (now_seconds() - start) / WARM_RUNS;
+            return 0;
+        }
         result->seconds = now_seconds();
     }
 
     if (restart != PROG_END) {
+        if (mode == REUSE)
+            return check_reuse();
         if (mode == INTERPRET)
             prog_run_recursive();
         else {
@@ -478,7 +522,7 @@ PRIVATE int run_child(char *filename, enum engine mode, int list,
     struct bc_run_stats stats = {0};
     int failed;
 
-    if (mode == STRICT || mode == ESCAPE || mode == RETENTION) {
+    if (mode == STRICT || mode == ESCAPE || mode == RETENTION || mode == REUSE) {
         bytecode_stats = &stats;
         if (mode == ESCAPE)
             stats.poll_escape = test_escape;
@@ -593,6 +637,24 @@ PRIVATE double median(double *samples, int n) {
     return (samples[(n - 1) / 2] + samples[n / 2]) / 2;
 }
 
+PRIVATE int benchmark_run(char *filename, int n) {
+    double *samples = calloc(n, sizeof(double));
+    EXIT_WHEN(!samples, "calloc", filename);
+    for (int i = 0; i < n; i++) {
+        struct result r = execute_case(filename, REPEATED, 0, NULL);
+        if (r.status) {
+            fprintf(stderr, "Repeated RUN failed for %s\n", filename);
+            free(samples);
+            return 1;
+        }
+        samples[i] = r.seconds;
+    }
+    printf("%s repeated RUN %.2f us (median of %d batches of %d)\n",
+           filename, median(samples, n) * 1000000, n, WARM_RUNS);
+    free(samples);
+    return 0;
+}
+
 PRIVATE int run_benchmark(char *filename, int n) {
     double *samples = calloc(3 * n, sizeof(double));
     double *run = samples, *compile, *crun;
@@ -702,6 +764,9 @@ PRIVATE int run_vm_only(int argc, char *argv[]) {
     enum engine mode = STRICT;
     if (!strcmp(argv[i], "--escape")) {
         mode = ESCAPE;
+        i++;
+    } else if (!strcmp(argv[i], "--reuse")) {
+        mode = REUSE;
         i++;
     } else if (!strcmp(argv[i], "--check-retained")) {
 #ifdef BC_BENCHMARK
@@ -856,10 +921,16 @@ PUBLIC int main(int argc, char *argv[]) {
 
     if (argc > 2 && strcmp(argv[2], "--vm-only") == 0) {
         if (argc < 4) {
-            fputs("Usage: opencomal_tests <dir> --vm-only [--escape|--check-retained] <test> ...\n", stderr);
+            fputs("Usage: opencomal_tests <dir> --vm-only [--escape|--check-retained|--reuse] <test> ...\n", stderr);
             return 1;
         }
         vm_only = 1;
+    } else if (argc > 2 && !strcmp(argv[2], "--bench-run")) {
+        if (argc < 5 || !parse_positive_int(argv[3], &bench_iterations)) {
+            fputs("Usage: opencomal_tests <dir> --bench-run <iterations> <test> ...\n", stderr);
+            return 1;
+        }
+        bench_mode = 2;
     } else if (argc > 2 && strcmp(argv[2], "--diff") == 0) {
         diff_mode = 1;
         crun_first = argc > 3 && !strcmp(argv[3], "--crun-first");
@@ -923,7 +994,13 @@ PUBLIC int main(int argc, char *argv[]) {
         fail = 1;
     else if (vm_only)
         fail = run_vm_only(argc, argv);
-    else if (diff_all_mode || bench_mode) {
+    else if (bench_mode == 2) {
+        for (i = 4; i < argc; i++) {
+            char filename[PATH_MAX];
+            resolve_test_filename(argv[i], filename);
+            fail |= benchmark_run(filename, bench_iterations);
+        }
+    } else if (diff_all_mode || bench_mode) {
         char **names;
         int count;
         collect_test_names(test_dir, &names, &count);

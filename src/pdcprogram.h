@@ -1,0 +1,106 @@
+/*
+ * OpenComal -- a free Comal implementation
+ *
+ * This file is part of the OpenComal package.
+ * (c) Copyright 1992-2026 Jos Visser <josvisser66@gmail.com>
+ *
+ * The OpenComal package is covered by the GNU General Public
+ * License. See doc/LICENSE for more information.
+ */
+
+/* Shared executable tables. Only builders may change their contents. */
+
+#ifndef PDCPROGRAM_H
+#define PDCPROGRAM_H
+
+#include "pdcops.h"
+
+#define BC_NONE_IDX        0xFFFFFFFFUL
+
+#define BC_MAIN            0
+#define BC_PROC            1
+#define BC_FUNC            2
+#define BC_MODULE          3
+#define BC_STATIC_LINK     1
+#define BC_DYNAMIC_LINK    2
+
+#define BC_CONST_INT       1
+#define BC_CONST_FLOAT     2
+#define BC_CONST_STRING    3
+
+struct bc_routine {
+    unsigned long id;
+    unsigned int kind;
+    unsigned int closed;
+    unsigned long parent;
+    unsigned long nr_loops;
+    unsigned long first_param;
+    unsigned long param_count;
+    unsigned long start;
+    unsigned long end;          /* exclusive */
+    unsigned long decl_line;
+    unsigned long exported, link;
+};
+
+enum bc_param_mode { BC_VALUE = 0, BC_REF = 1, BC_NAME = 2, BC_PROC_PARAM = 3, BC_FUNC_PARAM = 4 };
+
+struct bc_param {
+    unsigned long id;
+    unsigned int mode;
+    unsigned int array;
+};
+
+struct bc_routine_table {
+    struct bc_routine *items;
+    unsigned long count;
+    struct bc_param *params;
+    unsigned long nr_params;
+};
+
+struct bc_iddef {
+    struct id_rec *id;
+    unsigned long str_idx;
+    unsigned char declared_type;
+    unsigned char flags;
+};
+
+struct bc_const {
+    unsigned char kind;
+    unsigned long str_idx;
+    long ival;
+    double fval;
+};
+
+struct bc_data_item {
+    unsigned long line, entry;
+};
+
+/* A diagnostic record shares the line-printing interface with RUN. It
+ * contains only a line number and already formatted text from the program. */
+struct bc_source {
+    unsigned long src_str_idx;
+    struct comal_line line;
+    struct comal_line_data ld;
+};
+
+/* The environment and active VM each hold a reference. The identifier
+ * interner outlives all programs. No field points into parsed source. */
+struct bc_program {
+    unsigned long references;
+    struct bc_routine_table routines;
+    struct bc_source *source;
+    struct bc_data_item *data;
+    struct bc_instr *code;
+    struct bc_iddef *ids;
+    struct bc_const *consts;
+    char **strings;
+    unsigned long nr_lines, nr_code, nr_ids, nr_consts, nr_strings, nr_data;
+};
+
+extern struct bc_program *bc_new_program(void);
+extern struct bc_program *bc_retain_program(struct bc_program *program);
+extern void bc_release_program(struct bc_program *program);
+extern void bc_finish_program(struct bc_program *program, int direct_func);
+extern void bc_verify(const struct bc_program *program, int direct_func);
+
+#endif
