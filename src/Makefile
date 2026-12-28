@@ -8,12 +8,12 @@
 # License. See doc/LICENSE for more information.
 #
 
-BYTECODE_SRC=pdcbyte.c pdccomp.c pdcenc.c pdcdec.c pdcvm.c pdcdis.c
+BYTECODE_SRC=pdcbyte.c pdccomp.c pdcenc.c pdcwire.c pdcdec.c pdcverify.c pdcvm.c pdcdis.c
 BYTECODE_OBJ=$(BYTECODE_SRC:.c=.o)
 BYTECODE_TEST_OBJ=$(BYTECODE_SRC:.c=_test.o)
 
 SOURCES=lex.yy.c pdccloop.c pdccmd.c pdcenv.c pdcexec.c pdcexp.c pdcext.c \
-	pdcfree.c pdcid.c pdclexs.c pdclinux.c pdclist.c pdcmain.c pdcmem.c \
+	pdcfree.c pdcid.c pdclexs.c pdcwords.c pdclinux.c pdclist.c pdcmain.c pdcmem.c \
 	pdcmisc.c pdcpars.tab.c pdcparss.c pdcprog.c pdcrun.c pdcscan.c \
 	pdcseg.c pdcsqash.c pdcstr.c pdcsym.c pdcval.c pdcmod.c $(BYTECODE_SRC) \
 	pdctests.c
@@ -21,14 +21,14 @@ DEPS=$(SOURCES:.c=.d)
 
 TARG1=../bin/opencomal
 TARG1D=../bin/opencomal_defsys
-OBJ1=pdcpars.tab.o lex.yy.o pdcmain.o pdcmisc.o pdccmd.o  pdclexs.o  \
+OBJ1=pdcpars.tab.o lex.yy.o pdcmain.o pdcmisc.o pdccmd.o  pdclexs.o pdcwords.o \
 	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
 	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
 	pdcseg.o pdcval.o pdccloop.o pdcmod.o $(BYTECODE_OBJ)
 
 TARG2=../bin/opencomalrun
 TARG2D=../bin/opencomalrun_defsys
-OBJ2=pdcmain.o pdcmisc.o \
+OBJ2=pdclist.o pdcwords.o pdcmain.o pdcmisc.o \
 	pdcid.o  pdcscan.o pdcenv.o pdcsym.o pdcexec.o pdcfree.o \
 	pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o pdcseg.o \
 	pdcval.o pdcrun.o pdcmod.o $(BYTECODE_OBJ)
@@ -36,7 +36,7 @@ OBJ2=pdcmain.o pdcmisc.o \
 DSYS=pdcdsys.o pdcposix.o
 
 TARG3=../bin/opencomal_tests
-TEST_COMMON=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o  \
+TEST_COMMON=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o pdcwords.o \
 	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
 	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
 	pdcseg.o pdcval.o pdccloop.o pdcmod.o
@@ -72,7 +72,7 @@ endif
 # C compiler
 LDOPTS=-lm $(OSLDOPTS)
 
-.PHONY: all tests test_build test_vm test_clist buildinfo dosprep almostclean clean
+.PHONY: all tests test_build test_vm test_clist test_runtime buildinfo dosprep almostclean clean
 
 %.o: %.c
 	$(CC) $(COPTS) -o $@ $<
@@ -93,7 +93,10 @@ PROMPT_IO_TESTS=end1.lst stop1.lst stop2.lst 'eof()1.lst' random1.lst selin1.lst
 test_clist: $(TARG1D)
 	sh test_clist.sh $(TARG1D)
 
-test_vm: test_build test_clist
+test_runtime: $(TARG1D) $(TARG2D)
+	python3 test_runtime.py
+
+test_vm: test_build test_clist test_runtime
 	$(TARG3) ../samples/tests --diff $(PROMPT_IO_TESTS) recurse.lst run1.lst \
 		ref1.lst ref2.lst name1.lst logop1.lst externa6.lst readslice.lst \
 		targets.lst subbounds.lst foritem.lst ioindex.lst loopstate.lst

@@ -141,9 +141,15 @@ PUBLIC void pdc_go(int argc, char *argv[]) {
     if (restart_err == PROG_END)
         clean_runenv(curenv);
 
-    if (restart_err == RUN)
-        prog_run();
+    if (restart_err == RUN) {
+        if (setjmp(ERRBUF))
+            give_run_err(curenv->errline);
+        else if (argc == 2 && !strcmp(argv[1], "--recursive"))
+            prog_run_recursive();
+        else
+            prog_run();
+    }
 
     if (restart_err != QUIT)
-        comal_loop(CMDLOOP);
+        comal_loop(curenv->vm && curenv->running == HALTED ? HALTED : CMDLOOP);
 }

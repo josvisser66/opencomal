@@ -44,9 +44,12 @@ extern void bytecode_compiler(void);
 
 extern void bytecode_list(void);
 
+extern void bytecode_load(const char *filename);
+
 extern void bytecode_save(const char *filename);
 
-extern void bytecode_run(void);
+extern int bytecode_run(void);
+extern int bytecode_run_source(void);
 
 extern int bytecode_continue(void);
 

@@ -149,9 +149,11 @@ PRIVATE void bc_emit_instruction(struct bc_buf *buf, const struct bc_instr *inst
     bc_buf_put_u8(buf, instr->opcode);
     bc_buf_put_u8(buf, instr->arity);
     bc_buf_put_u16(buf, instr->flags);
-    bc_buf_put_u32_checked(buf, instr->op0, "instruction operand");
+    bc_buf_put_u32_checked(buf, instr->opcode == BC_OP_OPEN || instr->opcode == BC_OP_SYS_FILE
+                                 ? bc_wire_sym(instr->op0) : instr->op0, "instruction operand");
     bc_buf_put_u32_checked(buf, instr->op1, "instruction operand");
-    bc_buf_put_u32_checked(buf, instr->op2, "instruction operand");
+    bc_buf_put_u32_checked(buf, instr->opcode == BC_OP_DIM
+                                 ? bc_wire_sym(instr->op2) : instr->op2, "instruction operand");
 }
 
 PRIVATE void bc_build_strings(struct bc_section *sec, const struct bc_program *program) {
@@ -276,7 +278,7 @@ PRIVATE void bc_build_linemap(struct bc_section *sec, const struct bc_program *p
 
         bc_buf_put_u32_checked(&sec->buf, i, "linemap pc");
         bc_buf_put_u32_checked(&sec->buf, line_no, "linemap line");
-        bc_buf_put_u32_checked(&sec->buf, cmd, "linemap command");
+        bc_buf_put_u32(&sec->buf, bc_wire_sym(cmd));
         bc_buf_put_u32_checked(&sec->buf, src_idx, "linemap source index");
     }
 }

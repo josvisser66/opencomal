@@ -21,7 +21,7 @@ extern int ext_call(struct id_rec *id, struct exp_list *exproot,
 extern int ext_number(char *cmd, int has_args, void **result, enum VAL_TYPE *type);
 extern int ext_string(char *cmd, int has_args, struct string **result, enum VAL_TYPE *type);
 extern int ext_flag(char *cmd, char *setting);
-extern int ext_string_command(char *cmd);
+extern int ext_string_command(const char *cmd);
 extern void ext_set_string(char *cmd, struct string *name);
 
 extern int ext_sys_exp(struct exp_list *exproot, void **result,

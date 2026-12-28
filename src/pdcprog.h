@@ -23,6 +23,8 @@ extern void prog_new(void);
 
 extern void prog_load(char *fn);
 
-extern void prog_run(void);
+extern int prog_run(void);
+
+extern void prog_run_recursive(void);
 
 extern void prog_obfuscate(void);

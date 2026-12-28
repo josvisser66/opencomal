@@ -77,5 +77,5 @@ PUBLIC int main(int argc, char *argv[]) {
 
     sys_tini();
 
-    return 0;
+    return comal_status;
 }

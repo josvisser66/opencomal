@@ -201,6 +201,9 @@ extern int yylex();
 %right	powerSYM
 %left	USIGN
 
+/* Append tokens to preserve existing .sq token numbers. */
+%token  cloadSYM
+
 %type	<twonum>	line_range renumlines autolines
 %type	<id>		optid numid id optid2
 %type	<str>		optrem optfilename
@@ -331,6 +334,11 @@ command		:	quitSYM
 			{
 				$$.cmd=crunSYM;
 			}
+        |   cloadSYM optfilename
+            {
+                $$.cmd=cloadSYM;
+                $$.lc.str=$2;
+            }
 		|	csaveSYM optfilename
 			{
 				$$.cmd=csaveSYM;

@@ -349,6 +349,8 @@ PRIVATE struct {
         {
                 crunSYM,          0},
         {
+                cloadSYM,         sizeof(c_line.lc.str)},
+        {
                 csaveSYM,         sizeof(c_line.lc.str)},
         {
                 compileSYM,       sizeof(c_line.lc.str)},

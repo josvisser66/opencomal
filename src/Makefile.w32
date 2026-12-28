@@ -8,7 +8,7 @@ OBJ=	pdcpars.tab.obj	pdcmain.obj	pdcmisc.obj	pdccmd.obj 	\
 	pdcsqash.obj	pdcstr.obj	pdcprog.obj	pdcext.obj	\
 	pdcseg.obj	lex.yy.obj	pdcval.obj	pdcwin32.obj	\
 	pdcrun.obj	pdcmod.obj	pdcbyte.obj \
-	pdccomp.obj pdcenc.obj pdcdec.obj pdcvm.obj pdcdis.obj
+	pdccomp.obj pdcenc.obj pdcwire.obj pdcdec.obj pdcverify.obj pdcvm.obj pdcdis.obj pdcwords.obj
 
 COPTS=-c -DOS_WIN32 -WC -w-pro
 CC=bcc32

@@ -2,7 +2,7 @@
 
 ## What runs in the VM
 
-CRUN decodes OCB1 1.6. A single dispatch loop runs main, module
+RUN, CRUN and opencomalrun use the VM by default with OCB1 1.7. A single dispatch loop runs main, module
 initializers, local and exported routines, external segments, callbacks
 and delayed expressions. RESOLVE chooses the binding before the first
 argument runs. The signature selects value, REF, NAME, PROC or FUNC
@@ -44,11 +44,12 @@ instructions have been removed.
 - External PROC and FUNC files are loaded and compiled as needed. Static
   linkage reuses a unit for one run. Dynamic linkage reloads on each call.
   A RUN statement loads and compiles its replacement program.
-- RUN at the prompt still uses the recursive interpreter. Direct prompt
+- The --recursive option selects the comparison engine. Direct prompt
   commands use the command parser. During STOP, calls into VM routines
   and inspection of NAME bindings use the suspended lexical environment.
-- CSAVE writes the image. The strict test harness reloads locally generated
-  images. There is no public command for loading arbitrary OCB1 files.
+- CSAVE writes the image. CLOAD validates it before installation. The
+  launcher accepts .ocb files and --bytecode. Strict tests use the same
+  loader after discarding parsed source and compiler output.
 
 ## Verification
 

@@ -19,6 +19,7 @@
 
 #include <limits.h>
 #include <errno.h>
+#include <math.h>
 
 PRIVATE int bc_can_read(unsigned long total, unsigned long offset,
                         unsigned long size) {
@@ -75,7 +76,11 @@ PRIVATE int bc_read_u64_u32(const unsigned char *data, unsigned long total,
  * Keep only the decoded metadata. No section borrows the image buffer. */
 PRIVATE void bc_read_directory(struct bc_directory *dir, const unsigned char *data,
                                unsigned long total) {
-    unsigned long table = 0, i;
+    static const unsigned long kinds[] = {
+        BC_SEC_STRINGS, BC_SEC_IDS, BC_SEC_CONST, BC_SEC_PARAMS, BC_SEC_ROUTINES,
+        BC_SEC_CODE, BC_SEC_DATA, BC_SEC_LINEMAP, BC_SEC_SRCLINES
+    };
+    unsigned long table = 0, i, cursor;
 
     if (!bc_can_read(total, 0, BC_HEADER_SIZE))
         run_error(COMPILE_ERR, "Corrupt bytecode: truncated header");
@@ -92,13 +97,12 @@ PRIVATE void bc_read_directory(struct bc_directory *dir, const unsigned char *da
         run_error(COMPILE_ERR, "Corrupt bytecode: invalid header fields");
     if (dir->major != BC_MAJOR || dir->minor != BC_MINOR)
         run_error(COMPILE_ERR, "Unsupported OCB1 version %u.%u", dir->major, dir->minor);
-    if (dir->header_size < BC_HEADER_SIZE || dir->header_size > total)
-        run_error(COMPILE_ERR, "Corrupt bytecode: invalid header size");
-    if (table > total)
-        run_error(COMPILE_ERR, "Corrupt bytecode: invalid section table offset");
-    if (dir->count > (total - table) / BC_SECTION_SIZE)
-        run_error(COMPILE_ERR, "Corrupt bytecode: section table out of bounds");
-
+    if (dir->header_size != BC_HEADER_SIZE || table != BC_HEADER_SIZE ||
+        dir->count != sizeof(kinds) / sizeof(kinds[0]) ||
+        dir->count > (total - table) / BC_SECTION_SIZE || dir->flags ||
+        dir->entry_routine || dir->entry_pc || memcmp(data + 32, (unsigned char[16]){0}, 16))
+        run_error(COMPILE_ERR, "Corrupt bytecode: invalid header or directory");
+    cursor = table + dir->count * BC_SECTION_SIZE;
     dir->sections = calloc(dir->count, sizeof(*dir->sections));
     if (dir->count && !dir->sections)
         run_error(COMPILE_ERR, "Out of memory loading section table");
@@ -110,9 +114,23 @@ PRIVATE void bc_read_directory(struct bc_directory *dir, const unsigned char *da
             || !bc_read_u64_u32(data, total, table + 16, &sec->size)
             || !bc_read_u32(data, total, table + 24, &sec->align))
             run_error(COMPILE_ERR, "Corrupt bytecode: invalid section table entry");
-        if (!bc_can_read(total, sec->offset, sec->size))
-            run_error(COMPILE_ERR, "Corrupt bytecode: invalid section bounds");
+        if (sec->kind != kinds[i] || sec->flags || sec->align != 4 ||
+            memcmp(data + table + 28, (unsigned char[4]){0}, 4) ||
+            sec->offset < cursor || sec->offset - cursor > 3 || sec->offset % 4 ||
+            sec->size < 4 || !bc_can_read(total, sec->offset, sec->size))
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid section %lu", i);
+        while (cursor < sec->offset)
+            if (data[cursor++] != 0)
+                run_error(COMPILE_ERR, "Corrupt bytecode: invalid section padding");
+        cursor = sec->offset + sec->size;
     }
+    if (cursor != total)
+        run_error(COMPILE_ERR, "Corrupt bytecode: trailing bytes");
+}
+
+/* Check the number of complete records before allocating any tables. */
+PRIVATE int bc_records(unsigned long size, unsigned long count, unsigned long width) {
+    return size >= 4 && (size - 4) % width == 0 && (size - 4) / width == count;
 }
 
 PRIVATE void bc_find_section(const struct bc_directory *dir, unsigned long kind,
@@ -135,7 +153,6 @@ PRIVATE unsigned long bc_code_instruction_count(const unsigned char *data,
                                                 unsigned long code_offset,
                                                 unsigned long code_size) {
     unsigned long count;
-    unsigned long payload_size;
 
     if (code_size < 4)
         run_error(COMPILE_ERR, "Corrupt bytecode: CODE section too short");
@@ -143,9 +160,7 @@ PRIVATE unsigned long bc_code_instruction_count(const unsigned char *data,
     if (!bc_read_u32(data, total, code_offset, &count))
         run_error(COMPILE_ERR, "Corrupt bytecode: invalid CODE section");
 
-    payload_size = code_size - 4;
-
-    if (count > payload_size / BC_INSTR_SIZE)
+    if (!bc_records(code_size, count, BC_INSTR_SIZE))
         run_error(COMPILE_ERR,
                   "Corrupt bytecode: invalid CODE instruction count");
 
@@ -156,12 +171,12 @@ PRIVATE void bc_load_routines(const unsigned char *data, unsigned long total,
                               struct bc_unit *unit) {
     unsigned long nr_ids = unit->nr_ids, nr_instr = unit->nr_instr;
     struct bc_routine_table *table = &unit->routines;
-    unsigned long off, size, pos, i, next_pc = 0;
+    unsigned long off, size, pos, i, next_pc = 0, next_param = 0;
     unsigned int flags;
 
     bc_find_section(&unit->directory, BC_SEC_PARAMS, &off, &size);
     if (size < 4 || !bc_read_u32(data, total, off, &table->nr_params)
-        || table->nr_params > (size - 4) / 8)
+        || !bc_records(size, table->nr_params, 8))
         run_error(COMPILE_ERR, "Corrupt bytecode: invalid PARAMS count");
     table->params = calloc(table->nr_params ? table->nr_params : 1, sizeof(*table->params));
     if (!table->params)
@@ -178,7 +193,7 @@ PRIVATE void bc_load_routines(const unsigned char *data, unsigned long total,
 
     bc_find_section(&unit->directory, BC_SEC_ROUTINES, &off, &size);
     if (size < 4 || !bc_read_u32(data, total, off, &table->count)
-        || !table->count || table->count > (size - 4) / BC_ROUTINE_SIZE)
+        || !table->count || !bc_records(size, table->count, BC_ROUTINE_SIZE))
         run_error(COMPILE_ERR, "Corrupt bytecode: invalid ROUTINES count");
     table->items = calloc(table->count, sizeof(*table->items));
     if (!table->items)
@@ -208,10 +223,16 @@ PRIVATE void bc_load_routines(const unsigned char *data, unsigned long total,
             || (r->param_count && (r->first_param >= table->nr_params
                 || r->param_count > table->nr_params - r->first_param)))
             run_error(COMPILE_ERR, "Corrupt bytecode: invalid routine %lu", i);
+        if (data[pos + 5] != (r->kind == BC_FUNC ? unit->ids[r->id].declared_type : 0)
+            || (!i && (r->id != BC_NONE_IDX || flags || r->link || r->exported || r->decl_line))
+            || (r->kind == BC_MODULE && (r->param_count || r->link || r->parent))
+            || r->first_param != (r->param_count ? next_param : BC_NONE_IDX))
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid signature %lu", i);
+        next_param += r->param_count;
         r->closed = flags;
         next_pc = r->end;
     }
-    if (next_pc != nr_instr)
+    if (next_pc != nr_instr || next_param != table->nr_params)
         run_error(COMPILE_ERR, "Corrupt bytecode: incomplete routine ranges");
 }
 
@@ -231,6 +252,8 @@ PRIVATE void bc_load_code(const unsigned char *data, unsigned long total,
     if (!code)
         run_error(COMPILE_ERR, "Out of memory while loading bytecode code");
 
+    *out = code;
+    *out_count = count;
     pos = code_offset + 4;
 
     for (i = 0; i < count; i++) {
@@ -247,11 +270,12 @@ PRIVATE void bc_load_code(const unsigned char *data, unsigned long total,
             || !bc_read_u32(data, total, pos + 12, &code[i].op2))
             run_error(COMPILE_ERR, "Corrupt bytecode: invalid instruction");
 
+        if (code[i].opcode == BC_OP_OPEN || code[i].opcode == BC_OP_SYS_FILE)
+            code[i].op0 = bc_read_sym(code[i].op0);
+        if (code[i].opcode == BC_OP_DIM)
+            code[i].op2 = bc_read_sym(code[i].op2);
         pos += BC_INSTR_SIZE;
     }
-
-    *out = code;
-    *out_count = count;
 }
 
 PRIVATE void bc_free_string_table(char **strings, unsigned long n) {
@@ -282,20 +306,24 @@ PRIVATE void bc_load_strings(const unsigned char *data, unsigned long total,
     if (!bc_read_u32(data, total, offset, &count))
         run_error(COMPILE_ERR, "Corrupt bytecode: invalid STRINGS section");
 
+    if (count > (size - 4) / 4)
+        run_error(COMPILE_ERR, "Corrupt bytecode: invalid STRINGS count");
     table = (char **) calloc(count ? count : 1, sizeof(char *));
 
     if (!table)
         run_error(COMPILE_ERR, "Out of memory while loading bytecode strings");
 
+    *out = table;
+    *out_count = count;
     pos = offset + 4;
 
     for (i = 0; i < count; i++) {
-        if (!bc_read_u32(data, total, pos, &len))
+        if (!bc_read_u32(data, offset + size, pos, &len))
             run_error(COMPILE_ERR, "Corrupt bytecode: invalid STRINGS entry");
 
         pos += 4;
 
-        if (!bc_can_read(total, pos, len))
+        if (!bc_can_read(offset + size, pos, len) || memchr(data + pos, 0, len))
             run_error(COMPILE_ERR, "Corrupt bytecode: truncated string payload");
 
         table[i] = (char *) malloc(len + 1);
@@ -308,8 +336,8 @@ PRIVATE void bc_load_strings(const unsigned char *data, unsigned long total,
         pos += len;
     }
 
-    *out = table;
-    *out_count = count;
+    if (pos != offset + size)
+        run_error(COMPILE_ERR, "Corrupt bytecode: invalid STRINGS size");
 }
 
 PRIVATE void bc_load_ids(const unsigned char *data, unsigned long total,
@@ -328,11 +356,15 @@ PRIVATE void bc_load_ids(const unsigned char *data, unsigned long total,
     if (!bc_read_u32(data, total, offset, &count))
         run_error(COMPILE_ERR, "Corrupt bytecode: invalid IDS section");
 
+    if (!bc_records(size, count, 8))
+        run_error(COMPILE_ERR, "Corrupt bytecode: invalid IDS count");
     ids = (struct bc_rt_id *) calloc(count ? count : 1, sizeof(struct bc_rt_id));
 
     if (!ids)
         run_error(COMPILE_ERR, "Out of memory while loading bytecode ids");
 
+    *out = ids;
+    *out_count = count;
     pos = offset + 4;
 
     for (i = 0; i < count; i++) {
@@ -345,12 +377,20 @@ PRIVATE void bc_load_ids(const unsigned char *data, unsigned long total,
         if (str_idx >= nr_strings)
             run_error(COMPILE_ERR, "Corrupt bytecode: invalid IDS string index");
 
-        ids[i].id = id_search(strings[str_idx]);
+        char *name = strings[str_idx];
+        size_t len = strlen(name);
+        if (!len || len >= MAX_IDLEN || !strchr("abcdefghijklmnopqrstuvwxyz_'", name[0]))
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid identifier");
+        unsigned int type = name[len - 1] == '#' ? 1 : name[len - 1] == '$' ? 3 : 2;
+        if (strspn(name, "abcdefghijklmnopqrstuvwxyz_'0123456789") != len - (type != 2)
+            || data[pos + 4] != type || data[pos + 5] != (type == 1 ? 1 : type == 3 ? 2 : 0)
+            || data[pos + 6] || data[pos + 7])
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid IDS metadata");
+        ids[i].name = name;
+        ids[i].declared_type = type;
         pos += 8;
     }
 
-    *out = ids;
-    *out_count = count;
 }
 
 PRIVATE void bc_load_consts(const unsigned char *data, unsigned long total,
@@ -371,12 +411,16 @@ PRIVATE void bc_load_consts(const unsigned char *data, unsigned long total,
     if (!bc_read_u32(data, total, offset, &count))
         run_error(COMPILE_ERR, "Corrupt bytecode: invalid CONST section");
 
+    if (!bc_records(size, count, 8))
+        run_error(COMPILE_ERR, "Corrupt bytecode: invalid CONST count");
     consts = (struct bc_rt_const *) calloc(count ? count : 1,
                                            sizeof(struct bc_rt_const));
 
     if (!consts)
         run_error(COMPILE_ERR, "Out of memory while loading bytecode consts");
 
+    *out = consts;
+    *out_count = count;
     pos = offset + 4;
 
     for (i = 0; i < count; i++) {
@@ -391,17 +435,20 @@ PRIVATE void bc_load_consts(const unsigned char *data, unsigned long total,
         if (str_idx >= nr_strings)
             run_error(COMPILE_ERR, "Corrupt bytecode: invalid CONST string index");
 
+        if (data[pos + 1] || data[pos + 2] || data[pos + 3])
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid CONST flags");
         consts[i].str_idx = str_idx;
+        errno = 0;
 
         if (consts[i].kind == BC_CONST_INT) {
             consts[i].ival = strtol(strings[str_idx], &endptr, 10);
 
-            if (*endptr)
+            if (errno || *endptr || endptr == strings[str_idx])
                 run_error(COMPILE_ERR, "Corrupt bytecode: invalid integer constant");
         } else if (consts[i].kind == BC_CONST_FLOAT) {
             consts[i].fval = strtod(strings[str_idx], &endptr);
 
-            if (*endptr)
+            if (*endptr || endptr == strings[str_idx] || !isfinite(consts[i].fval))
                 run_error(COMPILE_ERR, "Corrupt bytecode: invalid float constant");
         } else if (consts[i].kind != BC_CONST_STRING)
             run_error(COMPILE_ERR, "Corrupt bytecode: unknown constant kind");
@@ -409,8 +456,6 @@ PRIVATE void bc_load_consts(const unsigned char *data, unsigned long total,
         pos += 8;
     }
 
-    *out = consts;
-    *out_count = count;
 }
 
 PUBLIC void bc_free_unit(struct bc_unit *unit) {
@@ -436,9 +481,60 @@ PUBLIC void bc_free_unit(struct bc_unit *unit) {
     bc_free_string_table(unit->strings, unit->nr_strings);
 }
 
-PUBLIC void bc_decode_unit(struct bc_unit *unit, const unsigned char *data,
+PRIVATE void bc_load_sources(struct bc_unit *unit, const unsigned char *data,
+                             unsigned long total) {
+    unsigned long off, size, count, i, index, pos, pc, line, cmd, str;
+    unsigned long last_line = 0, last_str = BC_NONE_IDX;
+    bc_find_section(&unit->directory, BC_SEC_SRCLINES, &off, &size);
+    if (!bc_read_u32(data, total, off, &count) || !bc_records(size, count, 4))
+        run_error(COMPILE_ERR, "Corrupt bytecode: invalid source map");
+    unit->source = calloc(count + 1, sizeof(*unit->source));
+    if (!unit->source)
+        run_error(COMPILE_ERR, "Out of memory loading source map");
+    for (i = 0; i < count; i++) {
+        if (!bc_read_u32(data, total, off + 4 + i * 4, &index) || index >= unit->nr_strings
+            || strlen(unit->strings[index]) >= MAX_LINELEN)
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid source text");
+        unit->source[i].line.lc.source_text = unit->strings[index];
+    }
+
+    bc_find_section(&unit->directory, BC_SEC_LINEMAP, &off, &size);
+    if (!bc_read_u32(data, total, off, &index) || !bc_records(size, index, 16))
+        run_error(COMPILE_ERR, "Corrupt bytecode: invalid LINEMAP");
+    pos = off + 4;
+    for (i = 0; i < unit->nr_instr; i++) {
+        const struct bc_instr *op = &unit->code[i];
+        if (op->opcode == BC_OP_LINE) {
+            struct bc_source *src;
+            if (op->op2 >= count || op->op1 >= unit->nr_strings || op->op0 > LONG_MAX)
+                run_error(COMPILE_ERR, "Corrupt bytecode: invalid LINE record");
+            src = &unit->source[op->op2];
+            if (src->line.lc.source_text != unit->strings[op->op1] ||
+                (src->line.ld && src->ld.lineno != (long)op->op0))
+                run_error(COMPILE_ERR, "Corrupt bytecode: inconsistent LINE record");
+            src->ld.lineno = (long)op->op0;
+            src->line.ld = &src->ld;
+            src->line.cmd = BC_SOURCE_LINE;
+            last_line = op->op0;
+            last_str = op->op1;
+        } else if (op->opcode != BC_OP_HALT)
+            continue;
+        if (pos == off + size || !bc_read_u32(data, total, pos, &pc) || pc != i
+            || !bc_read_u32(data, total, pos + 4, &line) || line != last_line
+            || !bc_read_u32(data, total, pos + 8, &cmd)
+            || !bc_read_u32(data, total, pos + 12, &str) || str != last_str)
+            run_error(COMPILE_ERR, "Corrupt bytecode: inconsistent LINEMAP");
+        if (bc_read_sym(cmd) != endSYM && op->opcode == BC_OP_HALT)
+            run_error(COMPILE_ERR, "Corrupt bytecode: invalid HALT record");
+        pos += 16;
+    }
+    if (pos != off + size)
+        run_error(COMPILE_ERR, "Corrupt bytecode: extra LINEMAP entries");
+}
+
+PRIVATE void bc_decode_tables(struct bc_unit *unit, const unsigned char *data,
                             unsigned long total) {
-    unsigned long off, size, i, n = 0;
+    unsigned long off, size, i;
     bc_read_directory(&unit->directory, data, total);
     bc_find_section(&unit->directory, BC_SEC_CODE, &off, &size);
     bc_load_code(data, total, off, size, &unit->code, &unit->nr_instr);
@@ -451,25 +547,52 @@ PUBLIC void bc_decode_unit(struct bc_unit *unit, const unsigned char *data,
     bc_load_consts(data, total, off, size, unit->strings, unit->nr_strings,
                    &unit->consts, &unit->nr_consts);
     bc_load_routines(data, total, unit);
-    bc_find_section(&unit->directory, BC_SEC_SRCLINES, &off, &size);
-    if (size < 4 || !bc_read_u32(data, total, off, &n) || n > (size - 4) / 4)
-        run_error(COMPILE_ERR, "Invalid source map");
-    unit->source = calloc(n + 1, sizeof(*unit->source));
-    if (!unit->source)
-        run_error(COMPILE_ERR, "Out of memory loading source map");
-    for (i = 0; i < unit->nr_instr; i++) {
-        struct bc_instr *op = &unit->code[i];
-        if (op->opcode == BC_OP_LINE) {
-            struct bc_source *src;
-            if (op->op2 >= n || op->op1 >= unit->nr_strings || op->op0 > LONG_MAX)
-                run_error(COMPILE_ERR, "Invalid LINE record");
-            src = &unit->source[op->op2];
-            src->ld.lineno = (long)op->op0;
-            src->line.ld = &src->ld;
-            src->line.cmd = BC_SOURCE_LINE;
-            src->line.lc.source_text = unit->strings[op->op1];
-        }
+    bc_load_sources(unit, data, total);
+    bc_find_section(&unit->directory, BC_SEC_DATA, &off, &size);
+    if (size < 4 || !bc_read_u32(data, total, off, &unit->nr_data)
+        || !bc_records(size, unit->nr_data, 8))
+        run_error(COMPILE_ERR, "Invalid DATA section");
+    if (!unit->nr_data)
+        return;
+    unit->data = calloc(unit->nr_data, sizeof(*unit->data));
+    if (!unit->data)
+        run_error(COMPILE_ERR, "Out of memory loading DATA");
+    off += 4;
+    for (i = 0; i < unit->nr_data; i++, off += 8) {
+        if (!bc_read_u32(data, total, off, &unit->data[i].line)
+            || !bc_read_u32(data, total, off + 4, &unit->data[i].entry)
+            || unit->data[i].entry >= unit->routines.items[0].end)
+            run_error(COMPILE_ERR, "Invalid DATA entry");
     }
+}
+
+/* A rejected load must leave no temporary tables, interned identifiers or
+ * changes to the environment. Keep partial results reachable across longjmp. */
+PUBLIC void bc_check_image(const unsigned char *data, unsigned long total) {
+    struct bc_unit *unit = calloc(1, sizeof(*unit));
+    jmp_buf saved;
+    if (!unit)
+        run_error(COMPILE_ERR, "Out of memory verifying bytecode");
+    memcpy(saved, ERRBUF, sizeof(saved));
+    if (setjmp(ERRBUF)) {
+        memcpy(ERRBUF, saved, sizeof(saved));
+        bc_free_unit(unit);
+        free(unit);
+        longjmp(ERRBUF, ERR_FATAL);
+    }
+    bc_decode_tables(unit, data, total);
+    bc_verify(unit);
+    memcpy(ERRBUF, saved, sizeof(saved));
+    bc_free_unit(unit);
+    free(unit);
+}
+
+PUBLIC void bc_decode_unit(struct bc_unit *unit, const unsigned char *data,
+                           unsigned long total) {
+    unsigned long i;
+    bc_decode_tables(unit, data, total);
+    for (i = 0; i < unit->nr_ids; i++)
+        unit->ids[i].id = id_search(unit->ids[i].name);
     /* Symbol services use declaration identity, lexical links and STATIC
      * storage. Build just this metadata from ROUTINES, without any bodies. */
     for (i = 1; i < unit->routines.count; i++) {
@@ -487,21 +610,5 @@ PUBLIC void bc_decode_unit(struct bc_unit *unit, const unsigned char *data,
         }
         pf->proclink = *list;
         *list = &r->decl;
-    }
-    bc_find_section(&unit->directory, BC_SEC_DATA, &off, &size);
-    if (size < 4 || !bc_read_u32(data, total, off, &unit->nr_data)
-        || unit->nr_data > (size - 4) / 8)
-        run_error(COMPILE_ERR, "Invalid DATA section");
-    if (!unit->nr_data)
-        return;
-    unit->data = calloc(unit->nr_data, sizeof(*unit->data));
-    if (!unit->data)
-        run_error(COMPILE_ERR, "Out of memory loading DATA");
-    off += 4;
-    for (i = 0; i < unit->nr_data; i++, off += 8) {
-        if (!bc_read_u32(data, total, off, &unit->data[i].line)
-            || !bc_read_u32(data, total, off + 4, &unit->data[i].entry)
-            || unit->data[i].entry >= unit->routines.items[0].end)
-            run_error(COMPILE_ERR, "Invalid DATA entry");
     }
 }

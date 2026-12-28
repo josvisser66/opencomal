@@ -77,17 +77,78 @@ PUBLIC void bytecode_invalidate(struct comal_env *env) {
     }
 }
 
-PUBLIC void bytecode_compiler(void) {
+PUBLIC int bc_compile_current(int report) {
     struct bc_buf image;
     if (!curenv->progroot)
         run_error(CMD_ERR, "No program (to COMPILE)");
     prog_total_scan();
     if (!curenv->scan_ok)
-        return;
-    image = bc_compile_unit(curenv->progroot, !comal_testing, NULL, 0);
+        return 0;
+    image = bc_compile_unit(curenv->progroot, report, NULL, 0);
     bytecode_invalidate(curenv);
     curenv->bytecode_data = image.data;
     curenv->bytecode_size = image.size;
+    return 1;
+}
+
+PUBLIC void bytecode_compiler(void) {
+    bc_compile_current(!comal_testing);
+}
+
+/* RUN compiles silently. Only an explicit COMPILE prints image statistics. */
+PUBLIC int bytecode_run_source(void) {
+    if (curenv->progroot && !bc_compile_current(0))
+        return 0;
+    if (!curenv->bytecode_data)
+        run_error(CMD_ERR, "No program (to RUN)");
+    return bytecode_run();
+}
+
+/* Validate a private candidate before invalidating the current image or CON.
+ * The error boundary owns the bytes until the verifier has returned. */
+PRIVATE void bc_install(unsigned char *data, unsigned long size) {
+    jmp_buf saved;
+
+    memcpy(saved, ERRBUF, sizeof(saved));
+    if (setjmp(ERRBUF)) {
+        memcpy(ERRBUF, saved, sizeof(saved));
+        free(data);
+        longjmp(ERRBUF, ERR_FATAL);
+    }
+    bc_check_image(data, size);
+    memcpy(ERRBUF, saved, sizeof(saved));
+    bytecode_invalidate(curenv);
+    curenv->bytecode_data = data;
+    curenv->bytecode_size = size;
+}
+
+PUBLIC void bytecode_load(const char *filename) {
+    FILE *file;
+    unsigned char *data;
+    long length;
+    int failed;
+
+    if (!filename || !*filename)
+        run_error(CMD_ERR, "Missing file name (to CLOAD)");
+    file = fopen(filename, "rb");
+    if (!file)
+        run_error(OPEN_ERR, "File open error: %s", strerror(errno));
+    if (fseek(file, 0, SEEK_END) || (length = ftell(file)) < BC_HEADER_SIZE
+        || (unsigned long)length > BC_NONE_IDX || fseek(file, 0, SEEK_SET)) {
+        fclose(file);
+        run_error(COMPILE_ERR, "Corrupt bytecode: invalid file size");
+    }
+    data = malloc(length);
+    if (!data) {
+        fclose(file);
+        run_error(COMPILE_ERR, "Out of memory reading bytecode");
+    }
+    failed = fread(data, 1, length, file) != (size_t)length || fgetc(file) != EOF || ferror(file);
+    if (fclose(file) || failed) {
+        free(data);
+        run_error(CMD_ERR, "Error reading CLOAD file");
+    }
+    bc_install(data, length);
 }
 
 PUBLIC void bytecode_save(const char *filename) {

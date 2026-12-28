@@ -257,7 +257,7 @@ PRIVATE long int_arg(struct exp_list *exproot) {
     return val;
 }
 
-PUBLIC int ext_string_command(char *cmd) {
+PUBLIC int ext_string_command(const char *cmd) {
     return !strcmp(cmd, "sysin") || !strcmp(cmd, "sysout") || !strcmp(cmd, "autolist");
 }
 

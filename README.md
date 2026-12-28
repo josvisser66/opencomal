@@ -121,6 +121,29 @@ Run the saved program with the runtime executable:
 bin/opencomalrun first.cml
 ```
 
+## Running compiled programs
+
+`RUN` and `opencomalrun` use the stack VM by default. Existing saved
+programs work with the launcher. For comparison, use `opencomal --recursive`
+or `opencomalrun --recursive first.cml`.
+
+To save and reload compiled code, enter these commands at the prompt
+with a program in memory.
+
+```text
+COMPILE
+CSAVE "first.ocb"
+CLOAD "first.ocb"
+CLIST
+CRUN
+```
+
+Run the same image from the shell with `bin/opencomalrun first.ocb`.
+Use `--bytecode` for other file extensions. CLOAD preserves editable
+source. CRUN executes the installed image. Recompile images made before
+OCB1 1.7. Only run trusted programs, since they can access files and
+execute operating system commands. See the [VM guide](doc/bytecode.md).
+
 ## Run sample programs
 
 Most sample files are in LIST format (`.lst`). Enter them into a fresh
@@ -136,7 +159,7 @@ See `samples/README` for more notes on the example and test programs.
 
 ## Tests
 
-Build and run the native test runner:
+The launcher and malformed-image tests require Python 3. Run the full suite with
 
 ```sh
 make -C src tests

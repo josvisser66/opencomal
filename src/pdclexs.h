@@ -20,6 +20,8 @@ extern int lex_id(int sym);
 
 extern int lex_rem(void);
 
+extern int lex_keyword(const char *name, int *func);
+
 extern char *lex_sym(int sym);
 
 extern char *lex_opsym(int sym);

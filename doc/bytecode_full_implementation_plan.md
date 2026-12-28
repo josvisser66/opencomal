@@ -147,14 +147,14 @@ boundary between VM execution and shared runtime services.
 - [x] Preserve execution and CLIST behavior through the split. Check all
   supported builds and the saved-image tests.
 
-### 9. Make VM execution the default
+### 9. Make VM execution the default (complete)
 
-- [ ] Add an opt-in VM path to opencomalrun for existing .sq programs,
+- [x] Add an opt-in VM path to opencomalrun for existing .sq programs,
   including runtime diagnostics. Exercise it alongside the interactive VM.
-- [ ] Define stable on-disk operand IDs and verify image structure, targets,
+- [x] Define stable on-disk operand IDs and verify image structure, targets,
   indices, stack effects and handler nesting before accepting arbitrary
   OCB1 images. Add a public loader and tests for malformed images.
-- [ ] Move RUN and the runtime launcher to the VM by default once the
+- [x] Move RUN and the runtime launcher to the VM by default once the
   compatibility checks pass. Keep the recursive engine available for
   comparison during the transition.
 
@@ -171,6 +171,32 @@ Update the milestone checkboxes, date, compatibility inventory and newest
 session entry with changes, evidence and the next concrete step.
 
 ## Session log
+
+### 2026-12-27 (Default VM execution and saved images)
+
+Milestone 9 is complete. RUN and opencomalrun default to the VM.
+Both accept --recursive for comparison. The launcher shares the source
+formatter with the prompt and reports failing lines and nonzero exit status.
+The differential harness explicitly selects the recursive engine.
+
+CLOAD and opencomalrun --bytecode validate OCB1 1.7 before installation.
+File operands use stable IDs. Recompile older images. See the
+[loading guide](bytecode.md#loading-saved-images) for the checks and
+the distinction between source and compiled programs.
+
+- On macOS and Linux, 115 ordinary tests and 140 strict saved-image
+  cases passed. All 115 differential cases matched in both orders.
+  The two platforms produced identical bytes for all 140 images.
+- The macOS launcher comparison covered all 115 programs. The 113
+  programs that finished normally matched across engines and image
+  execution. Both STOP examples aborted consistently without a prompt.
+- The macOS AddressSanitizer repeat run passed twice. Linux passed
+  focused sanitizer checks and the full suite with GCC -O2. Runtime
+  tests exercise diagnostics, deep recursion, STOP and CON, malformed
+  images and preservation of the previous image on failure.
+
+Next, keep the recursive comparison path available while collecting
+compatibility results from programs outside the sample suite.
 
 ### 2026-12-27 (Compiler and VM components)
 

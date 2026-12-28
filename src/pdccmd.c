@@ -404,6 +404,11 @@ PRIVATE int cmd_crun(struct comal_line *line) {
     return 0;
 }
 
+PRIVATE int cmd_cload(struct comal_line *line) {
+    bytecode_load(line->lc.str ? line->lc.str->s : NULL);
+    return 0;
+}
+
 PRIVATE int cmd_csave(struct comal_line *line) {
     bytecode_save(line->lc.str ? line->lc.str->s : NULL);
 
@@ -491,6 +496,8 @@ PRIVATE struct {
                 compileSYM,      cmd_compile},
         {
                 crunSYM,         cmd_crun},
+        {
+                cloadSYM,        cmd_cload},
         {
                 csaveSYM,        cmd_csave},
         {

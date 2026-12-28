@@ -13,25 +13,15 @@
 #include "pdcglob.h"
 #include "pdcstr.h"
 #include "pdcprog.h"
+#include "pdcbyte.h"
 #include "pdcmisc.h"
 
 PUBLIC int yydebug = 0;        /* To replace YACC's yydebug */
-PUBLIC int show_exec = 0;    /* To replace PDCLIST.C's show_exec */
 PUBLIC char *autolist_file;
 
 
 PUBLIC char *sys_interpreter() {
     return "OpenComalRun";
-}
-
-
-PUBLIC char *lex_sym(int sym) {
-    return "<Undefined>";
-}
-
-
-PUBLIC void line_list(char **buf, struct comal_line *line) {
-    **buf = '\0';
 }
 
 
@@ -52,16 +42,53 @@ PRIVATE char *get_runfilename() {
 }
 
 PUBLIC void pdc_go(int argc, char *argv[]) {
-    if (argc == 1)
-        runfilename = get_runfilename();
-    else
-        runfilename = my_strdup(MISC_POOL, argv[1]);
+    int recursive = argc > 1 && !strcmp(argv[1], "--recursive");
+    int image = argc > 1 && !strcmp(argv[1], "--bytecode");
+    int first = recursive || image || (argc > 1 && !strcmp(argv[1], "--vm")) ? 2 : 1;
+    int restart;
 
-    if (runfilename && !setjmp(ERRBUF) && !setjmp(RESTART))
-        prog_run();
+    if (argc > first + 1 || (argc > first && !strncmp(argv[first], "--", 2))) {
+        my_printf(MSG_ERROR, 1, "Usage: opencomalrun [--vm|--recursive] [program.sq] or --bytecode program.ocb");
+        comal_status = 2;
+        return;
+    }
+    runfilename = argc == first ? get_runfilename() : my_strdup(MISC_POOL, argv[first]);
+    if (!runfilename)
+        return;
+    if (!recursive && !image) {
+        const char *suffix = strrchr(runfilename, '.');
+        image = suffix && !strcmp(suffix, ".ocb");
+    }
 
-    if (curenv->error)
+    restart = setjmp(RESTART);
+    if (restart == PROG_END)
+        return;
+    if (restart == QUIT) {
+        comal_status = 1;
+        return;
+    }
+    if (setjmp(ERRBUF)) {
         give_run_err(curenv->errline);
+        comal_status = 1;
+        return;
+    }
+    if (recursive) {
+        prog_run_recursive();
+        if (!curenv->scan_ok)
+            comal_status = 1;
+        return;
+    }
+    if (image) {
+        bytecode_load(runfilename);
+        mem_free(runfilename);
+        runfilename = NULL;
+    }
+    if (!(image ? bytecode_run() : prog_run())) {
+        my_printf(MSG_ERROR, 1, "Aborting...");
+        comal_status = 1;
+    }
+    if (curenv->running == HALTED)
+        comal_loop(HALTED);  /* No interactive continuation in the launcher. */
 }
 
 PUBLIC void renum_horse(long start, long step) {

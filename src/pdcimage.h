@@ -16,7 +16,7 @@
 #include "pdcops.h"
 
 #define BC_MAJOR 1
-#define BC_MINOR 6
+#define BC_MINOR 7
 #define BC_NONE_IDX        0xFFFFFFFFUL
 
 /* OCB1 section kinds */
@@ -71,7 +71,7 @@ struct bc_routine {
     struct comal_line decl;
 };
 
-enum bc_param_mode { BC_VALUE, BC_REF, BC_NAME, BC_PROC_PARAM, BC_FUNC_PARAM };
+enum bc_param_mode { BC_VALUE = 0, BC_REF = 1, BC_NAME = 2, BC_PROC_PARAM = 3, BC_FUNC_PARAM = 4 };
 
 struct bc_param {
     unsigned long id;
@@ -87,6 +87,8 @@ struct bc_routine_table {
 };
 
 struct bc_rt_id {
+    char *name;  /* borrowed from STRINGS before interning */
+    unsigned int declared_type;
     struct id_rec *id;
 };
 
@@ -135,6 +137,11 @@ struct bc_unit {
     unsigned long nr_instr, nr_ids, nr_consts, nr_strings;
 };
 
+extern unsigned long bc_wire_sym(int sym);
+extern int bc_read_sym(unsigned long code);
+extern void bc_check_image(const unsigned char *data, unsigned long total);
+extern void bc_verify(const struct bc_unit *unit);
+extern int bc_compile_current(int report);
 extern struct bc_buf bc_compile_unit(struct comal_line *root, int report,
                                      struct expression *direct, int kind);
 extern struct bc_buf bc_compile_segment(const struct bc_unit *host,

@@ -299,21 +299,10 @@ PRIVATE int save_all(const char *input_dir, int bigstr_only) {
  * compiler output and parsed source before loading the saved image. */
 PRIVATE void reload_image(void) {
     const char *path = "strict.ocb";
-    unsigned long size = curenv->bytecode_size;
-    FILE *file;
     bytecode_save(path);
     prog_new();
-    file = fopen(path, "rb");
-    EXIT_WHEN(!file, "fopen", path);
-    curenv->bytecode_data = malloc(size);
-#ifndef BC_BENCHMARK
-    test_vm_alloc(curenv->bytecode_data);
-#endif
-    EXIT_WHEN(!curenv->bytecode_data, "malloc", path);
-    EXIT_WHEN(fread(curenv->bytecode_data, 1, size, file) != size || fgetc(file) != EOF,
-              "invalid CSAVE size", path);
-    curenv->bytecode_size = size;
-    EXIT_WHEN(fclose(file) || unlink(path), "remove test image", path);
+    bytecode_load(path);
+    EXIT_WHEN(unlink(path), "remove test image", path);
 }
 
 /* Inject one escape while masked and one after TRAP ESC+. */
@@ -445,7 +434,7 @@ PRIVATE int run_program(char *filename, enum engine mode, int list,
 
     if (restart != PROG_END) {
         if (mode == INTERPRET)
-            prog_run();
+            prog_run_recursive();
         else {
             double started = now_seconds();
             bytecode_compiler();

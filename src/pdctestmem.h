@@ -10,7 +10,7 @@
 
 /* OpenComal test driver. Count raw allocations owned by the compiler and
  * VM separately from OpenComal's pools, even on systems without LeakSanitizer.
- * The driver also transfers ownership of a reloaded CSAVE buffer to the VM. */
+ * This includes image files loaded by the public CLOAD path. */
 #include <stdlib.h>
 
 extern long test_vm_blocks;

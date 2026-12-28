@@ -147,16 +147,26 @@ PUBLIC void prog_load(char *fn) {
 }
 
 
-PUBLIC void prog_run() {
+PRIVATE void prog_prepare(void) {
     clean_runenv(curenv);
-
+    curenv->running = CMDLOOP;
     if (runfilename) {
-        prog_load(runfilename);
-        prog_structure_scan();
-        mem_free(runfilename);
+        char *path = runfilename;
         runfilename = NULL;
+        prog_load(path);
+        prog_structure_scan();
+        mem_free(path);
     }
+}
 
+PUBLIC int prog_run(void) {
+    prog_prepare();
+    return bytecode_run_source();
+}
+
+/* Explicit comparison engine. The test driver always selects it by name. */
+PUBLIC void prog_run_recursive(void) {
+    prog_prepare();
     curenv->curenv = ROOTENV;
 
     prog_total_scan();

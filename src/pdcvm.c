@@ -2999,7 +2999,7 @@ PRIVATE void bc_start(void) {
 
 /* A suspended VM belongs to its environment. Neither the dispatch loop nor
  * its setjmp target stays on the C stack while the prompt accepts commands. */
-PRIVATE void bc_drive(void) {
+PRIVATE int bc_drive(void) {
     jmp_buf saved_errbuf;
 
     memcpy(saved_errbuf, ERRBUF, sizeof(ERRBUF));
@@ -3013,7 +3013,7 @@ PRIVATE void bc_drive(void) {
         memcpy(ERRBUF, saved_errbuf, sizeof(ERRBUF));
         if (action == BC_SUSPEND) {
             curenv->running = HALTED;
-            return;
+            return 1;
         }
 
         if (curenv->error)
@@ -3033,21 +3033,21 @@ PRIVATE void bc_drive(void) {
         finish_runenv(curenv);
         curenv->running = CMDLOOP;
         if (action != BC_CHAIN)
-            return;
+            return action != BC_FAILED;
 
         /* The copied filename survives destruction of the old RUN_POOL. */
         prog_load(filename);
         prog_structure_scan();
-        bytecode_compiler();
-        if (!curenv->scan_ok)
-            return;
+        if (!bc_compile_current(0))
+            return 0;
         bc_start();
     }
+    return 1;
 }
 
-PUBLIC void bytecode_run(void) {
+PUBLIC int bytecode_run(void) {
     bc_start();
-    bc_drive();
+    return bc_drive();
 }
 
 PUBLIC int bytecode_continue(void) {

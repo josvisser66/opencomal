@@ -20,9 +20,13 @@ pdcmod.obj +
 pdcbyte.obj +
 pdccomp.obj +
 pdcenc.obj +
+pdcwire.obj +
+pdcverify.obj +
 pdcdec.obj +
 pdcvm.obj +
 pdcdis.obj +
+pdcwords.obj +
+pdclist.obj +
 pdcmsdos.obj
 ..\bin\ocomrun.exe
 

@@ -8,7 +8,7 @@
  * License. See doc/LICENSE for more information.
  */
 
-/* Codes for OpenComal functions & constants */
+/* Stable OCB1 codes for OpenComal functions and constants. Never renumber. */
 
 #define _ABS            4000
 #define _ACS            4001

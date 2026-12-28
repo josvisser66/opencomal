@@ -72,5 +72,6 @@ EXTERN FILE *sel_infile;    /* For select input */
 
 EXTERN char *copyright;
 EXTERN char *runfilename;
+EXTERN int comal_status;  /* launcher exit status */
 
 EXTERN struct env_list *env_root;

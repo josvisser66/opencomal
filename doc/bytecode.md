@@ -17,6 +17,7 @@ The bytecode subsystem uses these commands in [pdccmd.c](../src/pdccmd.c).
 - `COMPILE` -> `bytecode_compiler()`
 - `CRUN` -> `bytecode_run()`
 - `CON` -> `bytecode_continue()` when a VM is suspended
+- `CLOAD` -> `bytecode_load()`
 - `CSAVE` -> `bytecode_save()`
 - `CLIST` -> `bytecode_list()`
 
@@ -27,12 +28,15 @@ the parsed program and reload the bytes before calling `bytecode_run()`.
 
 | Component | Responsibility |
 | --- | --- |
-| [pdcbyte.c](../src/pdcbyte.c) | COMPILE, CSAVE, invalidation, opcode lookup and optional counters |
+| [pdcbyte.c](../src/pdcbyte.c) | COMPILE, CLOAD, CSAVE, invalidation, opcode lookup and optional counters |
 | [pdcops.h](../src/pdcops.h) | Opcode numbers, mnemonics, operand counts, flags and the in-memory instruction |
 | [pdccomp.c](../src/pdccomp.c) | Declaration discovery, code emission, branch patching, DATA expressions and external segment compilation |
 | [pdccomp.h](../src/pdccomp.h) | The compiler tables that the encoder reads |
 | [pdcimage.h](../src/pdcimage.h) | OCB1 layout constants, encoded buffers, decoded units and internal interfaces |
 | [pdcenc.c](../src/pdcenc.c) | Section order, field encoding, alignment and image assembly |
+| [pdcwire.c](../src/pdcwire.c) | Stable file IDs for statement kinds, scopes and file modes |
+| [pdcverify.c](../src/pdcverify.c) | Instruction operands, control flow, stack effects and handler validation |
+| [pdcwords.c](../src/pdcwords.c) | Keyword spellings shared by the scanner and launcher diagnostics |
 | [pdcdec.c](../src/pdcdec.c) | Common header and section decoding, symbol and source reconstruction, and unit cleanup |
 | [pdcvm.c](../src/pdcvm.c) | CRUN, CON, suspended inspection, dispatch, stacks and unwinding |
 | [pdcdis.c](../src/pdcdis.c) | CLIST formatting of decoded sections, signatures and instructions |
@@ -102,8 +106,11 @@ Instruction encoding is fixed-width (`BC_INSTR_SIZE = 16` bytes):
 - `flags: u16`
 - `op0/op1/op2: u32`
 
-Version 1.6 changes FOR instructions and the routine loop count.
-Recompile older images. The section IDs and record sizes are unchanged.
+Version 1.7 assigns fixed IDs to the symbol fields in DIM, OPEN,
+SYS_FILE and LINEMAP. The encoder and decoder translate between those
+IDs and local parser tokens. Built-ins use explicit IDs in
+[pdcfunc.h](../src/pdcfunc.h). Recompile older images.
+
 PARAMS and ROUTINES each start with a 32-bit count. Each 8-byte PARAMS
 entry contains a 32-bit IDS index, a 16-bit mode (0 value, 1 REF, 2 NAME,
 3 PROC, 4 FUNC) and a 16-bit array flag. Each 44-byte ROUTINES entry
@@ -119,6 +126,25 @@ DATA starts with a 32-bit item count. Each item has a 32-bit source line
 and a 32-bit entry PC. Each LINE instruction carries the source line
 number, STRINGS index of its formatted text and source ordinal. The
 decoder uses these to populate the source records indexed by ordinal.
+
+### Loading saved images
+
+CLOAD reads a candidate image into private storage. The decoder checks
+the version, section bounds, alignment, counts, strings, identifiers,
+constants, routine signatures and source records. The verifier checks
+instruction encodings, indices and targets within each routine and DATA
+range. At control-flow joins, operand depth, pending references, argument
+frames, I/O state, FOR state and TRAP nesting must agree. Delayed
+expressions must yield one value. A failed load releases temporary
+storage and preserves both the current image and a suspended execution.
+
+CLOAD leaves the editable program intact. Use CRUN for the installed
+image. RUN silently compiles the current source when present and uses
+the installed image when there is no source. The launcher runs saved
+programs directly with the VM and recognizes the .ocb suffix. Use
+`--bytecode` for an image with a different name. Validation checks
+format and execution structure. COMAL programs retain access to OS and
+file operations, so execute only programs you trust.
 
 ## 6. Runtime Execution Pipeline
 
@@ -308,8 +334,8 @@ entered call against the suspended environment. It isolates the prompt's
 error handling so a failed inspection leaves CON available.
 Editing program text, replacing the compiled image, starting another run,
 switching environments, clearing the program or quitting cancels the
-continuation. The shared RUN_POOL must outlive all VM frames. A direct
-RUN command at the prompt still starts the interpreter.
+continuation. The shared RUN_POOL must outlive all VM frames. Use
+`opencomal --recursive` to compare RUN with the previous engine.
 
 ## 9. Maintenance Rules
 
@@ -381,7 +407,12 @@ to check for growth before cleanup. The same STOP executes after one
 trapped store and after 10,000 more. The live block count and bytes in
 RUN_POOL and MISC_POOL must not increase.
 
-## 12. Comparing RUN and CRUN
+## 12. Comparing the recursive engine and the VM
+
+The test harness retains the RUN label for its explicit recursive path.
+The interactive RUN command now defaults to the VM. The launcher tests
+in `make -C src test_runtime` require Python 3 and cover both engines,
+saved files, diagnostics and malformed images.
 
 Run all programs in both orders with these commands.
 

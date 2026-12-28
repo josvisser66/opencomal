@@ -63,7 +63,7 @@ PUBLIC void run_error(int error, char *s, ...) {
 
     buf = (char *) mem_alloc(MISC_POOL, MAX_LINELEN);
 
-    if (curenv->running == RUNNING) {
+    if (curenv->running == RUNNING && curenv->curline && curenv->curline->ld) {
         snprintf(buf, MAX_LINELEN, "Error %d: \"%s\" at line %ld", error, buf2,
                 curenv->curline->ld->lineno);
         curenv->errline = curenv->curline;
