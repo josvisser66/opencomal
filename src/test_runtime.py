@@ -302,6 +302,23 @@ crun""")
     assert Path("fromrun.ocb").read_bytes() == original
     assert Path("fromload.ocb").read_bytes() == replacement
 
+    # CRUN with a filename installs the image, retaining the editable source.
+    Path("other image.bin").write_bytes(replacement)
+    output = prompt("""load "original.sq"
+compile
+crun "other image.bin"
+crun
+csave "after-crun.ocb"
+run""")
+    assert "Error " not in output and output.count("replacement\n") == 2, output
+    assert output.count("original\n") == 1, output
+    assert Path("after-crun.ocb").read_bytes() == replacement
+
+    # A failed load must neither execute nor discard the installed image.
+    output = prompt('cload "original.ocb"\ncrun "missing.ocb"\ncrun ""\ncrun')
+    assert "File open error" in output and "Missing file name" in output, output
+    assert output.count("Error ") == 2 and output.count("original\n") == 1, output
+
     # Each edit invalidates executable code, including its diagnostic lines.
     output = prompt("""load "original.sq"
 run
@@ -439,8 +456,9 @@ def test():
         assert output.count("Error 52:") == 1, (label, output)
         assert Path("kept.ocb").read_bytes() == fact, label
     assert "Error 52:" in invoke(RUN, "--bytecode", "bad.ocb", status=1)
-    output = prompt('cload "pause.ocb"\ncrun\ncload "bad.ocb"\ncon')
-    assert "Error 52:" in output and "resumed" in output, output
+    for commands in ['cload "pause.ocb"\ncrun\ncload "bad.ocb"', 'crun "pause.ocb"\ncrun "bad.ocb"']:
+        output = prompt(commands + "\ncon")
+        assert "Error 52:" in output and output.count("resumed\n") == 1, output
     print(f"Runtime, CLOAD and {count} malformed images passed")
 
 

@@ -330,9 +330,10 @@ command		:	quitSYM
 			{
 				$$.cmd=clistSYM;
 			}
-		|	crunSYM
+		|	crunSYM optfilename
 			{
 				$$.cmd=crunSYM;
+				$$.lc.str=$2;
 			}
         |   cloadSYM optfilename
             {

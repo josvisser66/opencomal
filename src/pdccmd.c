@@ -398,7 +398,8 @@ PRIVATE int cmd_compile(struct comal_line *line) {
 }
 
 PRIVATE int cmd_crun(struct comal_line *line) {
-    (void) line;
+    if (line->lc.str)
+        bytecode_load(line->lc.str->s);
     bytecode_run();
 
     return 0;

@@ -155,20 +155,22 @@ bin/opencomalrun first.cml
 programs work with the launcher. For comparison, use `opencomal --recursive`
 or `opencomalrun --recursive first.cml`.
 
-To save and reload compiled code, enter these commands at the prompt
-with a program in memory.
+To save a compiled program and run it from the file, enter these commands
+at the prompt with a program in memory.
 
 ```text
 COMPILE
 CSAVE "first.ocb"
-CLOAD "first.ocb"
-CLIST
-CRUN
+CRUN "first.ocb"
 ```
 
+Use `CRUN` alone to run the installed program again. To inspect a file
+before running it, use `CLOAD "first.ocb"`, then `CLIST` and `CRUN`.
+Both forms of loading preserve editable source. If the file cannot be
+loaded, nothing runs and the previously installed program stays available.
+
 Run the same image from the shell with `bin/opencomalrun first.ocb`.
-Use `--bytecode` for other file extensions. CLOAD preserves editable
-source. CRUN executes the installed program. RUN prefers editable
+Use `--bytecode` for other file extensions. RUN prefers editable
 source and reuses compiled code until the source changes or the installed
 program is replaced. Each run starts with fresh variables and module
 state. CSAVE encodes the program on demand. Recompile images made before

@@ -16,6 +16,7 @@ The bytecode subsystem uses these commands in [pdccmd.c](../src/pdccmd.c).
 
 - `COMPILE` -> `bytecode_compiler()`
 - `CRUN` -> `bytecode_run()`
+- `CRUN "file.ocb"` -> `bytecode_load()` followed by `bytecode_run()`
 - `CON` -> `bytecode_continue()` when a VM is suspended
 - `CLOAD` -> `bytecode_load()`
 - `CSAVE` -> `bytecode_save()`
@@ -63,6 +64,7 @@ commands use it as follows.
 | COMPILE | Scan and build a fresh program. Report the size its OCB1 image would have. |
 | RUN | Reuse the program built from unchanged source. Compile silently after an edit or if CLOAD has replaced it and editable source exists. With no source, run the loaded program. |
 | CRUN | Start a fresh execution of the installed program. |
+| CRUN "file.ocb" | Load and verify the file as for CLOAD, then start it only if loading succeeded. |
 | CLOAD | Verify a candidate, replace the installed program on success and leave editable source intact. |
 | CLIST | Read the installed tables and compute section offsets and sizes. |
 | CSAVE | Compute the layout, encode one temporary OCB1 buffer, write it and release it. |
@@ -163,8 +165,9 @@ frames, I/O state, FOR state and TRAP nesting must agree. Delayed
 expressions must yield one value. A failed load releases temporary
 storage and preserves both the current image and a suspended execution.
 
-CLOAD leaves the editable program intact. Use CRUN for the installed
-image. RUN prefers the current source when present and uses
+CLOAD and `CRUN "file.ocb"` leave the editable program intact. The latter
+starts the loaded program immediately. Bare CRUN runs the installed
+image again. RUN prefers the current source when present and uses
 the installed image when there is no source. The launcher runs saved
 programs directly with the VM and recognizes the .ocb suffix. Use
 `--bytecode` for an image with a different name. Validation checks

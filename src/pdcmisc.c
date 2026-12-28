@@ -346,7 +346,7 @@ PRIVATE struct {
         {
                 clistSYM,         0},
         {
-                crunSYM,          0},
+                crunSYM,          sizeof(c_line.lc.str)},
         {
                 cloadSYM,         sizeof(c_line.lc.str)},
         {
