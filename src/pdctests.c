@@ -301,7 +301,7 @@ PRIVATE int save_all(const char *input_dir, int bigstr_only) {
  * compiler output and parsed source before loading the saved image. */
 PRIVATE void reload_image(void) {
     const char *path = "strict.ocb";
-    bytecode_save(path);
+    bytecode_save(path, 0);
     prog_new();
     bytecode_load(path);
     EXIT_WHEN(unlink(path), "remove test image", path);

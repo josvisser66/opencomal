@@ -226,6 +226,26 @@ session entry with changes, evidence and the next concrete step.
 
 ## Session log
 
+### 2026-12-28 (Compact saved programs)
+
+CSAVE writes [OCB1 1.8](bytecode.md#5-ocb1-container-as-implemented).
+Instructions carry a variable-length tag and only the operands defined
+for the opcode. LINE carries the COMAL line number. Formatted statements
+stay available in the editor and can be saved with
+`CSAVE "file.ocb", DEBUG`. CLOAD still accepts valid 1.7 files.
+
+- The 4,820 instructions in `samples/examples/slpl.lst` took 15,179 bytes
+  in CODE, down from 77,124. The complete file shrank from 133,776 to
+  23,168 bytes. Including DEBUG brought it to 51,526 bytes. Both versions
+  passed arithmetic, list append and quit in a macOS terminal.
+- All 160 programs produced identical compact and debug files on macOS
+  and Linux. Converting the previous 1.7 images gave the same bytes as
+  compiling the source. Both platforms passed the regression suite,
+  including rejection of 52 malformed images.
+
+Keep milestone 15 deferred. For future opcode changes, check file
+compatibility and repeat the SLPL size and round-trip tests.
+
 ### 2026-12-28 (Optimizing calls and instruction dispatch)
 
 Milestone 14 is complete. Milestone 12 remains deferred. The profile

@@ -66,8 +66,9 @@ commands use it as follows.
 | CRUN | Start a fresh execution of the installed program. |
 | CRUN "file.ocb" | Load and verify the file as for CLOAD, then start it only if loading succeeded. |
 | CLOAD | Verify a candidate, replace the installed program on success and leave editable source intact. |
-| CLIST | Read the installed tables and compute section offsets and sizes. |
-| CSAVE | Compute the layout, encode one temporary OCB1 buffer, write it and release it. |
+| CLIST | Show the 1.8 layout and decoded instructions. Include DEBUG in the layout when a 1.8 debug image was loaded. |
+| CSAVE "file.ocb" | Encode the installed program with line numbers and omit formatted statements. |
+| CSAVE "file.ocb", DEBUG | Include formatted statements for diagnostics. Requires a program compiled in memory or loaded with text. |
 | CON | Resume the suspended execution with the same bindings and stacks. |
 
 `bc_bind_program` creates a `bc_unit` for one execution. Each
@@ -117,25 +118,32 @@ External segments use the same compiler after a segment scan.
 - `BC_SEC_ROUTINES = 5`
 - `BC_SEC_CODE = 6`
 - `BC_SEC_DATA = 7`
-- `BC_SEC_LINEMAP = 9`
-- `BC_SEC_SRCLINES = 10`
+- `BC_SEC_DEBUG = 11` (optional)
 
-Instruction encoding is fixed-width (`BC_INSTR_SIZE = 16` bytes):
+OCB1 1.8 uses a 48-byte header and one 32-byte directory entry per
+section. The first seven sections are required. Header flag bit 0
+indicates the presence of DEBUG. Sections start on four-byte boundaries
+and begin with a 32-bit count. Fixed-width integers are little-endian.
+COMPILE and CLIST measure the layout with the same encoders as CSAVE.
+Only CSAVE allocates an image buffer.
 
-- `opcode: u8`
-- `arity: u8`
-- `flags: u16`
-- `op0/op1/op2: u32`
+### Instructions
 
-Version 1.7 assigns fixed IDs to the symbol fields in DIM, OPEN,
-SYS_FILE and LINEMAP. The encoder and decoder translate between those
-IDs and local parser tokens. Built-ins use explicit IDs in
-[pdcfunc.h](../src/pdcfunc.h). Recompile older images.
+CODE starts with the instruction count. Each instruction has a tag
+`opcode | (flags << 8)` followed by zero to three operands. The low
+eight bits hold the opcode and the next sixteen hold its flags.
+[pdcops.h](../src/pdcops.h) defines the operand count for each opcode.
+The encoder omits unused operands. It encodes the tag and each operand
+as a canonical unsigned 32-bit LEB128 integer, using one to five bytes.
+For example, an unflagged opcode below 128 with no operands takes one
+byte. The decoder expands instructions once at load time. Branches,
+routine ranges and saved PCs use instruction indices throughout.
 
-TRACE (0x60) has one operand. A value of 0 disables tracing and 1 enables
-it. Early 1.7 compilers wrote arity zero for both settings. The verifier
-still accepts the previously valid zero-operand TRACE OFF. Recompile
-programs containing a zero-arity TRACE ON.
+DIM, OPEN and SYS_FILE use stable symbol IDs from
+[pdcwire.c](../src/pdcwire.c). Built-ins use explicit IDs in
+[pdcfunc.h](../src/pdcfunc.h).
+
+### Routines and data
 
 PARAMS and ROUTINES each start with a 32-bit count. Each 8-byte PARAMS
 entry contains a 32-bit IDS index, a 16-bit mode (0 value, 1 REF, 2 NAME,
@@ -149,16 +157,40 @@ parent is 0xffffffff. Every other parent precedes the child.
 both producers. CLIST shows signatures, ranges, parents, exports and linkage.
 
 DATA starts with a 32-bit item count. Each item has a 32-bit source line
-and a 32-bit entry PC. Each LINE instruction carries the source line
-number, STRINGS index of its formatted text and source ordinal. The
-decoder uses these to populate the source records indexed by ordinal.
+and a 32-bit entry PC.
+
+### Line numbers and optional text
+
+Each LINE instruction carries one operand, the COMAL line number.
+The decoder assigns source records in LINE order. The VM uses these
+records to update the current line. Errors, ERRLINE and suspensions
+retain their line numbers even when statement text is absent.
+
+The compiler stores formatted statements separately from the runtime
+string pool. STRINGS holds identifier names, constants and input prompts.
+DEBUG holds one record per LINE in instruction order. Each record has an
+unsigned LEB128 byte length followed by that many bytes of formatted
+text. This supports diagnostics, including STOP and Escape. It cannot
+reconstruct an editable listing. Saving without DEBUG leaves the
+installed program untouched. After loading a compact file, a request to
+save with DEBUG fails before opening the destination if text is missing.
+
+### Compatibility
+
+The loader also reads OCB1 1.7. It validates the old 16-byte instruction
+records, LINEMAP (9) and SRCLINES (10), keeps the diagnostic text and
+removes source-only strings from the runtime pool. It normalizes the
+early zero-operand TRACE OFF to TRACE with operand 0. Recompile files
+with a zero-arity TRACE ON or versions earlier than 1.7. CSAVE always
+writes 1.8, so older launchers need updating.
 
 ### Loading saved images
 
 CLOAD reads a candidate image into private storage. `bc_decode` checks
 the version, section bounds, alignment, counts, reserved fields, wire
-IDs and line map. It builds a program, calls the same `bc_finish_program`
-as the compiler and releases the input bytes. The verifier checks
+IDs, integer encodings and line records. It builds a program, calls
+`bc_finish_program` as the compiler does and releases the input bytes.
+The verifier checks
 instruction encodings, indices and targets within each routine and DATA
 range. At control-flow joins, operand depth, pending references, argument
 frames, I/O state, FOR state and TRAP nesting must agree. Delayed
@@ -467,7 +499,7 @@ continuation. The shared RUN_POOL must outlive all VM frames. Use
    Arity counts operand fields. Stack effects depend on the operation.
 2. Emit the instruction in `pdccomp.c` with `bc_code_emit`. Supply flags
    and three operand fields, using zero for unused fields. The emitter
-   looks up arity. CLIST displays the arity stored in the image.
+   and the 1.8 decoder both look up arity. CLIST displays this value.
 3. Implement dispatch in `bc_exec_seq` in `pdcvm.c`. Include error,
    suspension and cleanup paths where needed.
 4. Format any operand details in `bc_opcode_detail` in `pdcdis.c`.
@@ -504,7 +536,8 @@ test compiles `recurse.lst`, checks the header, routine and instruction
 details, and compares CSAVE bytes before and after listing.
 
 `make -C src test_runtime` checks the CLI, native integer limits, RND
-evaluation order, saved images and rejection of malformed input. It
+evaluation order, compact and debug images, 1.7 conversion, SLPL image size
+and rejection of malformed input. It
 tests KEY$ and INKEY$ with both the headless launcher and a native
 launcher connected to a pseudo-terminal. It compiles and reloads the
 examples, then runs selected programs through the recursive engine,

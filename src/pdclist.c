@@ -819,7 +819,10 @@ PUBLIC void line_list(char **buf, struct comal_line *line) {
     }
 
     if (line->cmd == BC_SOURCE_LINE) {
-        list_text(buf, (char *)line->lc.source_text);
+        if (line->lc.source_text)
+            list_text(buf, line->lc.source_text);
+        else
+            *buf += snprintf(*buf, MAX_LINELEN, "Line %ld", line->ld->lineno);
         list_char(buf, '\0');
         return;
     }

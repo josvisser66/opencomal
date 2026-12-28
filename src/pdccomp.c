@@ -84,8 +84,6 @@ PRIVATE unsigned long bc_find_line_index(struct bc_line *lines,
     return BC_NONE_IDX;
 }
 
-PRIVATE unsigned long bc_string_index(struct bc_ctx *ctx, const char *s);
-
 PRIVATE void bc_collect_lines(struct bc_ctx *ctx, struct comal_line *root) {
     struct comal_line *work;
     struct bc_line *lines;
@@ -116,7 +114,7 @@ PRIVATE void bc_collect_lines(struct bc_ctx *ctx, struct comal_line *root) {
         lines[i].lineno = (unsigned long) work->ld->lineno;
         lines[i].cmd = work->cmd;
         lines[i].lineptr_idx = BC_NONE_IDX;
-        ctx->out->source[i].src_str_idx = bc_string_index(ctx, textbuf);
+        ctx->out->source[i].line.lc.source_text = bc_strdup(textbuf);
         i++;
     }
 
@@ -360,7 +358,7 @@ PRIVATE unsigned long bc_code_emit(struct bc_ctx *ctx, unsigned int opcode,
     ctx->out->code[pc].opcode = opcode;
     ctx->out->code[pc].arity = bc_opcode_arity(opcode);
     ctx->out->code[pc].flags = flags;
-    ctx->out->code[pc].line_cmd = opcode == BC_OP_LINE ? ctx->lines[op2].cmd : 0;
+    ctx->out->code[pc].source_idx = 0;
     ctx->out->code[pc].op0 = op0;
     ctx->out->code[pc].op1 = op1;
     ctx->out->code[pc].op2 = op2;
@@ -476,9 +474,8 @@ PRIVATE void bc_emit_line_instr(struct bc_ctx *ctx, unsigned long line_idx) {
     if (line_idx >= ctx->out->nr_lines)
         run_error(COMPILE_ERR, "Internal bytecode line index out of range");
 
-    bc_code_emit(ctx, BC_OP_LINE, 0,
-                 ctx->lines[line_idx].lineno,
-                 ctx->out->source[line_idx].src_str_idx, line_idx);
+    unsigned long pc = bc_code_emit(ctx, BC_OP_LINE, 0, ctx->lines[line_idx].lineno, 0, 0);
+    ctx->out->code[pc].source_idx = line_idx;
 }
 
 PRIVATE void bc_compile_expression(struct bc_ctx *ctx, struct expression *exp);

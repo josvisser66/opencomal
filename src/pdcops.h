@@ -27,7 +27,7 @@
  * The arity describes the instruction fields, not the VM stack effect. */
 #define BC_OPCODES(X) \
     X(NOP,           0x00, 0) \
-    X(LINE,          0x01, 3) \
+    X(LINE,          0x01, 1) \
     X(HALT,          0x02, 0) \
     X(JMP,           0x03, 1) \
     X(JMP_T,         0x04, 1) \
@@ -141,7 +141,7 @@ struct bc_instr {
     unsigned short pair;
     unsigned int flags;
     union {
-        int line_cmd;          /* LINE statement kind for LINEMAP */
+        unsigned int source_idx; /* LINE diagnostic record, not serialized */
         unsigned int folded;   /* precomputed literal result */
     };
     unsigned long op0;

@@ -2,7 +2,7 @@
 
 ## What runs in the VM
 
-RUN, CRUN and opencomalrun use the VM by default with OCB1 1.7. A single dispatch loop runs main, module
+RUN, CRUN and opencomalrun use the VM by default with OCB1 1.8. A single dispatch loop runs main, module
 initializers, local and exported routines, external segments, callbacks
 and delayed expressions. RESOLVE chooses the binding before the first
 argument runs. The signature selects value, REF, NAME, PROC or FUNC
@@ -55,9 +55,10 @@ interrupt boundaries retain the individual instructions. See the
   DATA cursor and external caches. STOP preserves them for CON. Edits
   and program replacement cancel a suspension. Switching environments
   drops the execution but keeps each environment's program.
-- The program owns its diagnostic lines. A running SYS obfuscate can
-  invalidate the editor's copy while the VM finishes with the original
-  code and line numbers.
+- The program owns its line numbers. Programs compiled in the editor
+  also keep formatted statements. Use `CSAVE "file.ocb", DEBUG` to save
+  that text. A running SYS obfuscate can invalidate the editor's copy
+  while the VM finishes with the original code and line numbers.
 - External PROC and FUNC files are loaded and compiled as needed. Static
   linkage reuses a unit for one run. Dynamic linkage reloads on each call.
   A RUN statement loads and compiles its replacement program.

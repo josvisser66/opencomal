@@ -24,7 +24,7 @@ EOF
             exit 1
         fi
     done <<'EOF'
-Format OCB1 v1.7 flags=0x00000000 header=48 sections=9 entry=0:0
+Format OCB1 v1.8 flags=0x00000000 header=48 sections=7 entry=0:0
 CODE     kind=6
 ROUTINES (3)
 FUNC fact#(n#) pc=[

@@ -343,7 +343,16 @@ command		:	quitSYM
 		|	csaveSYM optfilename
 			{
 				$$.cmd=csaveSYM;
-				$$.lc.str=$2;
+				$$.lc.csave.filename=$2;
+				$$.lc.csave.debug=0;
+			}
+		|	csaveSYM stringSYM commaSYM idSYM
+			{
+				if (strcmp($4->id_name,"debug")!=0)
+					pars_error("Expected DEBUG after file name");
+				$$.cmd=csaveSYM;
+				$$.lc.csave.filename=$2;
+				$$.lc.csave.debug=1;
 			}
 		|	compileSYM optfilename
 			{

@@ -350,7 +350,7 @@ PRIVATE struct {
         {
                 cloadSYM,         sizeof(c_line.lc.str)},
         {
-                csaveSYM,         sizeof(c_line.lc.str)},
+                csaveSYM,         sizeof(c_line.lc.csave)},
         {
                 compileSYM,       sizeof(c_line.lc.str)},
         {
@@ -523,7 +523,8 @@ PUBLIC int stat_size(int cmd) {
 
 PUBLIC void give_run_err(struct comal_line *line) {
     if (curenv->error) {
-        if (line)
+        /* The diagnostic already includes the number for a stripped image. */
+        if (line && (line->cmd != BC_SOURCE_LINE || line->lc.source_text))
             puts_line(MSG_ERROR, line);
 
         my_printf(MSG_ERROR, 1, "%s", curenv->errmsg);

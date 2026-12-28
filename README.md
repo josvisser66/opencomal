@@ -173,8 +173,18 @@ Run the same image from the shell with `bin/opencomalrun first.ocb`.
 Use `--bytecode` for other file extensions. RUN prefers editable
 source and reuses compiled code until the source changes or the installed
 program is replaced. Each run starts with fresh variables and module
-state. CSAVE encodes the program on demand. Recompile images made before
-OCB1 1.7 and any early 1.7 images that fail to load at `TRACE ON`.
+state.
+
+`CSAVE` writes compact OCB1 1.8 files. Runtime errors still report COMAL
+line numbers. To include the formatted statements in diagnostics, use
+`CSAVE "first-debug.ocb", DEBUG` after `COMPILE`. Editor runs always have
+the statement text. Compact files still contain identifiers, literals
+and input prompts.
+
+The current loader also reads valid OCB1 1.7 files. Use `CLOAD` followed
+by `CSAVE` to convert one. Recompile older files and any early 1.7 files
+that fail to load at `TRACE ON`. Older launchers need updating to read 1.8.
+
 Only run trusted programs, since they can access files and
 execute operating system commands. See the [VM guide](doc/bytecode.md).
 

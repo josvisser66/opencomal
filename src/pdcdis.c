@@ -42,11 +42,8 @@ PRIVATE const char *bc_section_name(unsigned long kind) {
         case BC_SEC_DATA:
             return "DATA";
 
-        case BC_SEC_LINEMAP:
-            return "LINEMAP";
-
-        case BC_SEC_SRCLINES:
-            return "SRCLINES";
+        case BC_SEC_DEBUG:
+            return "DEBUG";
 
         default:
             return "UNKNOWN";
@@ -168,7 +165,7 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
 
     switch (op->opcode) {
         case BC_OP_LINE:
-            snprintf(out, out_size, "line=%lu src_idx=%lu", op0, op2);
+            snprintf(out, out_size, "line=%lu", op0);
             break;
 
         case BC_OP_JMP:
@@ -323,9 +320,8 @@ PRIVATE void bc_opcode_detail(char *out, size_t out_size,
     }
 }
 
-PRIVATE void bc_list_code(const struct bc_program *unit, unsigned long size) {
+PRIVATE void bc_list_code(const struct bc_program *unit) {
     unsigned long count = unit->nr_code;
-    unsigned long payload_size = size - 4;
     unsigned long i;
 
     my_printf(MSG_DIALOG, 1, "CODE (%lu instruction%s):",
@@ -342,12 +338,6 @@ PRIVATE void bc_list_code(const struct bc_program *unit, unsigned long size) {
                   i, bc_opcode_name(op->opcode), op->opcode, op->arity, op->flags,
                   op->op0, op->op1, op->op2, detail[0] ? " | " : "", detail);
     }
-
-    if (payload_size > count * BC_INSTR_SIZE)
-        my_printf(MSG_DIALOG, 1,
-                  "  (CODE section has %lu trailing byte%s)",
-                  payload_size - count * BC_INSTR_SIZE,
-                  payload_size - count * BC_INSTR_SIZE == 1 ? "" : "s");
 }
 
 PRIVATE void bc_list_routines(const struct bc_program *unit) {
@@ -380,12 +370,12 @@ PRIVATE void bc_list_routines(const struct bc_program *unit) {
 PUBLIC void bytecode_list(void) {
     const struct bc_program *unit = curenv->program;
     struct bc_directory dir;
-    unsigned long i, code_size = 0;
+    unsigned long i;
 
     if (!unit)
         run_error(CMD_ERR, "No bytecode in memory (run COMPILE first)");
 
-    my_printf(MSG_DIALOG, 1, "Bytecode image: %lu bytes", bc_image_layout(unit, &dir));
+    my_printf(MSG_DIALOG, 1, "Bytecode image: %lu bytes", bc_image_layout(unit, &dir, unit->debug_image));
     my_printf(MSG_DIALOG, 1,
               "Format OCB1 v%u.%u flags=0x%08lx header=%lu sections=%lu "
               "entry=%lu:%lu",
@@ -399,9 +389,7 @@ PUBLIC void bytecode_list(void) {
                   "flags=0x%08lx",
                   i, bc_section_name(sec->kind), sec->kind, sec->offset,
                   sec->size, sec->align, sec->flags);
-        if (sec->kind == BC_SEC_CODE)
-            code_size = sec->size;
     }
     bc_list_routines(unit);
-    bc_list_code(unit, code_size);
+    bc_list_code(unit);
 }

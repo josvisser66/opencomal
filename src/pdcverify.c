@@ -89,9 +89,7 @@ PRIVATE void operands(struct check *c, const struct bc_instr *op) {
     unsigned long ids = c->unit->nr_ids;
     int ok = 1;
     if (!strcmp(bc_opcode_name(op->opcode), "UNKNOWN") ||
-        /* Early 1.7 images could encode TRACE OFF with no operands. */
-        (op->arity != bc_opcode_arity(op->opcode) &&
-         !(op->opcode == BC_OP_TRACE && !op->arity && !a)) ||
+        op->arity != bc_opcode_arity(op->opcode) ||
         (!op->arity && a) || (op->arity < 2 && b) || (op->arity < 3 && d))
         invalid(c, "invalid opcode or arity");
     switch (op->opcode) {

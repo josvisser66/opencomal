@@ -40,7 +40,7 @@ PUBLIC const char *bc_opcode_name(unsigned int opcode) {
 
 PUBLIC unsigned int bc_opcode_arity(unsigned int opcode) {
     if (opcode >= 256 || !bc_opcodes[opcode].name)
-        run_error(COMPILE_ERR, "Unknown opcode %u during compilation", opcode);
+        run_error(COMPILE_ERR, "Unknown bytecode opcode %u", opcode);
     return bc_opcodes[opcode].arity;
 }
 
@@ -111,7 +111,7 @@ PUBLIC int bc_compile_current(int report) {
                   "Compiled %lu line%s into %lu instruction%s (%lu bytes)",
                   program->nr_lines, program->nr_lines == 1 ? "" : "s",
                   program->nr_code, program->nr_code == 1 ? "" : "s",
-                  bc_image_layout(program, &dir));
+                  bc_image_layout(program, &dir, 0));
     }
     return 1;
 }
@@ -161,7 +161,7 @@ PUBLIC void bytecode_load(const char *filename) {
     curenv->program = program;
 }
 
-PUBLIC void bytecode_save(const char *filename) {
+PUBLIC void bytecode_save(const char *filename, int debug) {
     FILE *outfile;
     struct bc_buf image;
     int err;
@@ -171,7 +171,7 @@ PUBLIC void bytecode_save(const char *filename) {
     if (!curenv->program)
         run_error(CMD_ERR, "No bytecode in memory (run COMPILE first)");
 
-    image = bc_encode(curenv->program);
+    image = bc_encode(curenv->program, debug);
     outfile = fopen(filename, "wb");
     if (!outfile) {
         err = errno;

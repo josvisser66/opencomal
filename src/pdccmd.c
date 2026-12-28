@@ -411,7 +411,8 @@ PRIVATE int cmd_cload(struct comal_line *line) {
 }
 
 PRIVATE int cmd_csave(struct comal_line *line) {
-    bytecode_save(line->lc.str ? line->lc.str->s : NULL);
+    struct string *filename = line->lc.csave.filename;
+    bytecode_save(filename ? filename->s : NULL, line->lc.csave.debug);
 
     return 0;
 }

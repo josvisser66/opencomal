@@ -77,10 +77,9 @@ struct bc_data_item {
     unsigned long line, entry;
 };
 
-/* A diagnostic record shares the line-printing interface with RUN. It
- * contains only a line number and already formatted text from the program. */
+/* A diagnostic record owns optional formatted text separately from the
+ * executable string pool. The editor keeps it even after a stripped save. */
 struct bc_source {
-    unsigned long src_str_idx;
     struct comal_line line;
     struct comal_line_data ld;
 };
@@ -89,6 +88,7 @@ struct bc_source {
  * interner outlives all programs. No field points into parsed source. */
 struct bc_program {
     unsigned long references;
+    int debug_image;  /* CLIST describes the optional debug section on load. */
     struct bc_routine_table routines;
     struct bc_source *source;
     struct bc_data_item *data;

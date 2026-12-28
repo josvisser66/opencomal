@@ -19,7 +19,8 @@
 PRIVATE void bc_buf_put(struct bc_buf *buf, const void *data, unsigned long n) {
     if (n > buf->cap - buf->size)
         run_error(COMPILE_ERR, "Internal bytecode section overflow");
-    memcpy(buf->data + buf->size, data, n);
+    if (buf->data)
+        memcpy(buf->data + buf->size, data, n);
     buf->size += n;
 }
 
@@ -80,15 +81,27 @@ PRIVATE unsigned long bc_align_up(unsigned long value, unsigned long align) {
     return value + (align - rem);
 }
 
-PRIVATE void bc_emit_instruction(struct bc_buf *buf, const struct bc_instr *instr) {
-    bc_buf_put_u8(buf, instr->opcode);
-    bc_buf_put_u8(buf, instr->arity);
-    bc_buf_put_u16(buf, instr->flags);
-    bc_buf_put_u32_checked(buf, instr->opcode == BC_OP_OPEN || instr->opcode == BC_OP_SYS_FILE
-                                 ? bc_wire_sym(instr->op0) : instr->op0, "instruction operand");
-    bc_buf_put_u32_checked(buf, instr->op1, "instruction operand");
-    bc_buf_put_u32_checked(buf, instr->opcode == BC_OP_DIM
-                                 ? bc_wire_sym(instr->op2) : instr->op2, "instruction operand");
+/* Canonical unsigned LEB128, bounded to the same 32-bit domain as 1.7. */
+PRIVATE void bc_put_varint(struct bc_buf *buf, unsigned long value) {
+    bc_u32_checked(value, "compact operand");
+    do {
+        unsigned int byte = value & 0x7f;
+        value >>= 7;
+        bc_buf_put_u8(buf, byte | (value ? 0x80 : 0));
+    } while (value);
+}
+
+/* A tag combines the opcode (low byte) and flags. Arity follows from
+ * the opcode. Branch targets remain instruction numbers, never offsets. */
+PRIVATE void bc_emit_instruction(struct bc_buf *buf, const struct bc_instr *op) {
+    bc_put_varint(buf, op->opcode | ((unsigned long) op->flags << 8));
+    if (op->arity >= 1)
+        bc_put_varint(buf, op->opcode == BC_OP_OPEN || op->opcode == BC_OP_SYS_FILE
+                           ? bc_wire_sym(op->op0) : op->op0);
+    if (op->arity >= 2)
+        bc_put_varint(buf, op->op1);
+    if (op->arity == 3)
+        bc_put_varint(buf, op->opcode == BC_OP_DIM ? bc_wire_sym(op->op2) : op->op2);
 }
 
 PRIVATE void bc_build_strings(struct bc_buf *buf, const struct bc_program *program) {
@@ -186,97 +199,58 @@ PRIVATE void bc_build_data(struct bc_buf *buf, const struct bc_program *program)
     }
 }
 
-PRIVATE void bc_build_linemap(struct bc_buf *buf, const struct bc_program *program) {
-    unsigned long i;
-    unsigned long count = 0;
-    unsigned long cmd = 0;
-    unsigned long src_idx = BC_NONE_IDX;
-    unsigned long line_no = 0;
-
-    for (i = 0; i < program->nr_code; i++)
-        if (program->code[i].opcode == BC_OP_LINE || program->code[i].opcode == BC_OP_HALT)
-            count++;
-
-    bc_buf_put_u32_checked(buf, count, "linemap count");
-
-    for (i = 0; i < program->nr_code; i++) {
-        if (program->code[i].opcode == BC_OP_LINE) {
-            src_idx = program->code[i].op1;
-            line_no = program->code[i].op0;
-            cmd = program->code[i].line_cmd;
-        } else if (program->code[i].opcode == BC_OP_HALT) {
-            /* Main's final HALT now precedes the routine bodies. */
-            cmd = endSYM;
-        } else
-            continue;
-
-        bc_buf_put_u32_checked(buf, i, "linemap pc");
-        bc_buf_put_u32_checked(buf, line_no, "linemap line");
-        bc_buf_put_u32(buf, bc_wire_sym(cmd));
-        bc_buf_put_u32_checked(buf, src_idx, "linemap source index");
+/* LINE already supplies the location. Debug text follows LINE order
+ * without a second PC table or any indices in the runtime string pool. */
+PRIVATE void bc_build_debug(struct bc_buf *buf, const struct bc_program *p) {
+    unsigned long i, count = 0;
+    for (i = 0; i < p->nr_code; i++)
+        count += p->code[i].opcode == BC_OP_LINE;
+    bc_buf_put_u32_checked(buf, count, "debug line count");
+    for (i = 0; i < p->nr_code; i++) {
+        const struct bc_instr *op = &p->code[i];
+        if (op->opcode == BC_OP_LINE) {
+            const char *text = p->source[op->source_idx].line.lc.source_text;
+            if (!text)
+                run_error(CMD_ERR, "No source text available for CSAVE DEBUG");
+            size_t len = strlen(text);
+            bc_put_varint(buf, len);
+            bc_buf_put(buf, text, len);
+        }
     }
 }
 
-PRIVATE void bc_build_srclines(struct bc_buf *buf, const struct bc_program *program) {
-    unsigned long i;
-
-    bc_buf_put_u32_checked(buf, program->nr_lines, "srcline count");
-
-    for (i = 0; i < program->nr_lines; i++)
-        bc_buf_put_u32_checked(buf, program->source[i].src_str_idx,
-                               "srcline string index");
-}
-
-/* Fixed-width sections have a count followed by records. STRINGS
- * additionally carries the text itself. All file offsets fit in 32 bits. */
 PRIVATE const struct {
-    unsigned long kind, width;
+    unsigned long kind;
     void (*build)(struct bc_buf *, const struct bc_program *);
-} layout[BC_SECTION_COUNT] = {
-    {BC_SEC_STRINGS,  4,               bc_build_strings},
-    {BC_SEC_IDS,      8,               bc_build_ids},
-    {BC_SEC_CONST,    8,               bc_build_consts},
-    {BC_SEC_PARAMS,   8,               bc_build_params},
-    {BC_SEC_ROUTINES, BC_ROUTINE_SIZE, bc_build_routines},
-    {BC_SEC_CODE,     BC_INSTR_SIZE,   bc_build_code},
-    {BC_SEC_DATA,     8,               bc_build_data},
-    {BC_SEC_LINEMAP,  16,              bc_build_linemap},
-    {BC_SEC_SRCLINES, 4,               bc_build_srclines}
+} layout[] = {
+    {BC_SEC_STRINGS,  bc_build_strings},
+    {BC_SEC_IDS,      bc_build_ids},
+    {BC_SEC_CONST,    bc_build_consts},
+    {BC_SEC_PARAMS,   bc_build_params},
+    {BC_SEC_ROUTINES, bc_build_routines},
+    {BC_SEC_CODE,     bc_build_code},
+    {BC_SEC_DATA,     bc_build_data},
+    {BC_SEC_DEBUG,    bc_build_debug}
 };
 
-PUBLIC unsigned long bc_image_layout(const struct bc_program *p, struct bc_directory *dir) {
-    unsigned long i, pos = BC_HEADER_SIZE + BC_SECTION_COUNT * BC_SECTION_SIZE;
-    unsigned long counts[BC_SECTION_COUNT] = {
-        p->nr_strings, p->nr_ids, p->nr_consts, p->routines.nr_params, p->routines.count,
-        p->nr_code, p->nr_data, 0, p->nr_lines
-    };
-    unsigned long text_size = 0, map_count = 0;
-    for (i = 0; i < p->nr_strings; i++) {
-        size_t len = strlen(p->strings[i]);
-        if (len > BC_NONE_IDX - text_size)
-            run_error(COMPILE_ERR, "Bytecode string table too large");
-        text_size += len;
-    }
-    for (i = 0; i < p->nr_code; i++)
-        if (p->code[i].opcode == BC_OP_LINE || p->code[i].opcode == BC_OP_HALT)
-            map_count++;
-
+/* Measure with the actual encoders. COMPILE and CLIST need no image
+ * allocation, and CSAVE can allocate its exact output size once. */
+PUBLIC unsigned long bc_image_layout(const struct bc_program *p, struct bc_directory *dir,
+                                     int debug) {
+    unsigned long i, pos;
     *dir = (struct bc_directory){.major = BC_MAJOR, .minor = BC_MINOR,
-                                 .header_size = BC_HEADER_SIZE, .count = BC_SECTION_COUNT};
+                                 .flags = debug ? BC_HAS_DEBUG : 0,
+                                 .header_size = BC_HEADER_SIZE,
+                                 .count = BC_SECTION_COUNT + (debug ? 1 : 0)};
+    pos = BC_HEADER_SIZE + dir->count * BC_SECTION_SIZE;
     for (i = 0; i < dir->count; i++) {
         struct bc_section_info *sec = &dir->sections[i];
-        unsigned long count = layout[i].kind == BC_SEC_LINEMAP ? map_count : counts[i];
+        struct bc_buf measure = {.cap = BC_NONE_IDX};
         sec->kind = layout[i].kind;
         sec->align = 4;
         sec->offset = bc_align_up(pos, sec->align);
-        if (count > (BC_NONE_IDX - 4) / layout[i].width)
-            run_error(COMPILE_ERR, "Bytecode section too large");
-        sec->size = 4 + count * layout[i].width;
-        if (sec->kind == BC_SEC_STRINGS) {
-            if (text_size > BC_NONE_IDX - sec->size)
-                run_error(COMPILE_ERR, "Bytecode string table too large");
-            sec->size += text_size;
-        }
+        layout[i].build(&measure, p);
+        sec->size = measure.size;
         if (sec->offset > BC_NONE_IDX - sec->size)
             run_error(COMPILE_ERR, "Bytecode image too large");
         pos = sec->offset + sec->size;
@@ -315,9 +289,9 @@ PRIVATE void bc_write_image(struct bc_buf *image, const struct bc_directory *dir
     }
 }
 
-PUBLIC struct bc_buf bc_encode(const struct bc_program *program) {
+PUBLIC struct bc_buf bc_encode(const struct bc_program *program, int debug) {
     struct bc_directory dir;
-    unsigned long size = bc_image_layout(program, &dir);
+    unsigned long size = bc_image_layout(program, &dir, debug);
     unsigned char *data = calloc(size, 1);
     struct bc_buf image = {data, 0, size};
     jmp_buf saved;

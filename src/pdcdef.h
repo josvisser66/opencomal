@@ -356,7 +356,11 @@ struct comal_line_data {
 
 #define BC_SOURCE_LINE (-1)
 union line_contents {
-    const char *source_text;
+    char *source_text;
+    struct {
+        struct string *filename;
+        int debug;
+    } csave;
     struct string *str;
     int inum;
     struct id_list *idroot;

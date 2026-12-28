@@ -1515,7 +1515,7 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 break;
 
             case BC_OP_LINE:
-                curenv->curline = &program->source[instr.op2].line;
+                curenv->curline = &program->source[instr.source_idx].line;
 
                 vm->pc++;
                 break;

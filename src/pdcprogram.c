@@ -40,6 +40,9 @@ PUBLIC void bc_release_program(struct bc_program *p) {
     for (i = 0; i < p->nr_strings; i++)
         free(p->strings[i]);
     free(p->strings);
+    if (p->source)
+        for (i = 0; i < p->nr_lines; i++)
+            free(p->source[i].line.lc.source_text);
     free(p->source);
     free(p->routines.items);
     free(p->routines.params);
@@ -121,22 +124,16 @@ PRIVATE void resolve_constants(struct bc_program *p) {
 
 PRIVATE void resolve_source(struct bc_program *p) {
     unsigned long i;
-    for (i = 0; i < p->nr_lines; i++) {
-        struct bc_source *src = &p->source[i];
-        if (src->src_str_idx >= p->nr_strings || strlen(p->strings[src->src_str_idx]) >= MAX_LINELEN)
-            run_error(COMPILE_ERR, "Corrupt bytecode: invalid source text");
-        src->line.lc.source_text = p->strings[src->src_str_idx];
-    }
     for (i = 0; i < p->nr_code; i++) {
         const struct bc_instr *op = &p->code[i];
         if (op->op0 > BC_NONE_IDX || op->op1 > BC_NONE_IDX || op->op2 > BC_NONE_IDX)
             run_error(COMPILE_ERR, "Bytecode instruction operand out of range");
         if (op->opcode != BC_OP_LINE)
             continue;
-        if (op->op2 >= p->nr_lines || op->op0 > LONG_MAX)
+        if (op->source_idx >= p->nr_lines || op->op0 > LONG_MAX)
             run_error(COMPILE_ERR, "Corrupt bytecode: invalid LINE record");
-        struct bc_source *src = &p->source[op->op2];
-        if (src->src_str_idx != op->op1 || (src->line.ld && src->ld.lineno != (long)op->op0))
+        struct bc_source *src = &p->source[op->source_idx];
+        if (src->line.ld && src->ld.lineno != (long)op->op0)
             run_error(COMPILE_ERR, "Corrupt bytecode: inconsistent LINE record");
         src->ld.lineno = (long)op->op0;
         src->line.ld = &src->ld;

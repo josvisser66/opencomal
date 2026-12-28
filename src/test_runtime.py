@@ -35,34 +35,86 @@ def compile_program(name, source):
     return bytearray(Path(name + ".ocb").read_bytes())
 
 
+def sections(image):
+    for i in range(struct.unpack_from("<I", image, 16)[0]):
+        kind, offset, size = struct.unpack_from("<I4xQQ", image, 48 + i * 32)
+        yield kind, offset, size
+
+
 def section(image, kind):
-    for pos in range(48, 48 + 9 * 32, 32):
-        if struct.unpack_from("<I", image, pos)[0] == kind:
-            return struct.unpack_from("<Q", image, pos + 8)[0]
-    raise AssertionError(kind)
+    return next(off for k, off, size in sections(image) if k == kind)
 
 
-def instruction(image, opcode):
-    code = section(image, 6)
-    count = struct.unpack_from("<I", image, code)[0]
-    return next(pos for pos in range(code + 4, code + 4 + 16 * count, 16)
-                if image[pos] == opcode)
+def words(*values):
+    return struct.pack("<" + "I" * len(values), *values)
 
 
-def malformed(fact, traps, data, loops, trace):
+def make_image(minor, parts):
+    # Recompute all offsets and padding so a changed field can grow or shrink.
+    image = bytearray(48 + 32 * len(parts))
+    struct.pack_into("<4sHHIIII", image, 0, b"OCB1", 1, minor, 0, 48, len(parts), 48)
+    for i, (kind, data) in enumerate(parts.items()):
+        image.extend(bytes(-len(image) % 4))
+        struct.pack_into("<IIQQII", image, 48 + 32 * i, kind, 0, len(image), len(data), 4, 0)
+        image.extend(data)
+    return image
+
+
+def legacy_image():
+    # OCB1 1.7 for "10 TRACE off / 20 PRINT 42", including the early
+    # zero-operand TRACE OFF, the shared string pool and both source tables.
+    none = 0xffffffff
+    return make_image(7, {
+        1: words(3, 19) + b"       10 TRACE off" + words(18) + b"       20 PRINT 42" + words(2) + b"42",
+        2: words(0), 3: words(1, 1, 2), 4: words(0),
+        5: words(1, none, 0, none, none, 0, 0, 6, 0, 0, 0, 0),
+        6: words(6, 0x0301, 10, 0, 0, 0x60, 0, 0, 0, 0x0301, 20, 1, 1,
+                 0x0110, 0, 0, 0, 0x0250, 1, 1, 0, 0x02, 0, 0, 0),
+        7: words(0), 9: words(3, 0, 10, 55, 0, 2, 20, 40, 1, 5, 20, 13, 1),
+        10: words(2, 0, 1),
+    })
+
+
+def varint(value):
+    return bytes([value]) if value < 128 else bytes([128 | (value & 127)]) + varint(value >> 7)
+
+
+def instructions(image):
+    arities = {int(op, 16): int(n) for op, n in re.findall(
+        r"X\(\w+,\s*(0x[0-9A-F]+),\s*(\d)\)", (ROOT / "src/pdcops.h").read_text())}
+    offset = section(image, 6)
+    pos = offset + 4
+
+    def read():
+        nonlocal pos
+        value = 0
+        for shift in range(0, 35, 7):
+            byte = image[pos]
+            pos += 1
+            value |= (byte & 127) << shift
+            if byte < 128:
+                return value
+        raise AssertionError("bad varint")
+
+    for _ in range(struct.unpack_from("<I", image, offset)[0]):
+        tag = read()
+        yield [tag] + [read() for _ in range(arities[tag & 255])]
+
+
+def malformed(fact, traps, data, loops, trace, debug):
     yield "truncated header", fact[:24]
     yield "truncated payload", fact[:-1]
     yield "trailing garbage", fact + b"!"
-    code = section(fact, 6) + 4
-    ret = (instruction(fact, 0x82) - code) // 16
-    # A single altered record per case. Keep all other sections valid.
+    old = legacy_image()
     for label, image, offset, fmt, value in [
         ("magic", fact, 0, "B", 0),
         ("old version", fact, 6, "H", 6),
+        ("unknown flags", fact, 8, "I", 2),
+        ("missing debug section", fact, 8, "I", 1),
         ("entry", fact, 28, "I", 1),
         ("section count", fact, 16, "I", 0xffffffff),
         ("duplicate section", fact, 80, "I", 1),
-        ("overlap", fact, 88, "Q", 336),
+        ("overlap", fact, 88, "Q", section(fact, 1)),
         ("string length", fact, section(fact, 1) + 4, "I", 0xffffffff),
         ("identifier", fact, section(fact, 2) + 4, "I", 0xffffffff),
         ("constant", fact, section(fact, 3) + 4, "B", 0),
@@ -70,32 +122,60 @@ def malformed(fact, traps, data, loops, trace):
         ("routine parent", fact, section(fact, 5) + 56, "I", 1),
         ("instruction count", fact, section(fact, 6), "I", 0xffffffff),
         ("data range", data, section(data, 7) + 8, "I", 0),
-        ("line map", fact, section(fact, 9) + 4, "I", 2),
-        ("source index", fact, section(fact, 10) + 4, "I", 0xffffffff),
-        ("opcode", fact, instruction(fact, 0x80), "B", 255),
-        ("arity", fact, instruction(fact, 0x80) + 1, "B", 3),
-        ("TRACE arity", trace, instruction(trace, 0x60) + 1, "B", 0),
-        ("TRACE mode", trace, instruction(trace, 0x60) + 4, "I", 2),
-        ("flags", fact, instruction(fact, 0x80) + 2, "H", 1),
-        ("constant index", fact, instruction(fact, 0x10) + 4, "I", 999),
-        ("wrong routine", fact, instruction(fact, 0x8c) + 8, "I", 1),
-        ("argument end", fact, instruction(fact, 0x8d) + 4, "I", 0),
-        ("missing call", fact, instruction(fact, 0x80), "B", 0),
-        ("cross-routine branch", fact, instruction(fact, 0x05) + 4, "I", 1),
-        ("incompatible stack join", fact, instruction(fact, 0x05) + 4, "I", ret),
-        ("wrong scope ID", loops, instruction(loops, 0x52) + 12, "I", 999),
-        ("stack underflow", fact, instruction(fact, 0x82), "B", 0x32),
-        ("wrong result depth", fact, instruction(fact, 0x82), "B", 0x81),
-        ("FOR slot", loops, instruction(loops, 0x98) + 8, "I", 999),
-        ("loop back edge", loops, instruction(loops, 0x99) + 4, "I", 0),
-        ("trap arm", traps, instruction(traps, 0x76) + 12, "I", 0),
-        ("handler range", traps, instruction(traps, 0x76) + 4, "I", 1),
-        ("trap nesting", traps, instruction(traps, 0x77), "B", 0x79),
-        ("retry", traps, instruction(traps, 0x7a) + 4, "I", 0),
+        ("legacy line map", old, section(old, 9) + 4, "I", 2),
+        ("legacy source index", old, section(old, 10) + 4, "I", 0xffffffff),
+        ("legacy LINE arity", old, section(old, 6) + 5, "B", 2),
+        ("legacy TRACE arity", old, section(old, 6) + 21, "B", 2),
+        ("legacy invalid TRACE OFF", old, section(old, 6) + 24, "I", 1),
+        ("debug count", debug, section(debug, 11), "I", 0),
+        ("debug length", debug, section(debug, 11) + 4, "B", 127),
+        ("debug embedded NUL", debug, section(debug, 11) + 5, "B", 0),
+        ("debug trailing data", debug, section(debug, 11) + 4, "B", 0),
     ]:
         copy = image.copy()
         struct.pack_into("<" + fmt, copy, offset, value)
         yield label, copy
+
+    def change_code(image, payload):
+        parts = {k: image[off:off+size] for k, off, size in sections(image)}
+        parts[6] = payload
+        return make_image(8, parts)
+
+    for label, payload in [
+        ("unterminated tag", b"\x80"), ("truncated operand", b"\x01\x80"),
+        ("overlong varint", b"\x81\x00"), ("overflow", b"\x80\x80\x80\x80\x10"),
+        ("too many bytes", b"\x80" * 5 + b"\x01"), ("oversized flags", varint(1 << 24)),
+        ("trailing code", b"\x02\x00"),
+    ]:
+        yield label, change_code(fact, words(1) + payload)
+
+    # Mutate one semantic field at a time, preserving the surrounding image.
+    ret = next(pc for pc, op in enumerate(instructions(fact)) if op[0] == 0x82)
+    for label, image, opcode, field, value in [
+        ("opcode", fact, 0x80, 0, 255),
+        ("flags", fact, 0x80, 0, 0x180),
+        ("TRACE mode", trace, 0x60, 1, 2),
+        ("constant index", fact, 0x10, 1, 999),
+        ("wrong routine", fact, 0x8c, 2, 1),
+        ("argument end", fact, 0x8d, 1, 0),
+        ("missing call", fact, 0x80, 0, 0),
+        ("cross-routine branch", fact, 0x05, 1, 1),
+        ("incompatible stack join", fact, 0x05, 1, ret),
+        ("wrong scope ID", loops, 0x52, 3, 999),
+        ("stack underflow", fact, 0x82, 0, 0x32),
+        ("wrong result depth", fact, 0x82, 0, 0x81),
+        ("FOR slot", loops, 0x98, 2, 999),
+        ("loop back edge", loops, 0x99, 1, 0),
+        ("trap arm", traps, 0x76, 3, 0),
+        ("handler range", traps, 0x76, 1, 1),
+        ("trap nesting", traps, 0x77, 0, 0x79),
+        ("retry", traps, 0x7a, 1, 0),
+    ]:
+        code = list(instructions(image))
+        target = next(op for op in code if op[0] & 255 == opcode)
+        assert target[field] != value, label
+        target[field] = value
+        yield label, change_code(image, words(len(code)) + b"".join(varint(v) for op in code for v in op))
 
 
 def launch_modes(name, commands=""):
@@ -340,7 +420,7 @@ crun""")
     assert output.count("No bytecode in memory") == output.count("Error ") == 5, output
     assert output.count("edited\n") == 4 and output.count("extra\n") == 1, output
     image = Path("renumbered.ocb").read_bytes()
-    assert struct.unpack_from("<I", image, instruction(image, 1) + 4)[0] == 100
+    assert next(op[1] for op in instructions(image) if op[0] == 1) == 100
 
     # Switching environments cancels suspended execution but preserves
     # each editor's own program. A new environment starts empty.
@@ -386,6 +466,8 @@ def test_examples():
     for source in sources:
         name = source.stem
         image = compile_program(name, source.read_text())
+        if name == "slpl":
+            assert len(image) < 40000 and b"Written in COMAL by" not in image, len(image)
         output = prompt(f'cload "{name}.ocb"\ncsave "roundtrip.ocb"')
         assert "Error " not in output and Path("roundtrip.ocb").read_bytes() == image, (name, output)
 
@@ -408,6 +490,36 @@ def test_examples():
     print(f"{len(sources)} example images passed, including SLPL")
 
 
+def test_compact():
+    # A compact save must not strip the editor's own diagnostic text.
+    output = prompt("""10 // standalone comment
+20 PRINT 1/0 // diagnostic marker
+compile
+csave "compact.ocb"
+csave "debug.ocb",DEBUG
+crun
+cload "debug.ocb"
+csave "copy-debug.ocb",debug
+csave "stripped.ocb"
+""")
+    compact = Path("compact.ocb").read_bytes()
+    debug = bytearray(Path("debug.ocb").read_bytes())
+    assert b"diagnostic marker" not in compact and b"standalone comment" not in compact
+    assert b"20 PRINT" not in compact and b"diagnostic marker" in debug
+    assert "diagnostic marker" in output and f"({len(compact)} bytes)" in output, output
+    assert Path("copy-debug.ocb").read_bytes() == debug
+    assert Path("stripped.ocb").read_bytes() == compact
+    for name in ["compact", "debug"]:
+        output = invoke(RUN, name + ".ocb", status=1)
+        assert ("diagnostic marker" in output) == (name == "debug"), output
+        assert 'Error 10: "Divide by Zero (0)" at line 20' in output, output
+    output = prompt('cload "compact.ocb"\ncsave "debug.ocb",debug')
+    assert "No source text" in output and Path("debug.ocb").read_bytes() == debug, output
+    output = prompt('crun "pause.ocb"\ncon')
+    assert "Line 10" in output and "10 STOP" not in output and "resumed" in output, output
+    return debug
+
+
 def test():
     fact = compile_program("fact", (ROOT / "samples/tests/recurse.lst").read_text())
     traps = compile_program("trap", (ROOT / "samples/vm/transfers.lst").read_text())
@@ -427,20 +539,21 @@ def test():
     for output in [invoke(RUN, "trace.ocb"), prompt('cload "trace.ocb"\ncrun')]:
         assert "PUSH_CONST op=0x10" in output and "\n42\n" in output, output
         assert "TRACE      op=0x60 arity=1" in output and "Error " not in output, output
-    # Older 1.7 images could successfully load a zero-operand TRACE OFF.
-    old = compile_program("off", "10 TRACE off\n20 PRINT 42\n")
-    old[instruction(old, 0x60) + 1] = 0
-    Path("old.ocb").write_bytes(old)
+    # An old image keeps its diagnostics until a normal save upgrades it.
+    Path("old.ocb").write_bytes(legacy_image())
     assert invoke(RUN, "old.ocb").rstrip().endswith("\n42")
-    output = prompt('cload "old.ocb"\ncsave "old-copy.ocb"')
-    assert "Error " not in output and Path("old-copy.ocb").read_bytes() == old, output
+    output = prompt('cload "old.ocb"\ncsave "old-copy.ocb"\ncsave "old-debug.ocb",debug')
+    assert "Error " not in output and b"TRACE off" in Path("old-debug.ocb").read_bytes(), output
+    assert Path("old-copy.ocb").read_bytes() == compile_program("off", "10 TRACE off\n20 PRINT 42\n")
+    debug = test_compact()
     for args in [("fact.sq",), ("fact.ocb",), ("--vm", "fact.sq"), ("--recursive", "fact.sq"),
                  ("--bytecode", "fact.ocb")]:
         assert invoke(RUN, *args).rstrip().endswith("\n130\n7"), args
     for args in [("fail.sq",), ("fail.ocb",), ("--vm", "fail.sq"), ("--recursive", "fail.sq"),
                  ("--bytecode", "fail.ocb")]:
         output = invoke(RUN, *args, status=1)
-        assert "10 PRINT 1/0" in output and 'Error 10: "Divide by Zero (0)" at line 10' in output
+        assert 'Error 10: "Divide by Zero (0)" at line 10' in output
+        assert ("10 PRINT 1/0" in output) == args[-1].endswith(".sq"), output
     output = prompt('load "pause.sq"\nrun\ncon')
     assert "(halted)$ " in output and "resumed" in output, output
     for mode in ["--vm", "--recursive"]:
@@ -450,7 +563,7 @@ def test():
     assert "FUNC fact#(n#)" in output and "130\n7\n" in output
     assert Path("copy.ocb").read_bytes() == fact
 
-    for count, (label, image) in enumerate(malformed(fact, traps, data, loops, trace), 1):
+    for count, (label, image) in enumerate(malformed(fact, traps, data, loops, trace, debug), 1):
         Path("bad.ocb").write_bytes(image)
         output = prompt('cload "fact.ocb"\ncload "bad.ocb"\ncsave "kept.ocb"')
         assert output.count("Error 52:") == 1, (label, output)
