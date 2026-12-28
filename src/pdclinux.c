@@ -62,12 +62,13 @@ PRIVATE struct {
 
 };
 
-PRIVATE void int_handler() {
+PRIVATE void int_handler(int sig) {
+    (void) sig;
     escape = 1;
     signal(SIGINT, int_handler);
 }
 
-PRIVATE int my_getch_horse() {
+PRIVATE int my_getch_horse(void) {
     int c;
 
     while (1) {
@@ -455,7 +456,7 @@ PUBLIC char *sys_key(long delay) {
      */
     if (delay < 0) {
         while (c == ERR && !escape)
-            c = my_getch_horse(0);
+            c = my_getch_horse();
     } else if (delay == 0) {
         raw();
         nodelay(win, TRUE);
