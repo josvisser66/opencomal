@@ -30,6 +30,7 @@ tests:
 	$(MAKE) -C src tests
 
 container:
+	$(MAKE) -C src buildinfo
 	docker build . -t $(IMAGE)
 
 run: container

@@ -16,7 +16,6 @@
 
 #define HOST_OS        "MacOS"
 #define HOST_OS_CODE    6 /* Change when adding another OS! */
-#define VERSION        "0.1"
 #define CLI        ""    /* Command Line Interpreter */
 #ifndef PATH_MAX
 #define PATH_MAX 260

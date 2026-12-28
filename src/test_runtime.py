@@ -227,6 +227,26 @@ def test_keys():
         assert b"poll:00" in screen and b"done" in screen, (args, screen)
 
 
+def test_version():
+    # Compiled images report the running executable's identity.
+    banner = invoke(CLI, "--version").strip()
+    version = (ROOT / "src/VERSION").read_text().strip()
+    match = re.fullmatch(r"OpenComal (\S+) \(build ([1-9]\d*), [^)]+\)", banner)
+    assert match and match[1] == version, banner
+    build = match[2]
+    numeric = re.match(r"\d+\.\d+", version)[0]
+    compile_program("version", f"""10 PRINT SYS$(version)," ",SYS(build)," ",SYS$(build)
+20 SYS assert, SYS(version)={numeric}
+""")
+    info = banner.split(" ", 1)[1]
+    header = ("OpenComal -- A free Comal implementation\n"
+              f"             Version {info}\n"
+              "             (c) Copyright ")
+    assert header in prompt(""), header
+    for output in launch_modes("version"):
+        assert header in output and f"\n{version} {build} {build}\n" in output, output
+
+
 def test_specializations():
     # The same RESOLVE must notice a new array after returning from the prompt.
     compile_program("binding", """10 FOR j#:=1 TO 2 DO
@@ -430,6 +450,7 @@ if __name__ == "__main__":
         os.environ["HOME"] = work
         test()
         test_program_reuse()
+        test_version()
         test_specializations()
         test_numbers()
         test_random_order()

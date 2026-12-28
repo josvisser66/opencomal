@@ -92,8 +92,15 @@ PUBLIC int ext_number(char *cmd, int has_args, void **result, enum VAL_TYPE *typ
                       "SYS(version) takes no parameters");
 
         *result = cell_alloc(FLOAT_CPOOL);
-        sscanf(VERSION, "%lG", *(double **) result);
+        **(double **) result = OPENCOMAL_VERSION_NUMBER;
         *type = V_FLOAT;
+    } else if (strcmp(cmd, "build") == 0) {
+        if (has_args)
+            run_error(SYS_ERR, "SYS(build) takes no parameters");
+
+        *result = cell_alloc(INT_CPOOL);
+        **(long **) result = OPENCOMAL_BUILD;
+        *type = V_INT;
     } else if (strcmp(cmd, "now") == 0) {
         if (has_args)
             run_error(SYS_ERR,
@@ -144,6 +151,11 @@ PUBLIC int ext_string(char *cmd, int has_args, struct string **result, enum VAL_
                       "SYS$(version) takes no parameters");
 
         s = OPENCOMAL_VERSION;
+    } else if (strcmp(cmd, "build") == 0) {
+        if (has_args)
+            run_error(SYS_ERR, "SYS$(build) takes no parameters");
+
+        s = OPENCOMAL_BUILD_STRING;
     } else if (strcmp(cmd, "autolist") == 0) {
         if (has_args)
             run_error(SYS_ERR,

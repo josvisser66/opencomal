@@ -33,6 +33,8 @@ clean:		mapdel
 
 dosprep:	pdcpars.c pdclex.c
 
+pdcmain.obj pdcext.obj pdctests.obj: version.h build.h
+
 pdcpars.c:	pdcpars.y
 		bison -vd pdcpars.y
 		mv pdcpars.tab.c pdcpars.c

@@ -8,3 +8,8 @@ lex.yy.c
 pdcpars.tab.c
 pdcpars.tab.h
 pdcpars.output
+
+# Local build metadata. Keep the counter across clean builds.
+build.h
+.build-number
+.build-lock/

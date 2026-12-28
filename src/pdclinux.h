@@ -16,7 +16,6 @@
 
 #define HOST_OS        "Linux"
 #define HOST_OS_CODE    1    /* Change when adding another OS! */
-#define VERSION        "0.2"
 #define CLI        ""    /* Command Line Interpreter */
 
 #define UNIX

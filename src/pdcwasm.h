@@ -12,7 +12,6 @@
 
 #define HOST_OS        "WebAsm"
 #define HOST_OS_CODE    7    /* Change when adding another OS! */
-#define VERSION        "0.1"
 #define CLI        ""            /* Command Line Interpreter */
 #define O_BINARY (0)
 #define PATH_MAX 512

@@ -8,10 +8,9 @@ RUN apt -y install make gcc bison flex libreadline-dev ncurses-dev
 
 WORKDIR /build
 COPY src /build/
-RUN rm -f *.d
-RUN make clean
-RUN make
-RUN make test_build
+# make container prepares build.h on the host. A direct Docker build
+# from a fresh checkout can generate it here as well.
+RUN make all test_build
 
 # ------------------------------------------------------------------------
 # Phase 2: Start a fresh container and copy only the OpenComal binary and

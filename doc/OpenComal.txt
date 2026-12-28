@@ -1533,10 +1533,12 @@ extensions part of OpenComal:
 	SYS <flag>,on|off	Set internal flag
 	SYS(<flag>)		Return status of internal flag
 	SYS$(<flag>)		Return status of internal flag
-	SYS(version)		Returns OpenComal version no.
+	SYS(version)		Return numeric major.minor version
+	SYS(build)		Return executable build number as an integer
 	SYS$(host)		Returns name of OpenComal implementation
 	SYS$(interpreter)	Return interpreter name (opencomalrun, opencomal)
-	SYS$(version)		Return interpreter version
+	SYS$(version)		Return full OpenComal version string
+	SYS$(build)		Return executable build number as a string
 	SYS SYSOUT,"file"	Send all screen output to file "file"
 	SYS SYSIN,"file"	Read all input (incl. commands) from
 				file "file"

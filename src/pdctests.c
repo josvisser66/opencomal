@@ -22,6 +22,7 @@
 #include "pdcext.h"
 #include "pdcmisc.h"
 #include "pdctestmem.h"
+#include "version.h"
 
 #include <errno.h>
 #include <sys/stat.h>
@@ -911,6 +912,11 @@ PUBLIC int main(int argc, char *argv[]) {
     char test_dir_template[] = "/tmp/tmpdir.XXXXXXXX";
     char *test_dir;
     char *input_dir;
+
+    puts(OPENCOMAL_BANNER);
+    if (argc == 2 && !strcmp(argv[1], "--version"))
+        return 0;
+    fflush(stdout);  /* Print once, before any test processes fork. */
 
     if (argc <= 1) {
         fputs("Please provide directory with test programs as an argument\n", stderr);

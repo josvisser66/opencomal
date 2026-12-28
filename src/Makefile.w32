@@ -22,6 +22,8 @@ target:		$(INTERPRETER) $(RUNTIME)
 		@echo $(INTERPRETER) and $(RUNTIME) have been built
 		@ls -l $(INTERPRETER) $(RUNTIME)
 
+pdcmain.obj pdcext.obj: version.h build.h
+
 pdcpars.tab.c:	pdcpars.y
 		bison -vd pdcpars.y
 

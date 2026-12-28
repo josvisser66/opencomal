@@ -10,8 +10,8 @@ structured alternative to early microcomputer BASIC dialects. It keeps
 the approachable, line-oriented style of BASIC while adding procedures,
 functions, structured loops, modules, and stronger program organization.
 
-The current source tree reports version `0.2.12-draft` in
-`src/VERSION`.
+[src/VERSION](src/VERSION) holds the release version. Run
+`bin/opencomal --version` to identify an installed binary.
 
 ## What is included
 
@@ -28,7 +28,7 @@ The current source tree reports version `0.2.12-draft` in
 
 For a native Unix-like build you need:
 
-- `make`
+- GNU Make and Bash
 - a C compiler (`gcc` on Linux, `clang` on macOS)
 - `bison`
 - `flex`
@@ -80,6 +80,34 @@ To remove generated objects, parser output, and binaries:
 ```sh
 make clean
 ```
+
+## Version and build number
+
+Every executable prints its version, build number and platform at startup.
+Use `--version` for a single line of output, even without a terminal or a
+program file. It exits before reading startup files or starting a test.
+
+```sh
+bin/opencomal --version
+bin/opencomalrun --version
+bin/opencomal_tests --version
+```
+
+Edit only [src/VERSION](src/VERSION) to change the release version.
+The first build in a clean checkout starts at 1. GNU Make generates
+`src/build.h` once for the whole build, including parallel builds.
+Source, header, grammar, version or build rule changes trigger a new
+number on the next build. Building another tool from unchanged sources
+reuses the number. A no-op make leaves it alone. A clean rebuild advances
+it because `make clean` removes the header and preserves the local counter
+in `src/.build-number`. Both files are ignored by Git. Numbers are local to
+a checkout and identify the build embedded in each executable.
+
+COMAL programs can use `SYS$(version)` for the full version string,
+`SYS(version)` for the numeric major and minor version, and `SYS(build)`
+or `SYS$(build)` for the build number as an integer or a string.
+Run `make -C src test_version` to check all seven native executables
+and the counter's behavior in a temporary directory.
 
 ## Run the interpreter
 
@@ -196,6 +224,7 @@ Run OpenComal inside the container:
 make run
 ```
 
+`make container` prepares the same build number used by native targets.
 The Dockerfile builds the interpreter in one Ubuntu stage, then copies
 the binaries, samples, selected docs, and default `opencomalrc` into a
 smaller runtime image.
@@ -206,7 +235,9 @@ The actively maintained Unix-like build uses OS-specific glue modules
 for Linux and macOS plus shared POSIX support. Historical support files
 for MS-DOS and Win32 are still present (`src/Makefile.dos`,
 `src/Makefile.w32`, `src/pdcmsdos.c`, `src/pdcwin32.c`), and older port
-files are available under `contrib/`.
+files are available under `contrib/`. Run `make -C src buildinfo` on
+the Unix host before copying sources to a legacy build environment.
+`make -C src dosprep` includes this step.
 
 OpenComal was designed to isolate system-dependent code behind a small
 set of platform entry points. `doc/OpenComal.txt` has more background on

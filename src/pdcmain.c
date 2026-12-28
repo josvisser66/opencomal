@@ -27,21 +27,17 @@ unsigned _stklen = 32768;
 #endif
 
 PUBLIC int main(int argc, char *argv[]) {
+    if (argc == 2 && !strcmp(argv[1], "--version")) {
+        puts(OPENCOMAL_BANNER);
+        return 0;
+    }
+
     sys_init();
     copyright = "(c) Copyright 1992-2026  Jos Visser <josvisser66@gmail.com>";
 
-#if defined(OS_WIN32) || defined(OS_MSDOS)
-    my_printf(MSG_DIALOG, 1,
-          "OpenComal -- A free Comal implementation (version %s; %s)",
-          OPENCOMAL_VERSION,HOST_OS);
-#else
-    my_printf(MSG_DIALOG, 1,
-              "OpenComal -- A free Comal implementation (version %s; %s)",
-              OPENCOMAL_VERSION, HOST_OS);
-#endif
-
+    my_printf(MSG_DIALOG, 1, "OpenComal -- A free Comal implementation");
+    my_printf(MSG_DIALOG, 1, "             Version %s", OPENCOMAL_VERSION_INFO);
     my_printf(MSG_DIALOG, 1, "             %s", copyright);
-    my_printf(MSG_DIALOG, 1, "             Built on %s at approximately %s", __DATE__, __TIME__);
     my_nl(MSG_DIALOG);
     my_printf(MSG_DIALOG, 1, "OpenComal is licensed under the GNU General Public License (GPL) version 2");
     my_printf(MSG_DIALOG, 1, "(The GPL contains a very nice statement on WARRANTY; you might want to read it)");

@@ -1,0 +1,9 @@
+# Keep the build identity, but compile all objects and generated sources on Linux.
+.git
+bin
+src/*.d
+src/*.o
+src/.build-lock
+src/lex.yy.c
+src/pdcpars.tab.*
+src/pdcpars.output

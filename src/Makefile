@@ -12,13 +12,6 @@ BYTECODE_SRC=pdcbyte.c pdcprogram.c pdccomp.c pdcenc.c pdcwire.c pdcdec.c pdcver
 BYTECODE_OBJ=$(BYTECODE_SRC:.c=.o)
 BYTECODE_TEST_OBJ=$(BYTECODE_SRC:.c=_test.o)
 
-SOURCES=lex.yy.c pdccloop.c pdccmd.c pdcenv.c pdcexec.c pdcexp.c pdcext.c \
-	pdcfree.c pdcid.c pdclexs.c pdcwords.c pdclinux.c pdclist.c pdcmain.c pdcmem.c \
-	pdcmisc.c pdcpars.tab.c pdcparss.c pdcprog.c pdcrun.c pdcscan.c \
-	pdcseg.c pdcsqash.c pdcstr.c pdcsym.c pdcval.c pdcmod.c $(BYTECODE_SRC) \
-	pdctests.c
-DEPS=$(SOURCES:.c=.d)
-
 TARG1=../bin/opencomal
 TARG1D=../bin/opencomal_defsys
 OBJ1=pdcpars.tab.o lex.yy.o pdcmain.o pdcmisc.o pdccmd.o  pdclexs.o pdcwords.o \
@@ -72,19 +65,32 @@ endif
 # C compiler
 LDOPTS=-lm $(OSLDOPTS)
 
-.PHONY: all tests test_build test_vm test_clist test_runtime buildinfo dosprep almostclean clean
+.PHONY: all tests test_build test_vm test_clist test_runtime test_version buildinfo dosprep almostclean clean
 
-%.o: %.c
-	$(CC) $(COPTS) -o $@ $<
+all: $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
 
-%.d: %.c pdcpars.tab.h
-	set -e; $(CC) -M $(CPPFLAGS) $< \
-		| sed 's/\($*\)\.o[ :]*/\1.o $@ : /g' > $@; \
-		[ -s $@ ] || $(RM) $@
+# One real prerequisite for the whole build, including stand-alone targets.
+# Exclude generator output so building another tool cannot bump the counter.
+GENERATED=build.h lex.yy.c pdcpars.tab.c pdcpars.tab.h pdcpars.c pdcpars.h pdclex.c
+BUILD_INPUTS=VERSION genversion Makefile $(filter-out $(GENERATED),$(wildcard *.c *.h *.y *.l))
 
-all: buildinfo $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
+buildinfo: build.h
 
-tests: test_vm
+build.h: $(BUILD_INPUTS)
+	./genversion
+
+pdcmain.o pdctests.o pdcext.o: build.h
+$(TARGETS): | ../bin
+
+../bin:
+	mkdir -p $@
+
+# Generate dependencies during compilation. Reading makefiles must never
+# generate a build number (including for make -n or make clean).
+%.o: %.c pdcpars.tab.h
+	$(CC) $(COPTS) -MMD -MP -o $@ $<
+
+tests: test_vm test_version
 	$(TARG3) ../samples/tests
 
 PROMPT_IO_TESTS=end1.lst stop1.lst stop2.lst 'eof()1.lst' random1.lst selin1.lst \
@@ -95,6 +101,9 @@ test_clist: $(TARG1D)
 
 test_runtime: $(TARG1D) $(TARG2D) $(TARG2)
 	python3 test_runtime.py
+
+test_version: $(TARGETS)
+	python3 test_version.py $(TARGETS)
 
 test_vm: test_build test_clist test_runtime
 	$(TARG3) ../samples/tests --diff $(PROMPT_IO_TESTS) recurse.lst run1.lst \
@@ -121,7 +130,7 @@ BENCH_SRC=$(TEST_COMMON:.o=.c) $(BYTECODE_SRC) $(DSYS:.o=.c)
 BENCH_FLAGS=$(filter -DOS_% -I%,$(COPTS)) -O3 -DBC_BENCHMARK
 BENCH_ITERATIONS=5
 
-$(BENCH) $(PROFILER): $(BENCH_SRC) $(wildcard *.h) pdcpars.tab.h Makefile
+$(BENCH) $(PROFILER): $(BENCH_SRC) $(wildcard *.h) pdcpars.tab.h build.h Makefile
 	$(CC) $(BENCH_FLAGS) $(if $(filter $(PROFILER),$@),-DBC_PROFILE) -o $@ $(BENCH_SRC) -lm
 
 .PHONY: bench bench_run profile_vm
@@ -154,29 +163,28 @@ $(TARG2D): $(OBJ2) $(DSYS)
 
 # An allocation can be released by another bytecode component. Instrument
 # all of them together, only for the native test executable.
-$(BYTECODE_TEST_OBJ): %_test.o: %.c pdctestmem.h %.d
-	$(CC) $(COPTS) -DTEST_VM_ALLOCATIONS -include pdctestmem.h -o $@ $<
+$(BYTECODE_TEST_OBJ): %_test.o: %.c pdctestmem.h pdcpars.tab.h
+	$(CC) $(COPTS) -MMD -MP -DTEST_VM_ALLOCATIONS -include pdctestmem.h -o $@ $<
 
 $(TARG3): $(OBJ3) $(DSYS)
 	$(CC) $(PROFILE) -o $(TARG3) $(OBJ3) $(DSYS) $(LDOPTS)
 
 
-buildinfo:
-	./genversion
-
-pdcpars.tab.c pdcpars.tab.h: pdcpars.y
-	bison -vd pdcpars.y
+# A single bison invocation produces both files under parallel make.
+%.tab.c %.tab.h: %.y
+	bison -vd $<
 
 lex.yy.c: pdclex.l
 	flex pdclex.l
 
 # Run this target before compiling the DOS binary in a dosbox.
-dosprep: pdcpars.tab.c lex.yy.c
+dosprep: pdcpars.tab.c lex.yy.c build.h
 	cp pdcpars.tab.c pdcpars.c
 	cp pdcpars.tab.h pdcpars.h
 	cp lex.yy.c pdclex.c
 
 almostclean:
+	-$(RM) build.h
 	-$(RM) *.o *.obj *.map *.OBJ *~ *.d
 	-$(RM) lex.yy.c pdcpars.tab.* pdcpars.output
 	-$(RM) pdcpars.c pdclex.c pdcpars.h
@@ -185,12 +193,4 @@ clean: almostclean
 	-$(RM) $(TARGETS)
 	-$(RM) ../bin/*.exe ../bin/*.EXE ../bin/*.wasm ../bin/*.data
 
-.c.o:
-	$(CC) $(COPTS) $*.c
-
-ifneq ($(filter clean almostclean,$(MAKECMDGOALS)),)
-else
--include $(DEPS)
-endif
-
-# DO NOT DELETE
+-include $(wildcard *.d)

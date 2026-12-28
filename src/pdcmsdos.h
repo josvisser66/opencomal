@@ -12,7 +12,6 @@
 
 #define HOST_OS        "MsDos"
 #define HOST_OS_CODE    2    /* Change when adding another OS! */
-#define VERSION        "0.1"
 #define CLI        ""            /* Command Line Interpreter */
 
 #define HUGE_POINTER    huge
