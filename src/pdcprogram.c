@@ -14,6 +14,7 @@
 #include "pdcprogram.h"
 #include "pdcexec.h"
 #include "pdcid.h"
+#include "pdcval.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -143,6 +144,31 @@ PRIVATE void resolve_source(struct bc_program *p) {
     }
 }
 
+/* Annotate only straight-line pairs after full verification. Entering at
+ * the second PC still executes that instruction with its ordinary inputs. */
+PRIVATE void prepare_pairs(struct bc_program *p) {
+    unsigned long pc;
+    for (pc = 0; pc < p->nr_code; pc++) {
+        struct bc_instr *op = &p->code[pc];
+        const struct bc_instr *next = op + 1;
+        op->pair = BC_SINGLE;
+        if (pc + 1 == p->nr_code)
+            break;
+        if (op->opcode == BC_OP_PUSH_CONST) {
+            const struct bc_const *c = &p->consts[op->op0];
+            if (c->kind == BC_CONST_INT && next->opcode == BC_OP_ADD)
+                op->pair = BC_ADD_INT;
+            else if (c->kind == BC_CONST_STRING && next->opcode == BC_OP_UNARY_FUNC &&
+                     next->op0 == _ORD) {
+                op->folded = val_ord(p->strings[c->str_idx]);
+                op->pair = BC_LITERAL_ORD;
+            }
+        } else if (op->opcode == BC_OP_TARGET && !op->op1 &&
+                   next->opcode == BC_OP_STORE && op->op0 == next->op0)
+            op->pair = BC_STORE_VAR;
+    }
+}
+
 /* Keep incomplete or rejected programs out of the identifier interner.
  * After publication only reference counts may change. */
 PUBLIC void bc_finish_program(struct bc_program *p, int direct_func) {
@@ -155,7 +181,20 @@ PUBLIC void bc_finish_program(struct bc_program *p, int direct_func) {
         if (p->data[i].entry >= p->routines.items[0].end || p->data[i].line > BC_NONE_IDX)
             run_error(COMPILE_ERR, "Invalid DATA entry");
     bc_verify(p, direct_func);
+    prepare_pairs(p);
     for (i = 0; i < p->nr_ids; i++)
         if (!p->ids[i].id)
             p->ids[i].id = id_search(p->strings[p->ids[i].str_idx]);
+
+    /* Derive storage from the verified signature for both source and
+     * saved programs. Ordinary symbols still control visibility. */
+    for (i = 1; i < p->routines.count; i++) {
+        struct bc_routine *r = &p->routines.items[i];
+        unsigned long j;
+        for (j = 0; j < r->param_count; j++) {
+            struct bc_param *param = &p->routines.params[r->first_param + j];
+            if (param->mode == BC_VALUE && !param->array && p->ids[param->id].id->type != V_STRING)
+                param->slot = ++r->nr_slots;
+        }
+    }
 }

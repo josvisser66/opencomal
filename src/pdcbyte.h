@@ -30,6 +30,8 @@ extern struct bc_run_stats *bytecode_stats;
 /* One benchmark per child. Keep these counters out of timed builds. */
 struct bc_profile {
     unsigned long opcode[256], searches, probes, local_hits, indexes;
+    unsigned long calls, direct, run_allocations, run_bytes;
+    unsigned long int_adds, folded, stores;
 };
 extern struct bc_profile bytecode_profile;
 extern void bytecode_profile_report(void);

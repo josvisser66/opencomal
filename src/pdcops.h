@@ -131,11 +131,19 @@ enum bc_opcode {
 #define BC_ARG_SLICE       4
 #define BC_FILE_SLICE      1
 
+/* Internal specializations only. The original instructions and every PC
+ * remain available for branches, TRACE, suspension and serialization. */
+enum bc_pair { BC_SINGLE, BC_ADD_INT, BC_LITERAL_ORD, BC_STORE_VAR };
+
 struct bc_instr {
     unsigned int opcode;
-    unsigned int arity;
+    unsigned short arity;
+    unsigned short pair;
     unsigned int flags;
-    int line_cmd;  /* LINE statement kind for LINEMAP, separate from operands */
+    union {
+        int line_cmd;          /* LINE statement kind for LINEMAP */
+        unsigned int folded;   /* precomputed literal result */
+    };
     unsigned long op0;
     unsigned long op1;
     unsigned long op2;

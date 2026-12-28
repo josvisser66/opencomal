@@ -1,0 +1,28 @@
+10 // Keep a numeric parameter visible by reference across frame growth.
+20 result#:=0
+30 capture(3,"xy",result#,2.5,4+1)
+40 SYS assert, result#=9, ORD("")=0, ORD("A")=65
+50 TRAP
+60   result#:=1.0E40
+70 HANDLER
+80   SYS assert, ERRLINE=60, result#=9
+90 ENDTRAP
+100 // Exercise paired instructions both before and after an injected escape.
+110 TRAP ESC-
+120 FOR i#:=1 TO 32 DO result#:+1
+130 TRAP ESC+
+140 FOR i#:=1 TO 32 DO result#:+ORD("A")
+150 SYS assert, result#=2121
+160 PRINT "Ok"
+170 PROC capture(n#,text$,REF answer#,x,NAME extra#) CLOSED
+180   descend(n#,80)
+190   SYS assert, n#=4, text$="xy", x+1=3.5, extra#=5
+200   answer#:=n#+extra#
+210 ENDPROC
+220 PROC descend(REF item#,depth#) CLOSED
+230   IF depth#=0 THEN
+240     item#:+1
+250   ELSE
+260     descend(item#,depth#-1)
+270   ENDIF
+280 ENDPROC

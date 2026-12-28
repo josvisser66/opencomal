@@ -45,6 +45,15 @@ extern struct scalar val_convert(struct scalar value, enum VAL_TYPE target, int 
 extern void val_fill_numbers(void *dest, enum VAL_TYPE type, long count, struct scalar value);
 extern int val_truth(struct scalar value);
 
+/* A failed fast addition must still take the floating promotion path. */
+static inline int val_try_add(long a, long b, long *out) {
+    return !__builtin_add_overflow(a, b, out);
+}
+
+static inline long val_ord(const char *text) {
+    return (unsigned char) text[0];
+}
+
 /* The executing engine supplies its DATA cursor status for EOD.
  * Unary calls take one argument except for the optional delay of INKEY$. */
 extern struct scalar val_constant(int op, int eod);

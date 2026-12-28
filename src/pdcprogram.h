@@ -36,6 +36,7 @@ struct bc_routine {
     unsigned long nr_loops;
     unsigned long first_param;
     unsigned long param_count;
+    unsigned long nr_slots;   /* derived after verification */
     unsigned long start;
     unsigned long end;          /* exclusive */
     unsigned long decl_line;
@@ -48,6 +49,7 @@ struct bc_param {
     unsigned long id;
     unsigned int mode;
     unsigned int array;
+    unsigned long slot;       /* one-based numeric value slot, zero otherwise */
 };
 
 struct bc_routine_table {

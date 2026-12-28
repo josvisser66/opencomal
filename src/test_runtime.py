@@ -4,6 +4,7 @@
 import errno
 import os
 from pathlib import Path
+import re
 import select
 import struct
 import subprocess
@@ -226,6 +227,39 @@ def test_keys():
         assert b"poll:00" in screen and b"done" in screen, (args, screen)
 
 
+def test_specializations():
+    # The same RESOLVE must notice a new array after returning from the prompt.
+    compile_program("binding", """10 FOR j#:=1 TO 2 DO
+20   PRINT "pick=",pick#(2)
+30   IF j#=1 THEN STOP
+40 ENDFOR j#
+50 FUNC pick#(n#) CLOSED
+60   RETURN n#+1
+70 ENDFUNC
+""")
+    for run in ['load "binding.sq"\nrun', 'cload "binding.ocb"\ncrun']:
+        output = prompt(run + '\ndim pick#(2)\npick#(2):=41\ncon')
+        assert "Error " not in output and "pick=3\n" in output and "pick=41\n" in output, output
+
+    # TRACE must still observe both original PCs of every specialized pair.
+    compile_program("pairs", """10 TRACE on
+20 x#:=0
+30 x#:+1
+40 n#:=ORD("A")
+50 TRACE off
+60 PRINT x#*100+n#
+""")
+    for ext in [".sq", ".ocb"]:
+        output = invoke(RUN, "pairs" + ext)
+        trace = re.findall(r"BC\s+(\d+):\s+(\w+)", output)
+        pcs = [int(pc) for pc, op in trace]
+        assert pcs and pcs == list(range(pcs[0], pcs[0] + len(pcs))), output
+        ops = " ".join(op for pc, op in trace)
+        assert "PUSH_CONST ADD TARGET STORE" in ops, output
+        assert "PUSH_CONST UNARY_FUNC TARGET STORE" in ops, output
+        assert output.rstrip().endswith("\n165"), output
+
+
 def test_program_reuse():
     original = compile_program("original", '10 PRINT "original"\n')
     replacement = compile_program("replacement", '10 PRINT "replacement"\n')
@@ -396,6 +430,7 @@ if __name__ == "__main__":
         os.environ["HOME"] = work
         test()
         test_program_reuse()
+        test_specializations()
         test_numbers()
         test_random_order()
         test_keys()

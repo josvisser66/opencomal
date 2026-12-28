@@ -99,7 +99,7 @@ test_runtime: $(TARG1D) $(TARG2D) $(TARG2)
 test_vm: test_build test_clist test_runtime
 	$(TARG3) ../samples/tests --diff $(PROMPT_IO_TESTS) recurse.lst run1.lst \
 		ref1.lst ref2.lst name1.lst logop1.lst externa6.lst readslice.lst \
-		targets.lst subbounds.lst foritem.lst ioindex.lst loopstate.lst boundaries.lst values.lst
+		targets.lst subbounds.lst foritem.lst ioindex.lst loopstate.lst boundaries.lst values.lst specialize.lst
 	$(TARG3) ../samples/tests --diff --crun-first $(PROMPT_IO_TESTS)
 	$(TARG3) ../samples/tests --vm-only ../samples/tests/*.lst
 	$(TARG3) ../samples/vm --vm-only deepcalls.lst frames.lst scopes.lst loops.lst \
@@ -107,15 +107,16 @@ test_vm: test_build test_clist test_runtime
 		arguments.lst binderrors.lst delayed.lst deepnames.lst handles.lst signatures.lst bindstop.lst \
 		modules.lst dataexpr.lst segments.lst ioorder.lst targetstop.lst
 	$(TARG3) ../samples/vm --vm-only --reuse modules.lst scopes.lst dataexpr.lst
-	$(TARG3) ../samples/tests --vm-only --reuse recurse.lst externa4.lst values.lst
+	$(TARG3) ../samples/tests --vm-only --reuse recurse.lst externa4.lst values.lst specialize.lst
 	$(TARG3) ../samples/vm --vm-only --check-retained targettrap.lst
 	$(TARG3) ../samples/vm --vm-only --escape suspend.lst poll.lst
+	$(TARG3) ../samples/tests --vm-only --escape specialize.lst
 	$(TARG3) ../samples/bench --vm-only ../samples/bench/*.lst
 
 test_build: $(TARG3)
 
 # Compile directly from source so sanitizer, profile and timing builds never
-# share object files. Only the profile binary counts dispatches and searches.
+# share object files. Only the profile binary collects VM counters.
 BENCH_SRC=$(TEST_COMMON:.o=.c) $(BYTECODE_SRC) $(DSYS:.o=.c)
 BENCH_FLAGS=$(filter -DOS_% -I%,$(COPTS)) -O3 -DBC_BENCHMARK
 BENCH_ITERATIONS=5

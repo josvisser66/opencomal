@@ -861,8 +861,8 @@ PRIVATE void bc_begin_binding(struct bc_vm *vm, struct bc_frame *frame) {
     struct bc_binding *r = frame->routine;
     vm->unit = frame->caller_unit;
     vm->pc = frame->return_pc;
-    frame->env = sym_newenv(r->def->closed || r->def->kind == BC_MODULE, curenv->curenv,
-                            NULL, &r->decl, r->decl.lc.pfrec.id->id_name);
+    frame->env = sym_newenv_slots(r->def->closed || r->def->kind == BC_MODULE, curenv->curenv,
+                                  NULL, &r->decl, r->decl.lc.pfrec.id->id_name, r->def->nr_slots);
     frame->env->lexical = frame->parent;
     frame->env->compiled = r;
     if (r->def->kind == BC_MODULE)
@@ -901,6 +901,7 @@ PRIVATE void bc_link(struct bc_vm *vm) {
 /* With no actuals, RESOLVE completes a load or invokes a routine directly.
  * Otherwise it prepares a binding or index frame for ARG ... CALL. */
 PRIVATE void bc_resolve(struct bc_vm *vm, struct bc_instr op) {
+    struct sym_env *scope = curenv->curenv;
     struct id_rec *id;
     struct sym_item *sym;
     struct sym_env *parent;
@@ -911,7 +912,23 @@ PRIVATE void bc_resolve(struct bc_vm *vm, struct bc_instr op) {
     if (op.op0 >= vm->unit->program->nr_ids)
         run_error(COMPILE_ERR, "Invalid bytecode identifier");
     id = vm->unit->program->ids[op.op0].id;
-    if (kind == BC_FUNC) {
+
+    /* A top-level candidate in a closed scope is definitive only when
+     * no symbol can hide it. Test again at each call, even after STOP.
+     * A collision, alias, STATIC or open scope takes the full lookup. */
+    r = NULL;
+    if (op.op1 && kind != BC_MODULE && !comal_debug &&
+        scope->closed && !scope->aliasenv &&
+        !(scope->occupied_slots & (1u << id->var_slot)) &&
+        !(scope->curproc && scope->curproc->lc.pfrec.staticenv) &&
+        !vm->unit->bindings[op.op1].def->parent) {
+        r = &vm->unit->bindings[op.op1];
+        parent = vm->root;
+#ifdef BC_PROFILE
+        bytecode_profile.direct++;
+#endif
+    }
+    if (!r && kind == BC_FUNC) {
         sym = bc_find_var(id);
         if (sym) {
             struct var_item *var = sym->data.var;
@@ -956,7 +973,8 @@ PRIVATE void bc_resolve(struct bc_vm *vm, struct bc_instr op) {
         }
     }
 
-    r = bc_handle(vm, id, kind, op.op1, &parent);
+    if (!r)
+        r = bc_handle(vm, id, kind, op.op1, &parent);
     if (!r)
         run_error(UNFUNC_ERR, "Unknown identifier %s", id->id_name);
     frame = bc_push_frame(vm, BC_BINDING);
@@ -1136,8 +1154,16 @@ PRIVATE void bc_end_argument(struct bc_vm *vm) {
     } else {
         struct bc_param *param = bc_next_param(vm, frame);
         struct id_rec *id = frame->routine->unit->program->ids[param->id].id;
-        struct var_item *var = var_newvar(id->type, NULL, LONG_MAX);
-        bc_bind(frame, id, S_VAR, var);
+        struct var_item *var;
+        if (param->slot) {
+            var = sym_enter_number(frame->env, id, param->slot - 1);
+            if (!var)
+                run_error(PARM_ERR, "Duplicate parameter %s", id->id_name);
+            frame->bound++;
+        } else {
+            var = var_newvar(id->type, NULL, LONG_MAX);
+            bc_bind(frame, id, S_VAR, var);
+        }
         val_copy(&var->data, value->type == V_STRING ? (void *) value->v.s : &value->v,
                  id->type, value->type);
     }
@@ -1171,6 +1197,9 @@ PRIVATE void bc_call(struct bc_vm *vm) {
     vm->unit = frame->routine->unit;
     vm->pc = frame->routine->def->start;
     vm->call_depth++;
+#ifdef BC_PROFILE
+    bytecode_profile.calls++;
+#endif
     if (bytecode_stats) {
         bytecode_stats->calls++;
         if (vm->call_depth > bytecode_stats->peak_frames)
@@ -1517,6 +1546,30 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 return BC_CHAIN;
 
             case BC_OP_PUSH_CONST:
+                /* Never cross a poll boundary. Charge both instructions,
+                 * and keep normal dispatch for TRACE and overflow. */
+                if (instr.pair && escape_poll && !curenv->trace && !comal_debug) {
+                    if (instr.pair == BC_LITERAL_ORD) {
+                        r = (struct bc_value){.type = V_INT, .v.i = instr.folded};
+                        bc_stack_push(st, r);
+#ifdef BC_PROFILE
+                        bytecode_profile.folded++;
+#endif
+                        escape_poll--;
+                        vm->pc += 2;
+                        break;
+                    }
+                    if (instr.pair == BC_ADD_INT && (tmp = bc_operand(st, 0))->type == V_INT &&
+                        val_try_add(tmp->v.i, consts[instr.op0].ival, &ltmp)) {
+                        tmp->v.i = ltmp;
+#ifdef BC_PROFILE
+                        bytecode_profile.int_adds++;
+#endif
+                        escape_poll--;
+                        vm->pc += 2;
+                        break;
+                    }
+                }
                 r = bc_const_value(consts, nr_consts, strings, instr.op0);
                 bc_stack_push(st, r);
                 vm->pc++;
@@ -1558,7 +1611,17 @@ PRIVATE enum bc_action bc_exec_seq(struct bc_vm *vm, char *filename) {
                 var = bc_lookup_var(&ids[instr.op0], instr.op1 == 0);
                 if (instr.op1)
                     bc_begin_index(vm, var, instr.op1, 0);
-                else {
+                else if (instr.pair == BC_STORE_VAR && escape_poll && !curenv->trace && !comal_debug) {
+                    /* No evaluation separates this target from its store.
+                     * Keep the value on the stack until the store succeeds. */
+                    bc_store_storage(bc_variable(var), bc_operand(st, 0), ids[instr.op0].id);
+                    bc_trim_values(st, st->size - 1);
+#ifdef BC_PROFILE
+                    bytecode_profile.stores++;
+#endif
+                    escape_poll--;
+                    vm->pc += 2;
+                } else {
                     bc_stack_push(st, bc_reference(bc_variable(var)));
                     vm->pc++;
                 }

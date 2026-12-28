@@ -99,6 +99,7 @@ struct sym_item {
     struct sym_item *next;
     struct id_rec *id;
     enum SYM_TYPE symtype;
+    int in_slot;  /* Numeric parameter and symbol share the activation. */
     union {
         void *ptr;
         struct {
@@ -112,17 +113,24 @@ struct sym_item {
 };
 
 
+struct sym_slot {
+    struct sym_item item;
+    struct var_item var;
+};
+
 struct sym_env {
     struct sym_env *prev;       /* dynamic caller, also used by named IMPORT */
     struct sym_env *lexical;    /* enclosing activation for compiled routines */
     struct sym_env *aliasenv;
     int closed;
+    unsigned int occupied_slots;  /* all symbol kinds, including NAME and callbacks */
     struct sym_item *itemroot;
     struct sym_item *local_vars[LOCAL_VAR_SLOTS];
-    char *name;
+    const char *name;  /* interned identifier or literal */
     struct comal_line *curproc;
     struct bc_binding *compiled;
     int level;
+    struct sym_slot slots[];
 };
 
 

@@ -193,12 +193,12 @@ boundary between VM execution and shared runtime services.
 - [x] Reuse unchanged programs across runs. Test invalidation on edits,
   environment changes and replacement, and measure repeated RUN costs.
 
-### 14. Optimize the instruction set
+### 14. Optimize the instruction set (complete)
 
-- [ ] Profile dispatch, lookup, allocation and calls again. Evaluate local
+- [x] Profile dispatch, lookup, allocation and calls again. Evaluate local
   slots, direct calls with proven bindings, typed numeric instructions,
   constant folding and redundant instruction removal.
-- [ ] Retain only measured improvements. Preserve dynamic binding, errors,
+- [x] Retain only measured improvements. Preserve dynamic binding, errors,
   TRACE, interruption and image compatibility.
 
 ### 15. Retire the recursive interpreter
@@ -225,6 +225,64 @@ Update the milestone checkboxes, date, compatibility inventory and newest
 session entry with changes, evidence and the next concrete step.
 
 ## Session log
+
+### 2026-12-28 (Optimizing calls and instruction dispatch)
+
+Milestone 14 is complete. Milestone 12 remains deferred. The profile
+showed that the scalar call benchmark made three symbol searches and
+four RUN_POOL allocations per call. The [VM](../src/pdcvm.c) now checks
+whether a verified top-level routine can be used directly at each
+RESOLVE. A possible shadowing binding always goes through full lookup.
+The [symbol environment](../src/pdcsym.c) holds numeric value parameters
+and their symbols in the same allocation and borrows its interned name.
+
+[Program preparation](../src/pdcprogram.c) also marks adjacent instruction
+pairs after verification. The VM can add an integer literal with checked
+overflow, fold ORD of a literal string and store without pushing a
+temporary reference. Ordinary execution handles promotion, TRACE and
+interrupt boundaries. All PCs and the OCB1 1.7 encoding stay unchanged.
+A separate shortcut for copying same-type numeric values showed no
+consistent improvement and was dropped.
+
+Median CRUN times in milliseconds on macOS with Clang -O3, measured
+with `make -C src bench BENCH_ITERATIONS=11` in both revisions. Counts
+come from separate `make -C src profile_vm` runs. For the baseline,
+the allocation and call counters were added to 1a44f62.
+
+| Workload | Before (ms) | After (ms) | Dispatches before | Dispatches after |
+| --- | ---: | ---: | ---: | ---: |
+| calls | 71.586 | 38.433 | 2,800,022 | 2,406,271 |
+| indexed | 46.301 | 41.873 | 3,510,531 | 3,018,342 |
+| intloop | 61.916 | 46.618 | 7,000,025 | 5,031,274 |
+| bigstr | 60.287 | 47.268 | 3,932,516 | 3,670,336 |
+
+All 200,000 scalar calls used direct resolution. Searches fell from
+600,002 to 2 and RUN_POOL allocations from 800,006 to 200,005. In
+bigstr, 262,144 folded ORD calls helped cut allocations from 262,215
+to 70. These are workload measurements. A different identifier mix
+or an OPEN scope can require more lookups.
+
+The median cost of repeated RUN was 3.42 microseconds for recurse,
+9.93 for loopstate and 21.56 for values. These measurements used
+`make -C src bench_run BENCH_ITERATIONS=7`.
+
+- macOS and Linux passed 118 ordinary tests and 143 distinct strict
+  saved-image programs. All 118 differential comparisons matched in
+  both orders with no skips. Seven reuse tests passed. The new
+  [specialization test](../samples/tests/specialize.lst) also ran with
+  an injected escape. It keeps a REF to a numeric parameter across
+  frame growth and checks a trapped conversion. Command-loop tests
+  check a new binding after STOP and the original instruction trace.
+- The macOS build passed two more full passes under AddressSanitizer
+  and UndefinedBehaviorSanitizer. Linux passed the GCC -O2 suite with
+  UndefinedBehaviorSanitizer and focused tests with both sanitizers.
+  All 38 malformed images were rejected. CSAVE, CLOAD, CLIST and CSAVE
+  produced identical bytes for 160 programs across platforms. All 159
+  pre-existing images still match milestone 13.
+
+Next, preserve a reproducible reference build and independent transcripts
+for milestone 15. The interactive paths deferred in milestone 12 still
+need coverage and a replacement before retiring the recursive engine.
 
 ### 2026-12-28 (Reusable executable programs)
 

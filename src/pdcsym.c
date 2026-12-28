@@ -24,8 +24,19 @@
 
 PUBLIC struct sym_env *sym_newenv(int closed, struct sym_env *prev,
                                   struct sym_env *alias,
-                                  struct comal_line *curproc, char *name) {
-    struct sym_env *work = GETCORE(RUN_POOL, struct sym_env);
+                                  struct comal_line *curproc, const char *name) {
+    return sym_newenv_slots(closed, prev, alias, curproc, name, 0);
+}
+
+/* The VM may grow its frame vector while a parameter is visible through
+ * REF, IMPORT, NAME or the prompt. Keep the slots in the stable environment. */
+PUBLIC struct sym_env *sym_newenv_slots(int closed, struct sym_env *prev, struct sym_env *alias,
+                                        struct comal_line *curproc, const char *name,
+                                        unsigned long slots) {
+    struct sym_env *work;
+    if (slots > (MEM_MAX_PAYLOAD - sizeof(*work)) / sizeof(struct sym_slot))
+        run_error(MEM_ERR, "Too many parameter slots");
+    work = mem_alloc(RUN_POOL, sizeof(*work) + slots * sizeof(struct sym_slot));
 
     if (comal_debug) {
         my_printf(MSG_DEBUG, 0,
@@ -40,8 +51,9 @@ PUBLIC struct sym_env *sym_newenv(int closed, struct sym_env *prev,
     work->aliasenv = alias;
     work->closed = closed;
     work->itemroot = NULL;
+    work->occupied_slots = 0;
     memset(work->local_vars, 0, sizeof(work->local_vars));
-    work->name = my_strdup(RUN_POOL, name);
+    work->name = name;
     work->curproc = curproc;
 
     return work;
@@ -80,8 +92,8 @@ PUBLIC struct sym_env *sym_newvarenv(struct sym_env *env) {
 }
 
 
-PUBLIC struct sym_item *sym_enter(struct sym_env *env, struct id_rec *id,
-                                  enum SYM_TYPE type, void *ptr) {
+PRIVATE struct sym_item *enter_symbol(struct sym_env *env, struct id_rec *id,
+                                      enum SYM_TYPE type, void *ptr, struct sym_item *slot) {
     struct sym_item *work = env->itemroot;
 
     if (comal_debug)
@@ -101,7 +113,8 @@ PUBLIC struct sym_item *sym_enter(struct sym_env *env, struct id_rec *id,
         return NULL;
     }
 
-    work = GETCORE(RUN_POOL, struct sym_item);
+    work = slot ? slot : GETCORE(RUN_POOL, struct sym_item);
+    work->in_slot = slot != NULL;
     work->id = id;
     work->symtype = type;
     if (type == S_PROCVAR || type == S_FUNCVAR) {
@@ -113,10 +126,24 @@ PUBLIC struct sym_item *sym_enter(struct sym_env *env, struct id_rec *id,
 
     work->next = env->itemroot;
     env->itemroot = work;
+    env->occupied_slots |= 1u << id->var_slot;
     if (type == S_VAR && !env->aliasenv)
         env->local_vars[id->var_slot] = work;
 
     return work;
+}
+
+
+PUBLIC struct sym_item *sym_enter(struct sym_env *env, struct id_rec *id,
+                                  enum SYM_TYPE type, void *ptr) {
+    return enter_symbol(env, id, type, ptr, NULL);
+}
+
+PUBLIC struct var_item *sym_enter_number(struct sym_env *env, struct id_rec *id,
+                                         unsigned long slot) {
+    struct sym_slot *s = &env->slots[slot];
+    s->var = (struct var_item){.type = id->type, .strlen = LONG_MAX};
+    return enter_symbol(env, id, S_VAR, &s->var, &s->item) ? &s->var : NULL;
 }
 
 
@@ -229,6 +256,8 @@ PRIVATE struct sym_item *free_symitem(struct sym_item *item) {
     if (comal_debug)
         my_printf(MSG_DEBUG, 1, "Free item %s", item->id->id_name);
 
+    if (item->in_slot)
+        return next;
     switch (item->symtype) {
         case S_PROCVAR:
         case S_FUNCVAR:
@@ -264,7 +293,6 @@ PUBLIC struct sym_env *sym_freeenv(struct sym_env *env, int recur) {
         while (work)
             work = free_symitem(work);
 
-        mem_free(env->name);
         env = (struct sym_env *) mem_free(env);
     } while (env && recur);
 

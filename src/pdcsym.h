@@ -12,9 +12,15 @@
 
 #define ROOTENV        sym_newenv(1,NULL,NULL, NULL,"_program")
 
-extern struct sym_env *sym_newenv(int closed, struct sym_env *prev,
-                                  struct sym_env *alias, struct
-                                          comal_line *curproc, char *name);
+extern struct sym_env *sym_newenv(int closed, struct sym_env *prev, struct sym_env *alias,
+                                  struct comal_line *curproc, const char *name);
+
+extern struct sym_env *sym_newenv_slots(int closed, struct sym_env *prev, struct sym_env *alias,
+                                        struct comal_line *curproc, const char *name,
+                                        unsigned long slots);
+
+extern struct var_item *sym_enter_number(struct sym_env *env, struct id_rec *id,
+                                         unsigned long slot);
 
 extern struct sym_env *search_env(char *name, struct sym_env *start);
 

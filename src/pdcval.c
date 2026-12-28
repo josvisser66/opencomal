@@ -187,7 +187,7 @@ PUBLIC int val_compare(int op, struct scalar a, struct scalar b) {
  * floating operation handles overflow and non-integral quotients. */
 PRIVATE int integer_result(int op, long a, long b, long *out) {
     switch (op) {
-        case plusSYM: return !__builtin_add_overflow(a, b, out);
+        case plusSYM: return val_try_add(a, b, out);
         case minusSYM: return !__builtin_sub_overflow(a, b, out);
         case timesSYM: return !__builtin_mul_overflow(a, b, out);
         case divideSYM:
@@ -426,7 +426,7 @@ PUBLIC struct scalar val_unary(int op, struct scalar arg) {
         case _ORD:
             if (arg.type != V_STRING)
                 run_error(TYPE_ERR, "String expected for ORD");
-            return (struct scalar){V_INT, .i = (unsigned char) arg.s->s[0]};
+            return (struct scalar){V_INT, .i = val_ord(arg.s->s)};
         case _LEN:
             if (arg.type != V_STRING)
                 run_error(TYPE_ERR, "String expected for LEN");

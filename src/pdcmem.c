@@ -11,6 +11,7 @@
 /* OpenComal Memory Management */
 
 #include "pdcglob.h"
+#include "pdcbyte.h"
 #include "pdcexec.h"
 #include "pdcmisc.h"
 
@@ -147,6 +148,12 @@ PUBLIC void *mem_alloc_private(struct mem_pool *pool, long size) {
     if (!p)
         mem_error("allocating", size);
 
+#ifdef BC_PROFILE
+    if (pool == &mem_pool[RUN_POOL]) {
+        bytecode_profile.run_allocations++;
+        bytecode_profile.run_bytes += size;
+    }
+#endif
     p->marker = MEM_MARKER;
     p->pool = pool;
     p->next = pool->root;

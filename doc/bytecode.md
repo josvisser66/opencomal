@@ -214,7 +214,7 @@ partway through an argument and lets a trap discard a partially bound call.
    RET_VALUE also converts the result and puts it on the caller's stack.
    Falling through ENDFUNC raises NORETURN_ERR.
 
-Direct calls find their lexical parent by walking the evaluation
+Nested calls find their lexical parent by walking the evaluation
 environment's lexical chain to the enclosing declaration. Forwarding a
 routine handle preserves the captured activation even if its enclosing
 routine recurses. The dynamic caller remains available through `prev`.
@@ -230,6 +230,43 @@ that slot in the declaring environment. The VM checks the identifier
 itself before using the entry. A collision, an alias environment or a
 nonlocal lookup uses the regular symbol search. No cached binding
 outlives its activation. Debug mode retains the full search trace.
+
+### Specializations after verification
+
+The compiler and CLOAD run the same preparation pass in
+[pdcprogram.c](../src/pdcprogram.c). The resulting metadata belongs to
+the verified program. OCB1, CLIST, branch targets and saved PCs retain
+the original instruction sequence.
+
+Each numeric scalar value parameter gets a slot in the callee's symbol
+environment. The slot holds the variable and its symbol in the same
+allocation as the environment. The VM enters it as each argument finishes.
+Its address stays valid across frame stack growth, including when a REF,
+NAME or IMPORT refers to it. Other parameter modes use ordinary bindings.
+
+RESOLVE can go directly to a verified top-level routine in a CLOSED
+scope. Each environment records occupied identifier slots for *all*
+symbol kinds. A clear bit rules out a local variable, NAME or callback
+with that identifier. A set bit, even from a collision, requires the
+normal lookup. Aliases, STATIC storage, OPEN scopes and debug logging
+also take the normal path. RESOLVE repeats the check on every execution
+so a definition entered during STOP is visible after CON.
+
+The dispatcher can execute three adjacent instruction pairs in one step.
+
+- PUSH_CONST followed by ADD can add an integer literal directly to an
+  integer operand. Overflow or a different type uses ordinary arithmetic,
+  including promotion to floating point.
+- PUSH_CONST followed by ORD on a string literal pushes the precomputed
+  first byte, including zero for the empty string.
+- An unindexed TARGET immediately followed by STORE for the same name
+  skips the temporary reference on the stack. It still uses the ordinary
+  lookup and checked store. The value stays on the stack until success.
+
+TRACE and debug mode dispatch the original instructions individually.
+Each pair uses two instructions of the interrupt budget. When a poll
+falls between them, the dispatcher runs them separately, so suspension
+and resumption can still occur at the second PC.
 
 ### Storage references and FOR
 
@@ -575,7 +612,11 @@ Each child loads the fixture once, runs it once to warm up, then times
 median batch time per run. Output goes to the null device. This measures
 the default VM path, including per-run setup, execution and cleanup.
 
-The profile counts dispatched instructions by opcode, calls to `sym_search`,
-symbols examined by lookup, local variable hits and BC_INDEX frames
-during CRUN. The [implementation plan](bytecode_full_implementation_plan.md)
-records the measurements for milestone 7.
+During CRUN the profile counts dispatches by opcode, symbol searches,
+symbols examined, local variable hits and BC_INDEX frames. It also counts
+routine entries, direct resolutions and each kind of paired execution.
+A pair counts as one dispatch at its first opcode. `run_allocations` and
+`run_bytes` give the count and total requested payload of RUN_POOL
+allocations over the run. They exclude allocator overhead and do not
+measure peak memory. The [implementation plan](bytecode_full_implementation_plan.md)
+records the measurements for milestones 7 and 14.

@@ -69,6 +69,11 @@ PUBLIC void bytecode_profile_report(void) {
     printf("VM dispatches=%lu searches=%lu symbols_examined=%lu local_hits=%lu index_frames=%lu\n",
            total, bytecode_profile.searches, bytecode_profile.probes,
            bytecode_profile.local_hits, bytecode_profile.indexes);
+    printf("VM calls=%lu direct=%lu run_allocations=%lu run_bytes=%lu\n",
+           bytecode_profile.calls, bytecode_profile.direct,
+           bytecode_profile.run_allocations, bytecode_profile.run_bytes);
+    printf("VM int_adds=%lu folded=%lu stores=%lu\n",
+           bytecode_profile.int_adds, bytecode_profile.folded, bytecode_profile.stores);
     for (i = 0; i < 256; i++)
         if (bytecode_profile.opcode[i])
             printf("  %-16s %lu\n", bc_opcode_name(i), bytecode_profile.opcode[i]);

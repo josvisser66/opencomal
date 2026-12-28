@@ -7,6 +7,9 @@ initializers, local and exported routines, external segments, callbacks
 and delayed expressions. RESOLVE chooses the binding before the first
 argument runs. The signature selects value, REF, NAME, PROC or FUNC
 binding. A routine handle captures the code unit and lexical parent.
+Numeric scalar value parameters share storage with the activation.
+A verified top-level routine can bypass lookup only when the current
+scope rules out shadowing at that call.
 
 The VM owns branches, loops, calls, returns, TRAP, RETRY, EXIT and
 interruption. STOP and escape preserve the execution for CON. END and
@@ -36,6 +39,11 @@ READ, WRITE and file operations in evaluation order. Shared C services
 operate on values, variables, files and system state. The statement and
 expression reference tables and the EXEC_CALL, EXPR_NATIVE and PRINT_STMT
 instructions have been removed.
+
+After verification, the VM can pair an integer literal and ADD, fold ORD
+of a literal string and combine a bare TARGET with its STORE. TRACE and
+interrupt boundaries retain the individual instructions. See the
+[runtime guide](bytecode.md#specializations-after-verification).
 
 ## Source and file dependencies
 
@@ -80,17 +88,21 @@ allocation counts, balanced stacks and fresh external linkage.
 `make -C src test_clist` checks the listing of the recursive factorial
 example and compares CSAVE bytes before and after CLIST. Use
 `make -C src bench` for optimized timings and `make -C src profile_vm`
-for instruction and symbol lookup counts.
+for dispatch, lookup, call and RUN_POOL allocation counts.
 
-All 117 programs in samples/tests run under `--diff-all`. Each engine
+All 118 programs in samples/tests run under `--diff-all`. Each engine
 gets a fresh process and copies of the same programs and libraries.
 `make -C src test_vm` checks the prompt and file tests in both execution
 orders. Expected transcripts cover END, STOP, CON, file operations,
 recursive factorial, arithmetic, string results and errors at their source
 lines. [values.lst](../samples/tests/values.lst) checks scalar result
 types, conversions, built-ins, substring changes and trapped errors
-against [expected output](../samples/tests/values.expected). The launcher
-tests independently compute expected results for the host integer range,
+against [expected output](../samples/tests/values.expected).
+[specialize.lst](../samples/tests/specialize.lst) passes a numeric parameter
+through 80 recursive REF calls, traps a failed assignment and exercises
+instruction pairs across an injected escape. The command loop tests
+check shadowing after STOP and the instruction trace of each pair.
+The launcher tests compute expected results for the host integer range,
 compare nested and failing RND bounds, and poll KEY$ and INKEY$ on both
 the headless system and a pseudo-terminal. They also check saved-image
 round trips for all 16 programs in samples/examples and for
