@@ -19,5 +19,4 @@
 #define SYS_PI            (acos(-1))
 #define DEFAULT_STRLEN        (LONG_MAX)
 #define DEFAULT_DIMBOTTOM    (1)
-#define SQASH_BUFSIZE        (32767)    /* For save/load buffer */
 #define TEXT_BUFSIZE        (32767)    /* For list/enter buffer */

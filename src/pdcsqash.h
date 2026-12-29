@@ -8,39 +8,23 @@
  * License. See doc/LICENSE for more information.
  */
 
-/* OpenComal line squashing functions for save/load purposes header file */
+/* Internal codec interface. SQ_* values belong to the native legacy reader. */
+#ifndef PDCSQASH_H
+#define PDCSQASH_H
 
-#define SQ_COPYRIGHT_MSG    "OpenComal (c) Copyright 1992-2026 Jos Visser"
-#define SQ_VERSION        0x1256
-#define SQ_MARKER        "SqAsH"
+#include "pdcsave.h"
 
-/* The sqash items */
+#define SOURCE_MAGIC "OCS1"
+struct source_blob {
+    unsigned char *data;
+    size_t size;
+};
 
-#define SQ_ERROR        0
-#define SQ_STRING        1
-#define SQ_LINE            2
-#define SQ_INT            3
-#define SQ_DOUBLE        4
-#define SQ_EMPTYSTRING        5
-#define SQ_EXPLIST        6
-#define SQ_EMPTYEXP        7
-#define SQ_EXP            8
-#define SQ_EMPTYTWOEXP        9
-#define SQ_EMPTYLINE        10
-#define SQ_1DIMENSION        11
-#define SQ_MODIFIER        12
-#define SQ_1PARM        13
-#define SQ_ENDEXPLIST        14
-#define SQ_ID            15
-#define SQ_CONTROL        16
-#define SQ_REM            17
-#define SQ_LD            18
-#define SQ_NOEXTERNAL        19
-#define SQ_ONETWOEXP        20
-#define SQ_TWOEXP        21
-#define SQ_IDLIST        22
-#define SQ_ENDIDLIST        23
+extern struct source_blob source_encode(struct mem_pool *scratch, struct comal_line *root,
+                                        int obfuscate);
+extern void source_decode(struct saved_program *program, struct mem_pool *scratch,
+                          struct source_blob file);
+extern unsigned int source_wire_sym(int sym);
+extern int source_read_sym(unsigned int code);
 
-extern void sqash_2file(char *fname);
-
-extern struct comal_line *expand_fromfile(char *fname);
+#endif

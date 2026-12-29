@@ -302,7 +302,10 @@ PUBLIC void mem_freepool_private(struct mem_pool *pool) {
 
 
 PUBLIC void mem_shiftmem(unsigned _frompool, struct mem_pool *topool) {
-    struct mem_pool *frompool = &mem_pool[_frompool];
+    mem_merge(&mem_pool[_frompool], topool);
+}
+
+PUBLIC void mem_merge(struct mem_pool *frompool, struct mem_pool *topool) {
     struct mem_block *work = frompool->root;
 
     if (comal_debug)

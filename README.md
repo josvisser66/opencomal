@@ -149,6 +149,21 @@ Run the saved program with the runtime executable:
 bin/opencomalrun first.cml
 ```
 
+`SAVE` writes a portable, editable OCS1 program. It preserves line numbers,
+comments and literals, including in unfinished programs. Use `LIST` and
+`ENTER` to exchange plain text.
+
+`LOAD` also reads compatible native SqAsH files. To keep a copy for an
+older interpreter, use a different filename when you save the converted
+program. A bare `SAVE` replaces the file you loaded.
+
+```text
+$ load "old.sq"
+$ save "converted.cml"
+```
+
+See [the save format](doc/save_format.md) for compatibility, layout and tests.
+
 ## Running compiled programs
 
 `RUN` and `opencomalrun` use the stack VM by default. Existing saved
@@ -170,10 +185,11 @@ Both forms of loading preserve editable source. If the file cannot be
 loaded, nothing runs and the previously installed program stays available.
 
 Run the same image from the shell with `bin/opencomalrun first.ocb`.
-Use `--bytecode` for other file extensions. RUN prefers editable
-source and reuses compiled code until the source changes or the installed
-program is replaced. Each run starts with fresh variables and module
-state.
+The launcher identifies editable and compiled programs by their contents,
+regardless of filename. Use `--bytecode` to require a compiled image.
+`RUN` prefers editable source and reuses compiled code until the source
+changes or the installed program is replaced. Each run starts with fresh
+variables and module state.
 
 `CSAVE` writes compact OCB1 1.8 files. Runtime errors still report COMAL
 line numbers. To include the formatted statements in diagnostics, use

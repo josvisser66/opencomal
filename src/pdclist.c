@@ -14,42 +14,54 @@
 #include "pdclexs.h"
 #include "pdcparss.h"
 #include "pdcmisc.h"
+#include "pdcexec.h"
+
+/* A decoded line can expand during formatting, particularly when several
+ * references share a long dictionary entry. Bound all writes to the editor
+ * and compiler's line buffer, including the final terminator. */
+struct listing {
+    char *pos, *end;
+};
 
 PUBLIC int show_exec = 0;
 
-PRIVATE void list_horse(char **buf, struct comal_line *line);
+PRIVATE void list_horse(struct listing *buf, struct comal_line *line);
 
-PRIVATE void list_explist(char **buf, struct exp_list *exproot, int parens);
+PRIVATE void list_explist(struct listing *buf, struct exp_list *exproot, int parens);
 
-PUBLIC void list_exp(char **buf, struct expression *exp);
+PRIVATE void list_exp(struct listing *buf, struct expression *exp);
 
-PRIVATE void list_char(char **buf, char c);
+PRIVATE void list_char(struct listing *buf, char c);
 
 
-PRIVATE void list_text(char **buf, char *txt) {
-    strcpy(*buf, txt);
-    (*buf) += strlen(txt);
+PRIVATE void list_text(struct listing *buf, char *txt) {
+    size_t len = strlen(txt);
+    if (len > (size_t)(buf->end - buf->pos))
+        run_error(CMD_ERR, "Formatted program line too long");
+    memcpy(buf->pos, txt, len);
+    buf->pos += len;
 }
 
 
-PRIVATE void list_sym(char **buf, int sym) {
+PRIVATE void list_sym(struct listing *buf, int sym) {
     list_text(buf, lex_sym(sym));
 }
 
 
-PRIVATE void list_symsp(char **buf, int sym) {
+PRIVATE void list_symsp(struct listing *buf, int sym) {
     list_sym(buf, sym);
     list_char(buf, ' ');
 }
 
 
-PRIVATE void list_char(char **buf, char c) {
-    **buf = c;
-    (*buf)++;
+PRIVATE void list_char(struct listing *buf, char c) {
+    if (buf->pos == buf->end)
+        run_error(CMD_ERR, "Formatted program line too long");
+    *buf->pos++ = c;
 }
 
 
-PRIVATE void list_comma(char **buf, int *first, char c) {
+PRIVATE void list_comma(struct listing *buf, int *first, char c) {
     if (!*first) {
         list_char(buf, c);
         list_char(buf, ' ');
@@ -58,7 +70,7 @@ PRIVATE void list_comma(char **buf, int *first, char c) {
 }
 
 
-PRIVATE void list_string(char **buf, char str[]) {
+PRIVATE void list_string(struct listing *buf, char str[]) {
     int i;
     char c;
 
@@ -101,7 +113,7 @@ PRIVATE void list_string(char **buf, char str[]) {
     list_char(buf, '"');
 }
 
-PRIVATE void list_idlist(char **buf, struct id_list *root) {
+PRIVATE void list_idlist(struct listing *buf, struct id_list *root) {
     int first = 1;
 
     if (!root)
@@ -114,29 +126,44 @@ PRIVATE void list_idlist(char **buf, struct id_list *root) {
     }
 }
 
-PRIVATE void list_twoexp(char **buf, struct two_exp *twoexp, char
-*inter, int compuls) {
-    /*
-     * This case is used in substring expressions like
-     * a$(:n#:)
-     */
-    if (twoexp->exp1 && twoexp->exp1 == twoexp->exp2) {
+PRIVATE void list_twoexp(struct listing *buf, struct two_exp *twoexp, char *inter, int compuls) {
+    list_exp(buf, twoexp->exp1);
+    if (compuls || (twoexp->exp1 && twoexp->exp2))
         list_text(buf, inter);
-        list_exp(buf, twoexp->exp1);
-        list_text(buf, inter);
-    } else {
-        if (twoexp->exp1)
-            list_exp(buf, twoexp->exp1);
+    list_exp(buf, twoexp->exp2);
+}
 
-        if (compuls || (twoexp->exp1 && twoexp->exp2))
-            list_text(buf, inter);
+PRIVATE void list_colon_bound(struct listing *buf, struct expression *bound) {
+    list_char(buf, ':');
+    if (!bound)
+        return;
 
-        if (twoexp->exp2)
-            list_exp(buf, twoexp->exp2);
+    char *start = buf->pos;
+    list_exp(buf, bound);
+    /* A signed numexp needs a space to avoid the :- and :+ tokens.
+     * An original :- has the minus outside the numexp and must stay
+     * joined, since it negates the entire bound. */
+    if (bound->optype == T_EXP_IS_NUM && (*start == '-' || *start == '+')) {
+        size_t len = buf->pos - start;
+        list_char(buf, ' ');
+        memmove(start + 1, start, len);
+        *start = ' ';
     }
 }
 
-PRIVATE void list_gets(char **buf, struct expression *exp) {
+PRIVATE void list_substring(struct listing *buf, struct two_exp *bounds) {
+    list_char(buf, '(');
+    if (bounds->exp1 && bounds->exp1 == bounds->exp2) {
+        list_colon_bound(buf, bounds->exp1);
+        list_char(buf, ':');
+    } else {
+        list_exp(buf, bounds->exp1);
+        list_colon_bound(buf, bounds->exp2);
+    }
+    list_char(buf, ')');
+}
+
+PRIVATE void list_gets(struct listing *buf, struct expression *exp) {
     list_sym(buf, getSYM);
     list_char(buf, '(');
     list_exp(buf, exp->e.twoexp.exp1);
@@ -145,7 +172,7 @@ PRIVATE void list_gets(char **buf, struct expression *exp) {
     list_char(buf, ')');
 }
 
-PRIVATE void list_rnd(char **buf, struct expression *exp) {
+PRIVATE void list_rnd(struct listing *buf, struct expression *exp) {
     list_sym(buf, rndSYM);
 
     if (exp->e.twoexp.exp1 || exp->e.twoexp.exp2) {
@@ -164,7 +191,7 @@ PRIVATE void list_rnd(char **buf, struct expression *exp) {
 }
 
 
-PUBLIC void list_exp(char **buf, struct expression *exp) {
+PRIVATE void list_exp(struct listing *buf, struct expression *exp) {
     char cvtbuf[64];
 
     if (!exp)
@@ -222,9 +249,7 @@ PUBLIC void list_exp(char **buf, struct expression *exp) {
 
         case T_SUBSTR:
             list_exp(buf, exp->e.expsubstr.exp);
-            list_char(buf, '(');
-            list_twoexp(buf, &exp->e.expsubstr.twoexp, ":", 1);
-            list_char(buf, ')');
+            list_substring(buf, &exp->e.expsubstr.twoexp);
             break;
 
         case T_ID:
@@ -242,11 +267,8 @@ PUBLIC void list_exp(char **buf, struct expression *exp) {
             list_text(buf, exp->e.expsid.id->id_name);
             list_explist(buf, exp->e.expsid.exproot, 1);
 
-            if (exp->e.expsid.twoexp) {
-                list_char(buf, '(');
-                list_twoexp(buf, exp->e.expsid.twoexp, ":", 1);
-                list_char(buf, ')');
-            }
+            if (exp->e.expsid.twoexp)
+                list_substring(buf, exp->e.expsid.twoexp);
 
             break;
 
@@ -261,13 +283,13 @@ PUBLIC void list_exp(char **buf, struct expression *exp) {
 }
 
 
-PRIVATE void list_expsp(char **buf, struct expression *exp) {
+PRIVATE void list_expsp(struct listing *buf, struct expression *exp) {
     list_exp(buf, exp);
     list_char(buf, ' ');
 }
 
 
-PRIVATE void list_explist(char **buf, struct exp_list *exproot, int parens) {
+PRIVATE void list_explist(struct listing *buf, struct exp_list *exproot, int parens) {
     int first = 1;
 
     if (!exproot)
@@ -287,7 +309,7 @@ PRIVATE void list_explist(char **buf, struct exp_list *exproot, int parens) {
 }
 
 
-PRIVATE void list_repeat(char **buf, struct comal_line *line) {
+PRIVATE void list_repeat(struct listing *buf, struct comal_line *line) {
     if (line->lc.ifwhilerec.exp) {
         list_symsp(buf, line->cmd);
 
@@ -302,7 +324,7 @@ PRIVATE void list_repeat(char **buf, struct comal_line *line) {
         list_sym(buf, line->cmd);
 }
 
-PRIVATE void list_ifwhile(char **buf, int thendosym, struct comal_line
+PRIVATE void list_ifwhile(struct listing *buf, int thendosym, struct comal_line
 *line) {
     list_symsp(buf, line->cmd);
     list_expsp(buf, line->lc.ifwhilerec.exp);
@@ -315,7 +337,7 @@ PRIVATE void list_ifwhile(char **buf, int thendosym, struct comal_line
 }
 
 
-PRIVATE void list_dim(char **buf, struct comal_line *line) {
+PRIVATE void list_dim(struct listing *buf, struct comal_line *line) {
     struct dim_list *work = line->lc.dimroot;
     int first = 1;
 
@@ -336,10 +358,9 @@ PRIVATE void list_dim(char **buf, struct comal_line *line) {
 
                 if (work2->bottom) {
                     list_exp(buf, work2->bottom);
-                    list_char(buf, ':');
-                }
-
-                list_exp(buf, work2->top);
+                    list_colon_bound(buf, work2->top);
+                } else
+                    list_exp(buf, work2->top);
 
                 work2 = work2->next;
             }
@@ -358,14 +379,14 @@ PRIVATE void list_dim(char **buf, struct comal_line *line) {
 }
 
 
-PRIVATE void list_file(char **buf, struct two_exp *twoexp) {
+PRIVATE void list_file(struct listing *buf, struct two_exp *twoexp) {
     list_symsp(buf, fileSYM);
     list_twoexp(buf, twoexp, ",", 0);
     list_text(buf, ": ");
 }
 
 
-PRIVATE void list_for(char **buf, struct comal_line *line) {
+PRIVATE void list_for(struct listing *buf, struct comal_line *line) {
     struct for_rec *f = &line->lc.forrec;
 
     list_symsp(buf, line->cmd);
@@ -389,7 +410,7 @@ PRIVATE void list_for(char **buf, struct comal_line *line) {
 }
 
 
-PRIVATE void list_input(char **buf, struct comal_line *line) {
+PRIVATE void list_input(struct listing *buf, struct comal_line *line) {
     struct input_rec *i = &line->lc.inputrec;
 
     list_symsp(buf, line->cmd);
@@ -413,7 +434,7 @@ PRIVATE void list_input(char **buf, struct comal_line *line) {
 }
 
 
-PRIVATE void list_printlist(char **buf, struct print_list *printroot) {
+PRIVATE void list_printlist(struct listing *buf, struct print_list *printroot) {
     while (printroot) {
         if (printroot->pr_sep)
             list_sym(buf, printroot->pr_sep);
@@ -424,7 +445,7 @@ PRIVATE void list_printlist(char **buf, struct print_list *printroot) {
 }
 
 
-PRIVATE void list_print(char **buf, struct comal_line *line) {
+PRIVATE void list_print(struct listing *buf, struct comal_line *line) {
     struct print_rec *p = &line->lc.printrec;
 
     list_symsp(buf, line->cmd);
@@ -452,7 +473,7 @@ PRIVATE void list_print(char **buf, struct comal_line *line) {
 }
 
 
-PRIVATE void list_assign(char **buf, struct comal_line *line) {
+PRIVATE void list_assign(struct listing *buf, struct comal_line *line) {
     struct assign_list *work = line->lc.assignroot;
     int first = 1;
 
@@ -466,7 +487,7 @@ PRIVATE void list_assign(char **buf, struct comal_line *line) {
 }
 
 
-PRIVATE void list_parms(char **buf, struct parm_list *root) {
+PRIVATE void list_parms(struct listing *buf, struct parm_list *root) {
     int first = 1;
 
     if (!root)
@@ -492,7 +513,7 @@ PRIVATE void list_parms(char **buf, struct parm_list *root) {
 }
 
 
-PRIVATE void list_import(char **buf, struct comal_line *line) {
+PRIVATE void list_import(struct listing *buf, struct comal_line *line) {
     struct import_list *work = line->lc.importrec.importroot;
     int first = 1;
 
@@ -515,7 +536,7 @@ PRIVATE void list_import(char **buf, struct comal_line *line) {
 }
 
 
-PRIVATE void list_whenlist(char **buf, struct when_list *whenroot) {
+PRIVATE void list_whenlist(struct listing *buf, struct when_list *whenroot) {
     int first = 1;
 
     while (whenroot) {
@@ -530,7 +551,7 @@ PRIVATE void list_whenlist(char **buf, struct when_list *whenroot) {
 }
 
 
-PRIVATE void list_pf(char **buf, struct comal_line *line) {
+PRIVATE void list_pf(struct listing *buf, struct comal_line *line) {
     struct proc_func_rec *pf = &line->lc.pfrec;
     struct ext_rec *ext = pf->external;
 
@@ -555,7 +576,7 @@ PRIVATE void list_pf(char **buf, struct comal_line *line) {
 }
 
 
-PRIVATE void list_horse(char **buf, struct comal_line *line) {
+PRIVATE void list_horse(struct listing *buf, struct comal_line *line) {
     if (!line) return;
 
     switch (line->cmd) {
@@ -809,43 +830,33 @@ PRIVATE void list_horse(char **buf, struct comal_line *line) {
 }
 
 
-PUBLIC void line_list(char **buf, struct comal_line *line) {
-    int i;
+PUBLIC void line_list(char **out, struct comal_line *line) {
+    struct listing buffer = {*out, *out + MAX_LINELEN};
+    struct listing *buf = &buffer;
+    char number[48];
 
-    if (!line) {
-        sprintf(*buf, "<no line>");
-        (*buf) += 10;
-        return;
-    }
-
-    if (line->cmd == BC_SOURCE_LINE) {
+    if (!line)
+        list_text(buf, "<no line>");
+    else if (line->cmd == BC_SOURCE_LINE) {
         if (line->lc.source_text)
             list_text(buf, line->lc.source_text);
-        else
-            *buf += snprintf(*buf, MAX_LINELEN, "Line %ld", line->ld->lineno);
-        list_char(buf, '\0');
-        return;
-    }
-
-    if (line->ld) {
-        sprintf(*buf, "%9ld  ", line->ld->lineno);
-        (*buf) += 10;
-
-        for (i = 0; i < line->ld->indent; i++)
-            list_char(buf, ' ');
-    }
-
-    list_horse(buf, line);
-
-    if (line->ld)
-        if (line->ld->rem) {
-            if (line->cmd == 0)
-                list_text(buf, "//");
-            else
-                list_text(buf, "  //");
-
+        else {
+            snprintf(number, sizeof(number), "Line %ld", line->ld->lineno);
+            list_text(buf, number);
+        }
+    } else {
+        if (line->ld) {
+            snprintf(number, sizeof(number), "%9ld ", line->ld->lineno);
+            list_text(buf, number);
+            for (int i = 0; i < line->ld->indent; i++)
+                list_char(buf, ' ');
+        }
+        list_horse(buf, line);
+        if (line->ld && line->ld->rem) {
+            list_text(buf, line->cmd ? "  //" : "//");
             list_text(buf, line->ld->rem->s);
         }
-
+    }
     list_char(buf, '\0');
+    *out = buf->pos;
 }

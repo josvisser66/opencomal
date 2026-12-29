@@ -21,7 +21,7 @@ extern void prog_total_scan(void);
 
 extern void prog_new(void);
 
-extern void prog_load(char *fn);
+extern int prog_load(const char *fn);
 
 extern int prog_run(void);
 

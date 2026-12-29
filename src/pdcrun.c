@@ -56,8 +56,15 @@ PUBLIC void pdc_go(int argc, char *argv[]) {
     if (!runfilename)
         return;
     if (!recursive && !image) {
-        const char *suffix = strrchr(runfilename, '.');
-        image = suffix && !strcmp(suffix, ".ocb");
+        /* SAVE and CSAVE accept arbitrary filenames. Keep the explicit
+         * --bytecode and --recursive paths strict. */
+        unsigned char magic[4];
+        FILE *fp = fopen(runfilename, "rb");
+        if (fp) {
+            image = fread(magic, 1, sizeof(magic), fp) == sizeof(magic) &&
+                    !memcmp(magic, "OCB1", sizeof(magic));
+            fclose(fp);
+        }
     }
 
     restart = setjmp(RESTART);

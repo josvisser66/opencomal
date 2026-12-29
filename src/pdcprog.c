@@ -11,7 +11,7 @@
 /* OpenComal program management functions */
 
 #include "pdcglob.h"
-#include "pdcsqash.h"
+#include "pdcsave.h"
 #include "pdcsym.h"
 #include "pdcprog.h"
 #include "pdcscan.h"
@@ -137,13 +137,18 @@ PUBLIC void prog_new() {
 }
 
 
-PUBLIC void prog_load(char *fn) {
+PUBLIC int prog_load(const char *fn) {
     if (comal_debug)
         my_printf(MSG_DEBUG, 1, "LOADing %s", fn);
 
-    prog_new();
-    curenv->progroot = expand_fromfile(fn);
-    curenv->changed = 0;
+    /* Keep editable source, compiled code and a suspended VM until the
+     * entire replacement has been read and validated. */
+    struct saved_program program = source_load(fn);
+    clear_env(curenv);
+    pool_free(curenv->program_pool);
+    curenv->program_pool = program.pool;
+    curenv->progroot = program.root;
+    return program.legacy;
 }
 
 

@@ -11,7 +11,7 @@
 /* OpenComal routines to handle external segments */
 
 #include "pdcglob.h"
-#include "pdcsqash.h"
+#include "pdcsave.h"
 #include "pdcmisc.h"
 #include "pdcscan.h"
 #include "pdcexec.h"
@@ -91,7 +91,7 @@ PUBLIC struct seg_des *seg_static_load(struct comal_line *line) {
 
     calc_exp(pf->external->filename, (void **) &name, &type);
     seg = GETCORE(RUN_POOL, struct seg_des);
-    seg->lineroot = expand_fromfile(name->s);
+    seg->lineroot = source_segment(name->s);
     mem_free(name);
     seg->compiled_caller = 0;
     seg->extdef = line;

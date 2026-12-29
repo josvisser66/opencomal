@@ -19,7 +19,7 @@
 #include "pdcmod.h"
 #include "pdcscan.h"
 #include "pdcseg.h"
-#include "pdcsqash.h"
+#include "pdcsave.h"
 #include "pdcext.h"
 #include "pdcexp.h"
 #include "pdcstr.h"
@@ -2474,7 +2474,7 @@ PUBLIC struct bc_program *bc_compile_segment(const struct bc_unit *host,
     seg.compiled_caller = 1;
     seg.has_data = host->program->nr_data != 0;
     seg.extdef = &signature;
-    seg.lineroot = expand_fromfile(path);
+    seg.lineroot = source_segment(path);
     seg_total_scan(&seg);
     seg_proccheck(&signature, seg.procdef);
     program = bc_compile_unit(seg.lineroot, NULL, 0);

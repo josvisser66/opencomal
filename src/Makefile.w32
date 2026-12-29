@@ -5,7 +5,7 @@ OBJ=	pdcpars.tab.obj	pdcmain.obj	pdcmisc.obj	pdccmd.obj 	\
 	pdclexs.obj 	pdcid.obj 	pdcscan.obj	pdcparss.obj	\
 	pdcenv.obj	pdcsym.obj	pdcexec.obj	pdclist.obj	\
 	pdcfree.obj	pdccloop.obj	pdcexp.obj	pdcmem.obj	\
-	pdcsqash.obj	pdcstr.obj	pdcprog.obj	pdcext.obj	\
+	pdcsave.obj pdcsqash.obj	pdcstr.obj	pdcprog.obj	pdcext.obj	\
 	pdcseg.obj	lex.yy.obj	pdcval.obj	pdcwin32.obj	\
 	pdcrun.obj	pdcmod.obj	pdcbyte.obj \
 	pdccomp.obj pdcenc.obj pdcwire.obj pdcdec.obj pdcverify.obj pdcvm.obj pdcdis.obj pdcwords.obj

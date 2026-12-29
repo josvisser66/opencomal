@@ -15,7 +15,7 @@
 #include "pdccmd.h"
 #include "pdcprog.h"
 #include "pdcscan.h"
-#include "pdcsqash.h"
+#include "pdcsave.h"
 #include "pdcbyte.h"
 #include "pdcprogram.h"
 #include "pdccloop.h"
@@ -285,7 +285,7 @@ PRIVATE int save_all(const char *input_dir, int bigstr_only) {
         else
             programs++;
         join_path(path, fixture_dir, sqname);
-        sqash_2file(path);
+        source_save(path);
         prog_new();
         mem_freepool(PARSE_POOL);
     }

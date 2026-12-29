@@ -19,7 +19,7 @@
 #include "pdcexec.h"
 #include "pdcscan.h"
 #include "pdclist.h"
-#include "pdcsqash.h"
+#include "pdcsave.h"
 #include "pdcenv.h"
 #include "pdcbyte.h"
 
@@ -191,51 +191,43 @@ PUBLIC int cmd_scan(struct comal_line *line) {
 
 
 PRIVATE int cmd_save(struct comal_line *line) {
-    if (!line->lc.str && !curenv->name)
+    char *fn = line->lc.str ? line->lc.str->s : curenv->name;
+    if (!fn)
         run_error(CMD_ERR, "Missing program name (to SAVE)");
-    else if (!curenv->progroot)
+    if (!curenv->progroot)
         run_error(CMD_ERR, "No program (to SAVE)");
-    else {
-        if (line->lc.str) {
-            if (curenv->name)
-                mem_free(curenv->name);
+    if (!line->lc.str)
+        my_printf(MSG_DIALOG, 1, "%s", fn);
 
-            curenv->name =
-                    my_strdup(MISC_POOL, line->lc.str->s);
-        } else
-            my_printf(MSG_DIALOG, 1, "%s", curenv->name);
-
-        sqash_2file(curenv->name);
-        curenv->changed = 0;
+    source_save(fn);
+    if (line->lc.str) {
+        if (curenv->name)
+            mem_free(curenv->name);
+        curenv->name = my_strdup(MISC_POOL, fn);
     }
-
+    curenv->changed = 0;
     return 0;
 }
 
 
 PRIVATE int cmd_load(struct comal_line *line) {
-    char *fn;
-
-    if (!line->lc.str && !curenv->name)
+    char *fn = line->lc.str ? line->lc.str->s : curenv->name;
+    if (!fn)
         run_error(CMD_ERR, "Missing program name (to LOAD)");
-    else if (check_changed()) {
-        if (line->lc.str)
-            fn = line->lc.str->s;
-        else {
-            fn = curenv->name;
-            my_printf(MSG_DIALOG, 1, "%s", fn);
-        }
+    if (!check_changed())
+        return 0;
 
-        fn = my_strdup(MISC_POOL, fn);
-        prog_load(fn);
-        curenv->name = fn;
-        prog_structure_scan();
-        mem_freepool(PARSE_POOL);
-
-        longjmp(RESTART, JUST_RESTART);
+    /* A successful replacement releases the old environment name. */
+    if (!line->lc.str) {
+        my_printf(MSG_DIALOG, 1, "%s", fn);
+        fn = my_strdup(PARSE_POOL, fn);
     }
-
-    return 0;
+    if (prog_load(fn))
+        my_printf(MSG_DIALOG, 1, "Loaded legacy SqAsH file. SAVE writes OCS1.");
+    curenv->name = my_strdup(MISC_POOL, fn);
+    prog_structure_scan();
+    mem_freepool(PARSE_POOL);
+    longjmp(RESTART, JUST_RESTART);
 }
 
 

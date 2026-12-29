@@ -939,7 +939,9 @@ General syntax:			LOAD "filename"
 				LOAD
 				
 If no filename is given the filename last LOADed or SAVEd is
-used.
+used. LOAD accepts OCS1 and compatible native SqAsH programs.
+If the file cannot be read or decoded, the current program
+remains in memory.
 
 
 6.46 LOOP
@@ -1458,9 +1460,10 @@ General syntax:			SAVE "filename"
 				SAVE
 
 If no filename is specified the filename last SAVEd or LOADed is
-used.  The format of the SAVEd file is highly implementation
-dependent and can't be LOADed by a different OpenComal
-implementation.
+used. SAVE writes an editable OCS1 file, even for an unfinished
+program. An older interpreter that only reads SqAsH cannot open
+OCS1. After loading a legacy file, specify a different filename
+to keep the original. See doc/save_format.md.
 
 
 6.69 SELECT OUTPUT

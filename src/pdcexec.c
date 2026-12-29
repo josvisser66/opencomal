@@ -18,7 +18,6 @@
 #include "pdcsym.h"
 #include "pdcid.h"
 #include "pdcstr.h"
-#include "pdcsqash.h"
 #include "pdcseg.h"
 #include "pdccloop.h"
 #include "pdcval.h"

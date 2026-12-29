@@ -460,6 +460,23 @@ crun""")
     print("RUN reuse, edits, replacement, environments and suspension passed")
 
 
+def test_substring_listing():
+    # The :- token negates the whole upper bound, including the addition.
+    prompt("""10 s$:="abcd"
+20 PRINT s$(: -2:),s$(: -2+1:),s$(: +1:),s$(:2:)
+30 PRINT "abcd"(: -2:)
+40 PRINT s$(1: -2+1),"/",s$(1:-2+1)
+50 DIM a#(-4: -2+1)
+60 a#(-1):=5
+70 PRINT a#(-1)
+list "index.lst"
+""")
+    listing = Path("index.lst").read_text()
+    assert 's$(: -2:)' in listing and 's$(:2:)' in listing, listing
+    output = prompt('enter "index.lst"\nrun')
+    assert "Syntax error" not in output and "cdab\nc\nabcd/ab\n5\n" in output, output
+
+
 def test_examples():
     samples = ROOT / "samples"
     sources = sorted((samples / "examples").glob("*.lst")) + [samples / "game_consoles.lst"]
@@ -586,4 +603,5 @@ if __name__ == "__main__":
         test_numbers()
         test_random_order()
         test_keys()
+        test_substring_listing()
         test_examples()

@@ -200,9 +200,10 @@ storage and preserves both the current image and a suspended execution.
 CLOAD and `CRUN "file.ocb"` leave the editable program intact. The latter
 starts the loaded program immediately. Bare CRUN runs the installed
 image again. RUN prefers the current source when present and uses
-the installed image when there is no source. The launcher runs saved
-programs directly with the VM and recognizes the .ocb suffix. Use
-`--bytecode` for an image with a different name. Validation checks
+the installed image when there is no source. The launcher recognizes
+OCB1 bytecode and [editable saves](save_format.md) by their file signatures
+and runs both with the VM by default. Use `--bytecode` to require an
+image or `--recursive` to run editable source recursively. Validation checks
 format and execution structure. COMAL programs retain access to OS and
 file operations, so execute only programs you trust.
 

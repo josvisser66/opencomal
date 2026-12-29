@@ -16,14 +16,14 @@ TARG1=../bin/opencomal
 TARG1D=../bin/opencomal_defsys
 OBJ1=pdcpars.tab.o lex.yy.o pdcmain.o pdcmisc.o pdccmd.o  pdclexs.o pdcwords.o \
 	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
-	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
+	pdcfree.o pdcexp.o pdcmem.o pdcsave.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
 	pdcseg.o pdcval.o pdccloop.o pdcmod.o $(BYTECODE_OBJ)
 
 TARG2=../bin/opencomalrun
 TARG2D=../bin/opencomalrun_defsys
 OBJ2=pdclist.o pdcwords.o pdcmain.o pdcmisc.o \
 	pdcid.o  pdcscan.o pdcenv.o pdcsym.o pdcexec.o pdcfree.o \
-	pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o pdcseg.o \
+	pdcexp.o pdcmem.o pdcsave.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o pdcseg.o \
 	pdcval.o pdcrun.o pdcmod.o $(BYTECODE_OBJ)
 
 DSYS=pdcdsys.o pdcposix.o
@@ -31,7 +31,7 @@ DSYS=pdcdsys.o pdcposix.o
 TARG3=../bin/opencomal_tests
 TEST_COMMON=pdcpars.tab.o lex.yy.o pdctests.o pdcmisc.o pdccmd.o  pdclexs.o pdcwords.o \
 	pdcid.o  pdcscan.o pdcparss.o pdcenv.o pdcsym.o pdcexec.o pdclist.o \
-	pdcfree.o pdcexp.o pdcmem.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
+	pdcfree.o pdcexp.o pdcmem.o pdcsave.o pdcsqash.o pdcstr.o pdcprog.o pdcext.o \
 	pdcseg.o pdcval.o pdccloop.o pdcmod.o
 OBJ3=$(TEST_COMMON) $(BYTECODE_TEST_OBJ)
 BENCH=../bin/opencomal_bench
@@ -65,7 +65,7 @@ endif
 # C compiler
 LDOPTS=-lm $(OSLDOPTS)
 
-.PHONY: all tests test_build test_vm test_clist test_runtime test_version buildinfo dosprep almostclean clean
+.PHONY: all tests test_build test_vm test_clist test_runtime test_save test_version buildinfo dosprep almostclean clean
 
 all: $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
 
@@ -102,10 +102,13 @@ test_clist: $(TARG1D)
 test_runtime: $(TARG1D) $(TARG2D) $(TARG2)
 	python3 test_runtime.py
 
+test_save: $(TARG1D) $(TARG2D)
+	python3 -B test_save.py
+
 test_version: $(TARGETS)
 	python3 test_version.py $(TARGETS)
 
-test_vm: test_build test_clist test_runtime
+test_vm: test_build test_clist test_runtime test_save
 	$(TARG3) ../samples/tests --diff $(PROMPT_IO_TESTS) recurse.lst run1.lst \
 		ref1.lst ref2.lst name1.lst logop1.lst externa6.lst readslice.lst \
 		targets.lst subbounds.lst foritem.lst ioindex.lst loopstate.lst boundaries.lst values.lst specialize.lst

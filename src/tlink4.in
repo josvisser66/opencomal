@@ -10,6 +10,7 @@ pdcid.obj +
 pdcprog.obj +
 pdcexec.obj +
 pdcseg.obj +
+pdcsave.obj +
 pdcsqash.obj +
 pdcenv.obj +
 pdcmem.obj +
