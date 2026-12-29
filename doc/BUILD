@@ -2,6 +2,9 @@
 OpenComal Build Instructions
 ----------------------------
 
+For current setup, build and test instructions see doc/development.md
+in the repository. The notes below describe the toolchains used in 2002.
+
 I am: Jos Visser <josvisser66@gmail.com>
 Date: Wed Sep 18 17:42:58 CEST 2002
 

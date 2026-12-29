@@ -8,21 +8,18 @@
  * License. See doc/LICENSE for more information.
  */
 
-#define HOST_OS        "Win32"
-#define HOST_OS_CODE    3    /* Change when adding another OS! */
-#define CLI        ""    /* Command Line Interpreter */
-
-#include <climits>
-
-#define PATH_MAX (260)
-
+#ifdef _WIN64
+#define HOST_OS "Win64"
+#else
+#define HOST_OS "Win32"
+#endif
+#define HOST_OS_CODE 3
+#define CLI ""
 #define HUGE_POINTER
-#define EVIL32
+#define HAS_STRUPR
 #define HAS_STRLWR
-
 #define FLEX
-#define YY_NO_UNISTD_H
-
-#ifdef FLEX
-#define bcopy(x, y, z) memcpy((x),(y),(z))
-#endif                /*  */
+#define HAS_ROUND
+#ifndef PATH_MAX
+#define PATH_MAX 260
+#endif

@@ -95,6 +95,9 @@ PRIVATE void operands(struct check *c, const struct bc_instr *op) {
     switch (op->opcode) {
         case BC_OP_PUSH_CONST:
             ok = a < c->unit->nr_consts;
+            if (ok && c->unit->consts[a].dim_only &&
+                (c->pc + 1 >= c->end || c->code[c->pc + 1].opcode != BC_OP_DIM))
+                invalid(c, "integer constant exceeds host range");
             break;
         case BC_OP_PUSH_RCONST:
             ok = a == _EOD || a == _ERR || a == _ERRLINE || a == _ERRTEXT ||

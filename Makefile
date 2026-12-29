@@ -1,10 +1,14 @@
 VERSION := $(shell cat src/VERSION)
 IMAGE ?= josv/opencomal:$(VERSION)
 
-.PHONY: all top help almostclean clean tests container run run-tests
+.PHONY: all top help almostclean clean tests container run run-tests win32 win64 windows test_windows build
 
-all:
-	$(MAKE) -C src
+# Keep a single dependency graph for parallel native and cross builds.
+BUILD_TARGETS := all tests win32 win64 windows test_windows
+$(BUILD_TARGETS): build
+
+build:
+	$(MAKE) -C src $(filter $(BUILD_TARGETS),$(subst top,all,$(MAKECMDGOALS)))
 
 top: all
 
@@ -13,6 +17,10 @@ help:
 	@echo
 	@echo "Targets:"
 	@echo "  make              Build native binaries in bin/"
+	@echo "  make win64        Cross-compile x86-64 Windows binaries in bin/win64/"
+	@echo "  make win32        Cross-compile x86 Windows binaries in bin/win32/"
+	@echo "  make windows      Cross-compile both Windows architectures"
+	@echo "  make test_windows Check Windows executables (set WINE=wine to run them)"
 	@echo "  make tests        Build and run the native regression tests"
 	@echo "  make clean        Remove generated build output"
 	@echo "  make almostclean  Remove intermediate build output"
@@ -25,9 +33,6 @@ almostclean:
 
 clean:
 	$(MAKE) -C src clean
-
-tests:
-	$(MAKE) -C src tests
 
 container:
 	$(MAKE) -C src buildinfo

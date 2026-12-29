@@ -109,6 +109,12 @@ It accepts incomplete programs. Execution still requires the normal
 language checks. The checksum detects accidental damage. Only run programs
 you trust.
 
+Win32 and Win64 both have a signed 32-bit `long`. An OCS1 integer outside
+that range cannot load there. A text listing can be entered on Windows,
+where the parser promotes large numeric literals to floating point.
+This can change precision or integer arithmetic. The `boundaries.lst`
+sample deliberately exercises this distinction.
+
 ### Example
 
 The complete save of `10 PRINT 42` occupies 21 bytes.

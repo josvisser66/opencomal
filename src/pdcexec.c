@@ -1920,9 +1920,9 @@ PUBLIC void file_copy_value(char *from, char *to) {
     int fin, fout;
     char buf[1024];
     ssize_t n;
-    if ((fin = open(from, O_RDONLY, 0644)) < 0)
+    if ((fin = open(from, O_RDONLY | O_BINARY, 0644)) < 0)
         run_error(OPEN_ERR, "Input file does not exist");
-    if ((fout = open(to, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) {
+    if ((fout = open(to, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0644)) < 0) {
         close(fin);
         run_error(OPEN_ERR, "Cannot create output file");
     }

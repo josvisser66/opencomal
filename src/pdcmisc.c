@@ -689,8 +689,6 @@ PUBLIC void trace_reset() {
         work = (struct int_trace *) mem_free(work);
 }
 
-#ifndef EVIL32
-
 #ifndef HAS_STRUPR
 
 PUBLIC void strupr(char *s) {
@@ -717,9 +715,7 @@ PUBLIC void strlwr(char *s) {
 
 #endif
 
-#endif
-
-#ifndef MSDOS
+#if !defined(MSDOS) && !defined(OS_WIN32)
 
 PUBLIC char *ltoa(long num, char *buf, int len) {
     sprintf(buf, "%ld", num);

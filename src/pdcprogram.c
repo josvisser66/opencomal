@@ -108,10 +108,16 @@ PRIVATE void resolve_constants(struct bc_program *p) {
         if (value->str_idx >= p->nr_strings)
             run_error(COMPILE_ERR, "Corrupt bytecode: invalid CONST string index");
         text = p->strings[value->str_idx];
+        value->dim_only = 0;
         errno = 0;
         if (value->kind == BC_CONST_INT) {
             value->ival = strtol(text, &end, 10);
-            if (errno || *end || end == text)
+            if (errno == ERANGE && !strcmp(text, BC_DEFAULT_STRLEN)) {
+                /* On Windows both x86 and x64 have 32-bit longs. The verifier
+                 * must reject ordinary numeric uses of this wider value. */
+                value->ival = DEFAULT_STRLEN;
+                value->dim_only = 1;
+            } else if (errno || *end || end == text)
                 run_error(COMPILE_ERR, "Corrupt bytecode: invalid integer constant");
         } else if (value->kind == BC_CONST_FLOAT) {
             value->fval = strtod(text, &end);

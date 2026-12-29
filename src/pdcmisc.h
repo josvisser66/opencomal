@@ -16,6 +16,9 @@ extern void my_put(int stream, char *buf, long len);
 
 extern void my_printf(int stream, int newline, char *s, ...);
 
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+_Noreturn
+#endif
 extern void fatal(char *s, ...);
 
 extern void *my_reverse(void *root);
@@ -78,7 +81,7 @@ extern void trace_trace(void);
 
 extern void trace_reset(void);
 
-#ifndef MSDOS
+#if !defined(MSDOS) && !defined(OS_WIN32)
 extern char *ltoa(long num, char *buf, int len);
 #endif
 

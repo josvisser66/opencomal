@@ -322,8 +322,6 @@ PRIVATE int sys_env_changed(struct exp_list *exproot) {
 
 PUBLIC int ext_sys_stat(struct exp_list *exproot) {
     char *cmd = exp_cmd(exproot->exp);
-    long result;
-    enum VAL_TYPE type;
 
     if (is_flag(cmd))
         return ext_flag(cmd, exproot->next ? exp_cmd(exproot->next->exp) : NULL) ? 0 : -1;
@@ -342,22 +340,7 @@ PUBLIC int ext_sys_stat(struct exp_list *exproot) {
         return sys_env_changed(exproot);
 
     if (strcmp(cmd, "memdump") == 0) {
-        if (!exproot->next)
-            run_error(SYS_ERR,
-                      "Too few parameters for SYS memdump");
-
-        if (exproot->next->next)
-            run_error(SYS_ERR,
-                      "Too many  parameters for SYS memdump");
-
-        calc_exp(exproot->next->exp, (void **) &result, &type);
-
-        if (type != V_INT)
-            run_error(TYPE_ERR, "Integer expected");
-
-        mem_debug((int) (*(long *) result));
-        val_free((void *) result, type);
-
+        mem_debug((int)int_arg(exproot));
         return 0;
     } else if (strcmp(cmd, "listvars") == 0) {
         if (exproot->next)

@@ -1299,7 +1299,7 @@ PRIVATE void bc_compile_dim_line(struct bc_ctx *ctx, struct comal_line *line) {
     unsigned long id_idx;
     unsigned long nr_dims;
     unsigned long dimbottom_idx = bc_const_index_int(ctx, DEFAULT_DIMBOTTOM);
-    unsigned long strlen_idx = bc_const_index_int(ctx, DEFAULT_STRLEN);
+    unsigned long strlen_idx = bc_const_index(ctx, BC_CONST_INT, BC_DEFAULT_STRLEN);
 
     for (dim = line->lc.dimroot; dim; dim = dim->next) {
         id_idx = bc_id_index(ctx, dim->id);

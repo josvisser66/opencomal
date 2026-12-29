@@ -10,6 +10,10 @@ structured alternative to early microcomputer BASIC dialects. It keeps
 the approachable, line-oriented style of BASIC while adding procedures,
 functions, structured loops, modules, and stronger program organization.
 
+To build OpenComal from source, follow the
+[development environment guide](doc/development.md). It covers macOS,
+Debian and Ubuntu, the first test run, and optional Windows cross-compilation.
+
 [src/VERSION](src/VERSION) holds the release version. Run
 `bin/opencomal --version` to identify an installed binary.
 
@@ -26,30 +30,10 @@ functions, structured loops, modules, and stronger program organization.
 
 ## Requirements
 
-For a native Unix-like build you need:
-
-- GNU Make and Bash
-- a C compiler (`gcc` on Linux, `clang` on macOS)
-- `bison`
-- `flex`
-- `ncurses`
-- `readline`
-
-On Debian or Ubuntu:
-
-```sh
-sudo apt install make gcc bison flex libreadline-dev ncurses-dev
-```
-
-On macOS with Homebrew:
-
-```sh
-brew install bison flex readline ncurses
-```
-
-The macOS Makefile currently assumes Homebrew's readline headers and
-libraries are under `/opt/homebrew/opt/readline`, which is the default
-location on Apple Silicon.
+Native builds use GNU Make, Bash, a C compiler, Bison, Flex, ncurses and
+GNU Readline. The tests also need Python 3. See the installation steps
+for [macOS](doc/development.md#macos) or
+[Debian and Ubuntu](doc/development.md#debian-and-ubuntu).
 
 ## Build
 
@@ -80,6 +64,46 @@ To remove generated objects, parser output, and binaries:
 ```sh
 make clean
 ```
+
+## Windows builds
+
+To cross-compile from macOS or Linux,
+[install the MinGW-w64 compilers](doc/development.md#windows-cross-compilation)
+and choose a target from the project root.
+
+| Command | Architecture | Output directory |
+| --- | --- | --- |
+| `make win64` | x86-64, recommended | `bin/win64/` |
+| `make win32` | 32-bit x86 | `bin/win32/` |
+| `make -j4 windows` | Both | Both directories |
+
+Each directory contains the interactive `opencomal.exe` and the standalone
+`opencomalrun.exe` launcher. Copy the pair for your architecture to a
+Windows machine with the Universal C Runtime. The executables use the
+Windows console and link the MinGW runtime statically. No MinGW DLLs
+need to accompany them. From PowerShell in that directory, try
+
+```powershell
+.\opencomal.exe --version
+.\opencomal.exe
+.\opencomalrun.exe first.cml
+```
+
+The editor supports line editing, command history and redirected input.
+The launcher recognizes both editable OCS1 programs and compiled OCB1
+images. As on the other platforms, only run programs you trust.
+
+Both Windows architectures use a signed 32-bit COMAL integer. When moving
+programs with larger integer literals from a 64-bit Unix host, use
+[`LIST` and `ENTER`](doc/save_format.md) and check the numeric results.
+
+`make test_windows` builds both targets and checks the executable headers,
+architectures and build identities. To also run both editors and launchers,
+use `make test_windows WINE=wine` with a Wine installation that supports
+both architectures. On Windows you can use `python src/test_windows.py`
+in a copy of the built project including `src/.build-number`. The tests
+require Python 3 and exercise recursion, SLPL, binary file handling and
+interchange between the two architectures.
 
 ## Version and build number
 
@@ -225,7 +249,7 @@ and malformed-image tests require Python 3. The keyboard tests use a
 pseudo-terminal and run without user input. Run the full suite with
 
 ```sh
-make -C src tests
+make tests
 ```
 
 The test runner compiles the programs in `samples/tests/`, runs them
@@ -259,13 +283,11 @@ smaller runtime image.
 
 ## Platform notes
 
-The actively maintained Unix-like build uses OS-specific glue modules
-for Linux and macOS plus shared POSIX support. Historical support files
-for MS-DOS and Win32 are still present (`src/Makefile.dos`,
-`src/Makefile.w32`, `src/pdcmsdos.c`, `src/pdcwin32.c`), and older port
-files are available under `contrib/`. Run `make -C src buildinfo` on
-the Unix host before copying sources to a legacy build environment.
-`make -C src dosprep` includes this step.
+Linux and macOS share POSIX support. Both Windows targets use
+`src/pdcwin32.c`. The old `make -C src -f Makefile.w32` entry point
+delegates to the MinGW-w64 Win32 build. For the historical MS-DOS build,
+`make -C src dosprep` prepares the generated files and build number.
+Older ports are available under `contrib/`.
 
 OpenComal was designed to isolate system-dependent code behind a small
 set of platform entry points. `doc/OpenComal.txt` has more background on
@@ -275,6 +297,7 @@ the porting model.
 
 Start with:
 
+- [Development environment](doc/development.md) - toolchains, builds and tests.
 - `doc/QUICKSTART` - the original quick start tutorial.
 - `doc/BUILD` - historical build notes.
 - `doc/OpenComal.txt` - main OpenComal documentation.

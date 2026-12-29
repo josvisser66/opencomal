@@ -28,6 +28,10 @@
 #define BC_CONST_FLOAT     2
 #define BC_CONST_STRING    3
 
+/* Existing OCB1 images from LP64 hosts use this decimal spelling for
+ * an omitted OF clause. Keep it independent of the compiler's long. */
+#define BC_DEFAULT_STRLEN "9223372036854775807"
+
 struct bc_routine {
     unsigned long id;
     unsigned int kind;
@@ -68,6 +72,7 @@ struct bc_iddef {
 
 struct bc_const {
     unsigned char kind;
+    unsigned char dim_only; /* derived on load if the limit exceeds LONG_MAX */
     unsigned long str_idx;
     long ival;
     double fval;

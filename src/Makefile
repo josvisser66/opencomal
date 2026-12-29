@@ -69,6 +69,38 @@ LDOPTS=-lm $(OSLDOPTS)
 
 all: $(TARG1) $(TARG2) $(TARG1D) $(TARG2D)
 
+# Both Windows targets use the normal interpreter and launcher source lists.
+# Only the console backend, compiler and object directories are different.
+WIN32_CC ?= i686-w64-mingw32-gcc
+WIN64_CC ?= x86_64-w64-mingw32-gcc
+WIN_CFLAGS ?= -std=gnu11 -O2 -Wall
+WIN_LDFLAGS ?= -static -s -Wl,--stack,8388608
+
+.PHONY: win32 win64 windows test_windows
+windows: win64 win32
+
+test_windows: windows
+	python3 test_windows.py
+
+define windows_rules
+win$(1): ../bin/win$(1)/opencomal.exe ../bin/win$(1)/opencomalrun.exe
+
+obj-win$(1) ../bin/win$(1):
+	mkdir -p $$@
+
+obj-win$(1)/pdcmain.o obj-win$(1)/pdcext.o: build.h
+obj-win$(1)/%.o: %.c pdcpars.tab.h Makefile | obj-win$(1)
+	$$(WIN$(1)_CC) $$(WIN_CFLAGS) -DOS_WIN32 -MMD -MP -c -o $$@ $$<
+
+../bin/win$(1)/opencomal.exe: $(addprefix obj-win$(1)/,$(OBJ1) pdcwin32.o) | ../bin/win$(1)
+	$$(WIN$(1)_CC) $$(WIN_LDFLAGS) -o $$@ $$^ -lm
+
+../bin/win$(1)/opencomalrun.exe: $(addprefix obj-win$(1)/,$(OBJ2) pdcwin32.o) | ../bin/win$(1)
+	$$(WIN$(1)_CC) $$(WIN_LDFLAGS) -o $$@ $$^ -lm
+endef
+$(eval $(call windows_rules,32))
+$(eval $(call windows_rules,64))
+
 # One real prerequisite for the whole build, including stand-alone targets.
 # Exclude generator output so building another tool cannot bump the counter.
 GENERATED=build.h lex.yy.c pdcpars.tab.c pdcpars.tab.h pdcpars.c pdcpars.h pdclex.c
@@ -188,12 +220,14 @@ dosprep: pdcpars.tab.c lex.yy.c build.h
 
 almostclean:
 	-$(RM) build.h
+	-$(RM) obj-win32/*.o obj-win32/*.d obj-win64/*.o obj-win64/*.d
 	-$(RM) *.o *.obj *.map *.OBJ *~ *.d
 	-$(RM) lex.yy.c pdcpars.tab.* pdcpars.output
 	-$(RM) pdcpars.c pdclex.c pdcpars.h
 		
 clean: almostclean
 	-$(RM) $(TARGETS)
+	-$(RM) $(foreach dir,win32 win64,../bin/$(dir)/opencomal.exe ../bin/$(dir)/opencomalrun.exe)
 	-$(RM) ../bin/*.exe ../bin/*.EXE ../bin/*.wasm ../bin/*.data
 
--include $(wildcard *.d)
+-include $(wildcard *.d obj-win32/*.d obj-win64/*.d)

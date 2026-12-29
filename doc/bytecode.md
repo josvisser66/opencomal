@@ -177,6 +177,13 @@ save with DEBUG fails before opening the destination if text is missing.
 
 ### Compatibility
 
+For a declaration without an explicit string length, the compiler writes
+the decimal integer `9223372036854775807` as the length operand of DIM.
+This preserves existing OCB1 images from 64-bit Unix hosts. On hosts with
+a 32-bit `long`, including Win64, the loader maps that operand to the
+local default. The verifier rejects other uses of that out-of-range
+integer. LOCAL and STATIC use the same DIM instruction.
+
 The loader also reads OCB1 1.7. It validates the old 16-byte instruction
 records, LINEMAP (9) and SRCLINES (10), keeps the diagnostic text and
 removes source-only strings from the runtime pool. It normalizes the
